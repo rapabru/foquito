@@ -1,0 +1,14 @@
+{
+  "port": 7777,
+  "doneToIdleMs": 10000,
+  "sessionTimeoutMs": 1800000,
+  "staleWorkingMs": 600000,
+  "idlePromptIsWaiting": false,
+  "colors": {
+    "idle":    "#3a3a3a",
+    "working": "#2f7bff",
+    "waiting": "#ffb000",
+    "done":    "#22c55e"
+  },
+  "adapters": []
+}

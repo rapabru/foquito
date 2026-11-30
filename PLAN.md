@@ -1,0 +1,53 @@
+# PLAN: Claude Light
+
+Hoja de ruta por fases.
+
+## Fase 0: Preparación
+- [x] Detectar SO, versión de Node y herramientas disponibles
+- [x] Leer la documentación actual de hooks y resumirla (`docs/hooks-reference.md`)
+- [x] Estructura de carpetas, `git init`, `.gitignore`, `PLAN.md`, README inicial
+- [x] `config.example.json` inicial (`config.json` queda ignorado)
+- [x] Propuesta de contrato HTTP (`docs/http-contract.md`)
+- [x] Contrato aprobado (2026-11-29): `idle_prompt` ignorado por defecto, `StopFailure` → `waiting`
+
+## Fase 1: Daemon núcleo
+- [ ] Máquina de estados (4 estados, `done → idle` configurable)
+- [ ] Multi-sesión con prioridad `waiting > working > done > idle`
+- [ ] Limpieza de sesiones inactivas y de `working` colgado
+- [ ] Endpoints: `/hook`, `/state`, `/state/:estado`, `/events` (SSE), `/widget`, `/health`
+- [ ] Escucha solo en 127.0.0.1, con chequeo de `Origin`
+- [ ] Tests con `node:test`
+
+## Fase 2: Hooks e instalador
+- [ ] `installer/install-hooks`: fusiona en `~/.claude/settings.json`, hace backup, es idempotente
+- [ ] `uninstall`: revierte solo lo propio
+- [ ] Hooks que fallan en silencio con timeout corto
+- [ ] Prueba real con una sesión de Claude Code
+
+## Fase 3: Widget Electron (Opción A)
+- [ ] Ventana transparente, siempre encima, click-through, en todos los escritorios
+- [ ] Reconexión automática
+- [ ] Bandeja: esquina, tamaño, mostrar/ocultar, salir; preferencias persistentes
+- [ ] Multi-monitor básico
+
+## Fase 4: Widgets nativos (Opción B)
+- [ ] Hammerspoon `init.lua` (Mac)
+- [ ] AutoHotkey v2 (Windows)
+- [ ] README de instalación de cada uno
+
+## Fase 5: Adaptadores de hardware
+- [ ] Interfaz `init` / `setState` / `close`, reintentos, aislamiento de fallos
+- [ ] WLED, OpenRGB, Home Assistant
+- [ ] Plantillas: Hue, Govee (LAN UDP), Luxafor
+- [ ] `--dry-run` y colores configurables por estado
+
+## Fase 6: Autoarranque
+- [ ] launchd (Mac)
+- [ ] Tarea programada o acceso directo en Inicio (Windows)
+- [ ] `install-autostart` / `uninstall-autostart`
+
+## Fase 7: Pulido y documentación
+- [ ] Sonido o notificación nativa opcional
+- [ ] CLI `claude-light` (`status`, `set`, `test`)
+- [ ] Logs rotativos y manejo de errores
+- [ ] README completo en español

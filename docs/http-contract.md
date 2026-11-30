@@ -1,0 +1,123 @@
+# Contrato HTTP del daemon (aprobado 2026-11-29)
+
+- Escucha **solo** en `127.0.0.1`, puerto `7777` por defecto (`port` en `config.json`
+  o variable de entorno `CLAUDE_LIGHT_PORT`).
+- Todas las respuestas JSON llevan `Content-Type: application/json; charset=utf-8`.
+- Sin autenticación: al escuchar solo en loopback, únicamente procesos locales llegan.
+  Para frenar peticiones desde páginas web (CSRF a localhost), los `POST` exigen
+  `Content-Type: application/json` o ningún cuerpo, y se rechaza cualquier petición
+  con cabecera `Origin` que no sea `http://127.0.0.1:<port>` o `http://localhost:<port>`.
+
+## Estados
+
+| Estado    | Significado                          | Prioridad |
+|-----------|--------------------------------------|-----------|
+| `waiting` | necesita permiso o input             | 4 (máx.)  |
+| `working` | trabajando                           | 3         |
+| `done`    | terminó; pasa a `idle` tras `doneToIdleMs` (10 s) | 2 |
+| `idle`    | reposo                               | 1         |
+
+El **estado global** es el de mayor prioridad entre las sesiones vivas
+(`idle` si no hay ninguna).
+
+## Endpoints
+
+### `POST /hook` (lo usan los hooks de Claude Code)
+
+Cuerpo: el JSON del evento **tal cual** lo entrega Claude Code
+(`session_id`, `cwd`, `hook_event_name`, `notification_type`, …).
+El daemon traduce el evento a estado (tabla de abajo).
+
+Respuesta: `204 No Content` **sin cuerpo**, siempre que el JSON sea válido
+(incluso para eventos que ignora). Un 2xx vacío es "éxito sin decisión" para
+Claude Code, así que el daemon nunca puede alterar el comportamiento de la sesión.
+JSON inválido → `400`.
+
+### `POST /state/:estado` y `GET /state/:estado`
+
+Cambio manual (curl, CLI, pruebas). `:estado` ∈ `idle|working|waiting|done`.
+
+Parámetros opcionales (query string, o cuerpo JSON en el POST):
+- `session_id`: por defecto `"manual"`.
+- `cwd`: ruta del proyecto; el nombre mostrado es la última carpeta.
+
+Respuesta `200` con el mismo JSON que `GET /state`. Estado desconocido → `400`.
+
+El `GET` existe para poder probar desde el navegador o desde widgets que solo
+saben hacer GET. Es un GET con efectos, por eso aplica la misma regla de `Origin`.
+
+### `GET /state`
+
+```json
+{
+  "state": "working",
+  "since": "2026-11-20T18:30:12.345Z",
+  "seq": 42,
+  "sessions": [
+    {
+      "id": "abc123",
+      "project": "mi-proyecto",
+      "cwd": "/Users/yo/dev/mi-proyecto",
+      "state": "working",
+      "since": "2026-11-20T18:30:12.345Z",
+      "lastEvent": "UserPromptSubmit",
+      "lastSeen": "2026-11-20T18:31:02.000Z"
+    }
+  ]
+}
+```
+
+- `since`: cuándo cambió el estado **global** por última vez.
+- `seq`: contador que sube con cada cambio; los widgets que hacen polling lo
+  comparan para saber si hay algo nuevo.
+- `sessions`: ordenadas por prioridad y luego por `lastSeen` descendente.
+
+### `GET /events` (Server-Sent Events)
+
+- Al conectar envía de inmediato un evento con el snapshot actual.
+- Cada cambio de estado global **o** de cualquier sesión envía:
+  ```
+  event: state
+  id: 42
+  data: {…mismo JSON que GET /state…}
+  ```
+- Comentario `: ping` cada 15 s para mantener viva la conexión.
+- `retry: 2000` para que `EventSource` reconecte solo si el daemon se reinicia.
+
+### `GET /widget`
+
+HTML autocontenido con el círculo luminoso (pulso en `working`), fondo
+transparente, conectado a `/events`. Parámetros opcionales: `?size=<px>`.
+Muestra un tooltip (atributo `title`) con las sesiones activas.
+
+### `GET /health`
+
+```json
+{ "ok": true, "name": "claude-light", "version": "0.1.0", "pid": 1234, "uptimeSec": 3600 }
+```
+
+Cualquier otra ruta → `404` JSON `{ "error": "not_found" }`.
+
+## Traducción evento → estado (`POST /hook`)
+
+| Evento de Claude Code                        | Efecto en la sesión |
+|----------------------------------------------|---------------------|
+| `SessionStart`                               | registra la sesión en `idle` |
+| `UserPromptSubmit`                           | `working` |
+| `PermissionRequest`                          | `waiting` (salta justo cuando aparece el diálogo de permiso) |
+| `Notification` `permission_prompt`, `elicitation_dialog`, `elicitation_url_dialog`, `agent_needs_input` | `waiting` |
+| `Notification` `idle_prompt`                 | `waiting` solo si `idlePromptIsWaiting: true` (por defecto se ignora) |
+| `PostToolUse` / `PostToolUseFailure`         | `working` (vuelve de `waiting` tras aprobar un permiso, y sirve de latido) |
+| `Stop`                                       | `done` → `idle` tras `doneToIdleMs` |
+| `StopFailure` (error de API, rate limit…)    | `waiting` (requiere tu atención) |
+| `SubagentStop`                               | se ignora (el agente principal sigue trabajando) |
+| `SessionEnd`                                 | elimina la sesión |
+| cualquier otro                               | solo actualiza `lastSeen` |
+
+## Limpieza de sesiones
+
+- Una sesión sin eventos durante `sessionTimeoutMs` (30 min) se elimina.
+- Una sesión en `working` sin eventos durante `staleWorkingMs` (10 min) pasa a
+  `idle`. Hace falta porque **`Stop` no se dispara si interrumpes con Esc**, y
+  sin esto la luz se quedaría azul para siempre. Los `PostToolUse` hacen de latido
+  mientras Claude trabaja de verdad.

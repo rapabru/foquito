@@ -1,0 +1,19 @@
+# Dependencias y builds
+node_modules/
+dist/
+out/
+
+# Configuración local (puede contener IPs, tokens de Home Assistant, etc.)
+config.json
+
+# Logs y estado en tiempo de ejecución
+logs/
+*.log
+*.pid
+
+# Sistema operativo / editores
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
