@@ -7,6 +7,13 @@
   Para frenar peticiones desde páginas web (CSRF a localhost), los `POST` exigen
   `Content-Type: application/json` o ningún cuerpo, y se rechaza cualquier petición
   con cabecera `Origin` que no sea `http://127.0.0.1:<port>` o `http://localhost:<port>`.
+- Además (agregado el 2026-11-29, en la Fase 1) se responde `403`:
+  - si la cabecera `Host` no es `127.0.0.1:<port>` ni `localhost:<port>`, contra
+    DNS rebinding (`{ "error": "forbidden_host" }`);
+  - si llega `Sec-Fetch-Site` con un valor distinto de `same-origin` o `none`
+    (`{ "error": "forbidden_origin" }`). Cubre las peticiones `no-cors` de otras
+    webs, como un `<img>`, que no mandan `Origin` pero sí esta cabecera.
+  curl, los hooks y los widgets no mandan `Origin` ni `Sec-Fetch-Site`.
 
 ## Estados
 

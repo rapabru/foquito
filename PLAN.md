@@ -11,12 +11,12 @@ Hoja de ruta por fases.
 - [x] Contrato aprobado (2026-11-29): `idle_prompt` ignorado por defecto, `StopFailure` → `waiting`
 
 ## Fase 1: Daemon núcleo
-- [ ] Máquina de estados (4 estados, `done → idle` configurable)
-- [ ] Multi-sesión con prioridad `waiting > working > done > idle`
-- [ ] Limpieza de sesiones inactivas y de `working` colgado
-- [ ] Endpoints: `/hook`, `/state`, `/state/:estado`, `/events` (SSE), `/widget`, `/health`
-- [ ] Escucha solo en 127.0.0.1, con chequeo de `Origin`
-- [ ] Tests con `node:test`
+- [x] Máquina de estados (4 estados, `done → idle` configurable)
+- [x] Multi-sesión con prioridad `waiting > working > done > idle`
+- [x] Limpieza de sesiones inactivas y de `working` colgado
+- [x] Endpoints: `/hook`, `/state`, `/state/:estado`, `/events` (SSE), `/widget`, `/health`
+- [x] Escucha solo en 127.0.0.1, con chequeo de `Origin` (y además de `Host` y `Sec-Fetch-Site`)
+- [x] Tests con `node:test` (42, `npm test`)
 
 ## Fase 2: Hooks e instalador
 - [ ] `installer/install-hooks`: fusiona en `~/.claude/settings.json`, hace backup, es idempotente

@@ -37,6 +37,22 @@ En desarrollo. El avance está en [PLAN.md](PLAN.md) y el contrato del daemon en
 
 Requisitos: Node.js 20 o superior.
 
+## Arrancar el daemon
+
+```
+npm start          # o: node daemon/index.js
+npm test
+```
+
+Escucha en `http://127.0.0.1:7777`. Para probarlo sin hooks:
+
+```
+curl http://127.0.0.1:7777/state/working
+curl http://127.0.0.1:7777/state
+```
+
+El widget se ve abriendo `http://127.0.0.1:7777/widget` en el navegador.
+
 ## Configuración
 
 Copia `config.example.json` a `config.json` y ajústalo. `config.json` no se
