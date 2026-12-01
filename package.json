@@ -9,6 +9,8 @@
   },
   "scripts": {
     "start": "node daemon/index.js",
+    "install-hooks": "node installer/install-hooks.js",
+    "uninstall-hooks": "node installer/uninstall-hooks.js",
     "test": "node --test"
   },
   "license": "MIT"

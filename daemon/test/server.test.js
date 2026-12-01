@@ -296,13 +296,85 @@ test('GET /widget: HTML con tamaño y colores', async () => {
   assert.equal(r.status, 200);
   assert.equal(r.headers['content-type'], 'text/html; charset=utf-8');
   assert.match(r.text, /--size: 120px/);
-  assert.match(r.text, /new EventSource\('\/events'\)/);
+  assert.match(r.text, /new EventSource\(EVENTS_URL\)/);
+  assert.match(r.text, /const PROJECT = null;/);
   assert.match(r.text, /#2f7bff/);
 
   r = await request('GET', '/widget?size=999999');
   assert.match(r.text, /--size: 1024px/);
   r = await request('GET', '/widget?size=abc');
   assert.match(r.text, /--size: 64px/);
+});
+
+test('?project= filtra /state sin distinguir mayúsculas', async () => {
+  await hook({ session_id: 'p1', cwd: '/dev/app', hook_event_name: 'UserPromptSubmit' });
+  await hook({ session_id: 'p2', cwd: '/dev/web', hook_event_name: 'PermissionRequest' });
+
+  let r = await request('GET', '/state');
+  assert.equal(r.json.state, 'waiting');
+  assert.equal(r.json.project, undefined);
+
+  r = await request('GET', '/state?project=APP');
+  assert.equal(r.json.state, 'working');
+  assert.equal(r.json.project, 'APP');
+  assert.deepEqual(r.json.sessions.map((s) => s.id), ['p1']);
+
+  r = await request('GET', '/state?project=otro');
+  assert.deepEqual([r.json.state, r.json.since, r.json.sessions], ['idle', null, []]);
+
+  r = await request('GET', '/state?project=');
+  assert.equal(r.json.state, 'waiting');
+});
+
+test('GET /events?project= solo avisa cambios de ese proyecto', async () => {
+  const sse = await openEvents();
+  const filtered = await new Promise((resolve, reject) => {
+    const req = http.get({ host: '127.0.0.1', port, path: '/events?project=app' }, (res) => {
+      res.setEncoding('utf8');
+      let buf = '';
+      const blocks = [];
+      res.on('data', (c) => {
+        buf += c;
+        let i;
+        while ((i = buf.indexOf('\n\n')) !== -1) {
+          blocks.push(buf.slice(0, i));
+          buf = buf.slice(i + 2);
+        }
+      });
+      resolve({ states: () => blocks.map(parseEvent).filter((e) => e.event === 'state'), close: () => req.destroy() });
+    });
+    req.on('error', reject);
+  });
+  try {
+    const next = async () => {
+      let ev;
+      do ev = parseEvent(await sse.next());
+      while (ev.event !== 'state');
+      return ev;
+    };
+    await next(); // snapshot inicial del stream sin filtro
+    await hook({ session_id: 'f1', cwd: '/dev/web', hook_event_name: 'UserPromptSubmit' });
+    await next();
+    await hook({ session_id: 'f2', cwd: '/dev/app', hook_event_name: 'PermissionRequest' });
+    await next();
+    await hook({ session_id: 'f1', cwd: '/dev/web', hook_event_name: 'Stop' });
+    await next();
+    await new Promise((r) => setTimeout(r, 50)); // que el stream filtrado termine de llegar
+
+    const states = filtered.states();
+    assert.deepEqual(states.map((e) => e.json.state), ['idle', 'waiting']);
+    assert.ok(states.every((e) => e.json.sessions.every((s) => s.project === 'app')));
+  } finally {
+    sse.close();
+    filtered.close();
+  }
+});
+
+test('GET /widget?project= incrusta el proyecto escapado', async () => {
+  const r = await request('GET', `/widget?project=${encodeURIComponent('a</script><b>')}`);
+  assert.equal(r.status, 200);
+  assert.match(r.text, /const PROJECT = "a\\u003c\/script>\\u003cb>";/);
+  assert.equal(r.text.split('</script>').length, 2);
 });
 
 test('cuerpos demasiado grandes → 413', async () => {

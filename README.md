@@ -51,7 +51,27 @@ curl http://127.0.0.1:7777/state/working
 curl http://127.0.0.1:7777/state
 ```
 
-El widget se ve abriendo `http://127.0.0.1:7777/widget` en el navegador.
+El widget se ve abriendo `http://127.0.0.1:7777/widget` en el navegador. Por
+defecto muestra el estado más urgente entre todas las sesiones; para mirar un solo
+proyecto (el nombre de la carpeta donde se abrió la sesión), agregá `?project=`:
+
+```
+http://127.0.0.1:7777/widget?project=mi-proyecto
+curl 'http://127.0.0.1:7777/state?project=mi-proyecto'
+```
+
+## Instalar los hooks
+
+```
+npm run install-hooks      # suma los hooks a ~/.claude/settings.json (con backup)
+npm run uninstall-hooks    # los quita, sin tocar los demás
+```
+
+Opciones: `--dry-run` (muestra qué cambiaría), `--settings <ruta>` y `--port <n>`.
+El backup queda junto al archivo, como `settings.json.claude-light-<fecha>.bak`.
+Los hooks ejecutan `node installer/claude-light-hook.mjs`: si mueves el repo,
+vuelve a correr `npm run install-hooks`. Si el daemon está apagado, el hook no
+hace nada y la sesión sigue igual.
 
 ## Configuración
 

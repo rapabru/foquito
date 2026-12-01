@@ -27,6 +27,20 @@
 El **estado global** es el de mayor prioridad entre las sesiones vivas
 (`idle` si no hay ninguna).
 
+## Filtro por proyecto (agregado el 2026-12-01)
+
+`GET /state`, `GET /events` y `GET /widget` aceptan `?project=<nombre>`: la
+respuesta mira solo las sesiones cuyo `project` coincide (sin distinguir
+mayúsculas). Un valor vacío equivale a no filtrar.
+
+Con filtro, el JSON cambia así:
+- `state`: el de mayor prioridad entre las sesiones del proyecto (`idle` si no hay).
+- `since`: cuándo entró en ese estado la primera de esas sesiones; `null` si no hay
+  ninguna.
+- `seq`: el mismo contador global (puede saltar números).
+- `project`: el filtro pedido. Sin filtro, esta clave no aparece.
+- `/events` solo envía un evento cuando cambia la vista filtrada.
+
 ## Endpoints
 
 ### `POST /hook` (lo usan los hooks de Claude Code)
@@ -94,8 +108,9 @@ saben hacer GET. Es un GET con efectos, por eso aplica la misma regla de `Origin
 ### `GET /widget`
 
 HTML autocontenido con el círculo luminoso (pulso en `working`), fondo
-transparente, conectado a `/events`. Parámetros opcionales: `?size=<px>`.
-Muestra un tooltip (atributo `title`) con las sesiones activas.
+transparente, conectado a `/events`. Parámetros opcionales: `?size=<px>` y
+`?project=<nombre>`. Muestra un tooltip (atributo `title`) con lo que está
+mirando (un proyecto o todas las sesiones) y las sesiones activas.
 
 ### `GET /health`
 

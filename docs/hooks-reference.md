@@ -1,7 +1,39 @@
 # Hooks de Claude Code: lo que usa este proyecto
 
-Consultado en <https://code.claude.com/docs/en/hooks> el 2026-11-20,
-con Claude Code 2.1.329 instalado. Releer esa página si cambia la versión.
+Consultado en <https://code.claude.com/docs/en/hooks> el 2026-11-20 (versión
+2.1.329) y de nuevo el 2026-11-30 (versión 2.1.332), antes de escribir los hooks.
+Releer esa página si cambia la versión.
+
+## Lo que usa el instalador (Fase 2)
+
+Un hook `command` sin shell, **síncrono**, en un grupo propio por evento:
+
+```json
+{ "type": "command", "command": "node",
+  "args": ["<repo>/installer/claude-light-hook.mjs", "--port", "7777"],
+  "timeout": 3 }
+```
+
+El script reenvía el JSON del evento a `POST /hook` y **siempre** sale con 0 sin
+escribir nada (corta solo a los 2 s). Por qué no el hook `http`:
+
+- `SessionStart` solo acepta hooks `command` y `mcp_tool`.
+- Un hook `http` que falla (daemon apagado) deja un aviso «hook error» en la
+  conversación. Un `command` que sale con 0 sin salida es un éxito silencioso:
+  verificado con una sesión real y el daemon apagado (14 ejecuciones,
+  `exit_code 0`, `outcome: success`).
+
+Por qué síncrono y no `async: true`: los procesos en segundo plano pueden llegar
+desordenados (un `PostToolUse` tardío pisaría el `Stop` y la luz quedaría
+azul). Síncrono cuesta unos 60 ms por evento y conserva el orden.
+
+Eventos instalados: `SessionStart`, `UserPromptSubmit`, `PermissionRequest`,
+`Notification` (matcher `permission_prompt|idle_prompt|elicitation_dialog|elicitation_url_dialog|agent_needs_input`),
+`PostToolUse`, `PostToolUseFailure`, `Stop`, `StopFailure` y `SessionEnd`.
+`SubagentStop` no se instala porque el daemon lo ignora.
+
+El instalador reconoce lo suyo por el nombre del script (`claude-light-hook.mjs`)
+en `args[0]`, así que funciona aunque el repo cambie de carpeta.
 
 ## Formato en `~/.claude/settings.json`
 
@@ -22,7 +54,7 @@ con Claude Code 2.1.329 instalado. Releer esa página si cambia la versión.
 - Tipos de handler: `command`, `http`, `mcp_tool`, `prompt`, `agent`.
 - Si el mismo handler aparece en varios archivos de settings, se ejecuta una vez.
 
-### Hook `http` (el que propone usar este proyecto)
+### Hook `http` (descartado en la Fase 2, ver arriba)
 
 ```json
 { "type": "http", "url": "http://127.0.0.1:7777/hook", "timeout": 2 }
@@ -34,18 +66,17 @@ Claude Code hace `POST` del JSON del evento con `Content-Type: application/json`
 - Conexión rechazada, error HTTP o timeout: **error no bloqueante**, la sesión sigue.
 - Solo bloquea si se añade `"onFailure": "block"` (no lo usaremos).
 
-Ventaja: no lanza procesos ni depende de la shell, así que funciona igual en
-macOS y en Windows (Git Bash o PowerShell da igual).
+Ventaja: no lanza procesos. Desventajas: no sirve en `SessionStart` y, si falla,
+muestra un aviso en la conversación.
 
-### Alternativa: hook `command` asíncrono
+### Hook `command` asíncrono (descartado: puede desordenar eventos)
 
 ```json
 { "type": "command", "command": "node", "args": ["/ruta/installer/hook.mjs"], "async": true }
 ```
 
 Con `args` se ejecuta sin shell. Con `async: true` corre en segundo plano y nunca
-bloquea. Queda como plan B si el hook `http` mostrara avisos molestos con el
-daemon apagado.
+bloquea, pero los eventos pueden llegar fuera de orden.
 
 ## JSON común por stdin / cuerpo
 

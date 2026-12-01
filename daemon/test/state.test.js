@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { StateStore, projectName, isState } from '../state.js';
+import { StateStore, projectName, isState, filterSnapshot, parseProjectFilter } from '../state.js';
 
 function clock(start = Date.parse('2026-11-20T18:00:00Z')) {
   let t = start;
@@ -192,4 +192,29 @@ test('touch no crea sesiones', () => {
   assert.equal(store.touch('x'), false);
   assert.equal(store.snapshot().sessions.length, 0);
   store.close();
+});
+
+test('filterSnapshot calcula el estado y el since solo con las sesiones del proyecto', () => {
+  let t = 1000;
+  const store = new StateStore({ now: () => t });
+  store.setSessionState('a', 'working', { cwd: '/x/app' });
+  t = 2000;
+  store.setSessionState('b', 'waiting', { cwd: '/x/web' });
+  t = 3000;
+  store.setSessionState('c', 'working', { cwd: 'C:\\y\\App' });
+  const snap = store.snapshot();
+  assert.equal(filterSnapshot(snap, null), snap);
+  const v = filterSnapshot(snap, 'app');
+  assert.equal(v.state, 'working');
+  assert.equal(v.since, new Date(1000).toISOString());
+  assert.equal(v.seq, snap.seq);
+  assert.deepEqual(v.sessions.map((s) => s.id).sort(), ['a', 'c']);
+  assert.deepEqual(filterSnapshot(snap, 'nada').sessions, []);
+  store.close();
+});
+
+test('parseProjectFilter', () => {
+  assert.equal(parseProjectFilter(null), null);
+  assert.equal(parseProjectFilter('  '), null);
+  assert.equal(parseProjectFilter(' app '), 'app');
 });

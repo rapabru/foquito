@@ -19,16 +19,19 @@ Hoja de ruta por fases.
 - [x] Tests con `node:test` (42, `npm test`)
 
 ## Fase 2: Hooks e instalador
-- [ ] `installer/install-hooks`: fusiona en `~/.claude/settings.json`, hace backup, es idempotente
-- [ ] `uninstall`: revierte solo lo propio
-- [ ] Hooks que fallan en silencio con timeout corto
-- [ ] Prueba real con una sesión de Claude Code
+- [x] `installer/install-hooks.js`: fusiona en `~/.claude/settings.json`, hace backup, es idempotente
+- [x] `installer/uninstall-hooks.js`: revierte solo lo propio
+- [x] Hooks que fallan en silencio con timeout corto (`command` + `node`, siempre sale con 0)
+- [x] Prueba real con una sesión de Claude Code (`claude -p`; falta la prueba interactiva con permisos)
+- [x] Tests con `node:test` (60 en total con los del daemon)
+- [x] Extra: filtro `?project=` en `/state`, `/events` y `/widget` (65 tests)
 
 ## Fase 3: Widget Electron (Opción A)
 - [ ] Ventana transparente, siempre encima, click-through, en todos los escritorios
 - [ ] Reconexión automática
 - [ ] Bandeja: esquina, tamaño, mostrar/ocultar, salir; preferencias persistentes
 - [ ] Multi-monitor básico
+- [ ] Clic derecho: elegir «Todas las sesiones» o un proyecto activo (usa `?project=`)
 
 ## Fase 4: Widgets nativos (Opción B)
 - [ ] Hammerspoon `init.lua` (Mac)

@@ -10,9 +10,13 @@ export function parseWidgetSize(raw) {
   return Math.min(MAX_SIZE, Math.max(MIN_SIZE, n));
 }
 
-export function renderWidget({ size = DEFAULT_WIDGET_SIZE, colors }) {
-  // Los colores ya vienen validados como hex; igual se escapa `<` por si acaso.
-  const colorsJson = JSON.stringify(colors).replace(/</g, '\\u003c');
+// JSON seguro para incrustar dentro de <script>.
+const scriptJson = (v) => JSON.stringify(v).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
+
+/** `project`: si viene, el círculo solo mira las sesiones de ese proyecto. */
+export function renderWidget({ size = DEFAULT_WIDGET_SIZE, colors, project = null }) {
+  const colorsJson = scriptJson(colors);
+  const projectJson = scriptJson(project);
   return `<!doctype html>
 <html lang="es">
 <head>
@@ -49,16 +53,22 @@ export function renderWidget({ size = DEFAULT_WIDGET_SIZE, colors }) {
 <script>
 (() => {
   const COLORS = ${colorsJson};
+  const PROJECT = ${projectJson};
+  const NAME = PROJECT ? 'Claude Light · ' + PROJECT : 'Claude Light (todas las sesiones)';
+  const EVENTS_URL = PROJECT ? '/events?project=' + encodeURIComponent(PROJECT) : '/events';
   const LABELS = { idle: 'en reposo', working: 'trabajando', waiting: 'esperando', done: 'terminó' };
   const el = document.getElementById('light');
   let current = 'idle';
+  document.title = NAME;
 
   function render(snap) {
     current = snap.state in COLORS ? snap.state : 'idle';
     el.className = current;
     el.style.setProperty('--c', COLORS[current]);
-    const lines = ['Claude Light: ' + LABELS[current]];
-    for (const s of snap.sessions || []) {
+    const sessions = snap.sessions || [];
+    const lines = [NAME + ': ' + LABELS[current]];
+    if (!sessions.length) lines.push(PROJECT ? 'sin sesiones activas de este proyecto' : 'sin sesiones activas');
+    for (const s of sessions) {
       lines.push((s.project || s.id) + ': ' + (LABELS[s.state] || s.state));
     }
     el.title = lines.join('\\n');
@@ -67,12 +77,12 @@ export function renderWidget({ size = DEFAULT_WIDGET_SIZE, colors }) {
 
   function offline() {
     el.className = current + ' offline';
-    el.title = 'Claude Light: sin conexión con el daemon';
+    el.title = NAME + ': sin conexión con el daemon';
   }
 
   let es;
   function connect() {
-    es = new EventSource('/events');
+    es = new EventSource(EVENTS_URL);
     es.addEventListener('state', (e) => {
       try { render(JSON.parse(e.data)); } catch {}
     });

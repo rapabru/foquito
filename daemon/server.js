@@ -1,7 +1,7 @@
 // Servidor HTTP del daemon (contrato en docs/http-contract.md).
 
 import http from 'node:http';
-import { StateStore, STATES, isState } from './state.js';
+import { StateStore, STATES, isState, filterSnapshot, parseProjectFilter } from './state.js';
 import { applyHookEvent } from './hooks.js';
 import { renderWidget, parseWidgetSize } from './widget.js';
 
@@ -135,6 +135,7 @@ export function createDaemon({ config, version = '0.0.0', pingIntervalMs = 15_00
     }
     const { pathname, searchParams } = url;
     const method = req.method;
+    const project = parseProjectFilter(searchParams.get('project'));
 
     if (pathname === '/hook' && method === 'POST') {
       const payload = await readJsonBody(req);
@@ -146,7 +147,7 @@ export function createDaemon({ config, version = '0.0.0', pingIntervalMs = 15_00
     }
 
     if (pathname === '/state' && method === 'GET') {
-      sendJson(res, 200, store.snapshot());
+      sendJson(res, 200, filterSnapshot(store.snapshot(), project));
       return;
     }
 
@@ -175,12 +176,16 @@ export function createDaemon({ config, version = '0.0.0', pingIntervalMs = 15_00
     }
 
     if (pathname === '/events' && method === 'GET') {
-      openEventStream(req, res);
+      openEventStream(req, res, project);
       return;
     }
 
     if (pathname === '/widget' && method === 'GET') {
-      const html = renderWidget({ size: parseWidgetSize(searchParams.get('size')), colors: config.colors });
+      const html = renderWidget({
+        size: parseWidgetSize(searchParams.get('size')),
+        colors: config.colors,
+        project,
+      });
       res.writeHead(200, {
         'Content-Type': 'text/html; charset=utf-8',
         'Content-Length': Buffer.byteLength(html),
@@ -207,11 +212,19 @@ export function createDaemon({ config, version = '0.0.0', pingIntervalMs = 15_00
     throw new HttpError(404, 'not_found');
   }
 
-  function writeState(res, snap) {
-    res.write(`event: state\nid: ${snap.seq}\ndata: ${JSON.stringify(snap)}\n\n`);
+  // Cada cliente tiene su filtro. Con filtro, solo se le escribe si su vista cambió,
+  // para que la actividad de otros proyectos no le llegue.
+  function writeState(client, snap) {
+    const view = filterSnapshot(snap, client.project);
+    if (client.project) {
+      const key = JSON.stringify([view.state, view.sessions]);
+      if (key === client.lastKey) return;
+      client.lastKey = key;
+    }
+    client.res.write(`event: state\nid: ${view.seq}\ndata: ${JSON.stringify(view)}\n\n`);
   }
 
-  function openEventStream(req, res) {
+  function openEventStream(req, res, project) {
     req.socket.setTimeout(0);
     req.socket.setNoDelay(true);
     res.writeHead(200, {
@@ -221,15 +234,16 @@ export function createDaemon({ config, version = '0.0.0', pingIntervalMs = 15_00
       'X-Accel-Buffering': 'no',
     });
     res.write(`retry: ${SSE_RETRY_MS}\n\n`);
-    writeState(res, store.snapshot());
-    sseClients.add(res);
-    const drop = () => sseClients.delete(res);
+    const client = { res, project, lastKey: null };
+    writeState(client, store.snapshot());
+    sseClients.add(client);
+    const drop = () => sseClients.delete(client);
     req.on('close', drop);
     res.on('error', drop);
   }
 
   const onChange = (snap) => {
-    for (const res of sseClients) writeState(res, snap);
+    for (const client of sseClients) writeState(client, snap);
   };
   store.on('change', onChange);
 
@@ -249,7 +263,7 @@ export function createDaemon({ config, version = '0.0.0', pingIntervalMs = 15_00
           server.off('error', onError);
           store.start();
           pingTimer = setInterval(() => {
-            for (const res of sseClients) res.write(': ping\n\n');
+            for (const { res } of sseClients) res.write(': ping\n\n');
           }, pingIntervalMs);
           pingTimer.unref();
           resolve(boundPort());
@@ -259,7 +273,7 @@ export function createDaemon({ config, version = '0.0.0', pingIntervalMs = 15_00
     close() {
       clearInterval(pingTimer);
       store.off('change', onChange);
-      for (const res of sseClients) res.end();
+      for (const { res } of sseClients) res.end();
       sseClients.clear();
       if (ownStore) store.close();
       return new Promise((resolve) => {

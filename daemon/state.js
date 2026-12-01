@@ -23,6 +23,29 @@ export function projectName(cwd) {
 
 const iso = (ms) => new Date(ms).toISOString();
 
+/** Normaliza el parámetro `project` de la query: `null` si no filtra. */
+export function parseProjectFilter(raw) {
+  if (typeof raw !== 'string') return null;
+  const p = raw.trim();
+  return p === '' ? null : p;
+}
+
+/**
+ * Vista de un snapshot limitada a las sesiones de un proyecto (sin distinguir
+ * mayúsculas). El estado es el de mayor prioridad entre esas sesiones y `since`
+ * es cuándo entró en él la primera de ellas (`null` si no hay ninguna).
+ * Sin `project`, devuelve el snapshot tal cual.
+ */
+export function filterSnapshot(snap, project) {
+  if (!project) return snap;
+  const wanted = project.toLowerCase();
+  const sessions = snap.sessions.filter((s) => typeof s.project === 'string' && s.project.toLowerCase() === wanted);
+  let state = 'idle';
+  for (const s of sessions) if (PRIORITY[s.state] > PRIORITY[state]) state = s.state;
+  const inState = sessions.filter((s) => s.state === state).map((s) => s.since).sort();
+  return { state, since: inState[0] ?? null, seq: snap.seq, project, sessions };
+}
+
 export class StateStore extends EventEmitter {
   #sessions = new Map();
   #doneTimers = new Map();
