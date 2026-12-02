@@ -125,6 +125,17 @@ Por ahora solo se probó en macOS. En Windows hay que confirmar:
 6. Que con dos monitores aparece el submenú Pantalla y la luz se mueve al elegido.
 7. Que al apagar el daemon la luz se atenúa y vuelve sola al levantarlo.
 
+## Widgets nativos (Opción B)
+
+Alternativas livianas al widget Electron, que se pueden usar a la vez que él:
+un script de [Hammerspoon](https://www.hammerspoon.org) para Mac
+(`widget-native/mac/init.lua`) y uno de [AutoHotkey v2](https://www.autohotkey.com)
+para Windows (`widget-native/win/claude-light.ahk`). Consultan `GET /state` cada
+segundo, pulsan en `working`, se atenúan si el daemon no responde y vuelven
+solos. Puerto, proyecto, esquina, tamaño, margen, intervalo y colores se
+configuran arriba de cada archivo. Instalación, pruebas y desinstalación en
+[widget-native/README.md](widget-native/README.md).
+
 ## Configuración
 
 Copia `config.example.json` a `config.json` y ajústalo. `config.json` no se

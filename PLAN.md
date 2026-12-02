@@ -36,9 +36,13 @@ Hoja de ruta por fases.
 - [x] Verificado en pantalla en macOS con capturas (2026-12-02): 4 esquinas, transparencia, 5 tamaños, filtro por proyecto, atenuado y reconexión, colores y pulso
 
 ## Fase 4: Widgets nativos (Opción B)
-- [ ] Hammerspoon `init.lua` (Mac)
-- [ ] AutoHotkey v2 (Windows)
-- [ ] README de instalación de cada uno
+- [x] Hammerspoon `init.lua` (Mac): lienzo circular, `hs.http.asyncGet`, pulso, atenuado y reconexión, click-through, todos los escritorios
+- [x] AutoHotkey v2 (Windows): ventana circular click-through, petición asíncrona con timeouts cortos, estado en la bandeja
+- [x] Configuración arriba de cada archivo (puerto, proyecto, esquina, tamaño, margen, intervalo, colores)
+- [x] README de instalación, prueba con curl y desinstalación (`widget-native/README.md`)
+- [x] Tests con `node:test` (82 + 1 omitido si no hay `lua`): configuración, regex del estado global del AHK y URL con `?project=`
+- [ ] Probar a mano con Hammerspoon instalado (la lógica se probó con una imitación de `hs`)
+- [ ] Probar a mano en Windows con AutoHotkey v2 (lista en `widget-native/README.md`)
 
 ## Fase 5: Adaptadores de hardware
 - [ ] Interfaz `init` / `setState` / `close`, reintentos, aislamiento de fallos
