@@ -12,6 +12,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startFakeHttp, startFakeOpenRGB, decodeUpdateLeds, waitUntil } from '../../scripts/fake-hardware.js';
 
+const IS_WINDOWS = process.platform === 'win32';
+
 const INDEX = fileURLToPath(new URL('../index.js', import.meta.url));
 
 function startDaemon(t, config, extraArgs = []) {
@@ -99,8 +101,12 @@ test('daemon real + WLED, OpenRGB y Home Assistant falsos', async (t) => {
 
   d.child.kill('SIGTERM');
   const { code } = await d.exit;
-  assert.equal(code, 0);
-  assert.match(d.out, /SIGTERM: cerrando/);
+  // En Windows, kill() termina el proceso sin una señal que se pueda atrapar:
+  // el cierre ordenado solo se puede comprobar en macOS y Linux.
+  if (!IS_WINDOWS) {
+    assert.equal(code, 0);
+    assert.match(d.out, /SIGTERM: cerrando/);
+  }
   await waitUntil(() => orgbFake.sockets.size === 0, 2000, 'que se cierre la conexión con OpenRGB');
 });
 
@@ -128,6 +134,7 @@ test('--dry-run: el daemon anota lo que mandaría y no toca la red', async (t) =
   assert.match(d.out, /\[homeassistant#3\] \(dry-run\) POST .*"state":"working"/);
   assert.doesNotMatch(d.out, /secreto-1234/);
   d.child.kill('SIGTERM');
-  assert.equal((await d.exit).code, 0);
+  const { code } = await d.exit;
+  if (!IS_WINDOWS) assert.equal(code, 0);
   assert.deepEqual([wledFake.connections, haFake.connections, orgbFake.connections], [0, 0, 0]);
 });

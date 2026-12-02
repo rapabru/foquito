@@ -6,6 +6,11 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- Test suite on Windows: files checked out with CRLF line endings, and the
+  graceful-shutdown checks that need POSIX signals. Line endings are now LF in
+  every checkout (`.gitattributes`).
+
 ## [0.2.0] - 2026-12-02
 
 ### Added
