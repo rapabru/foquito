@@ -1,0 +1,19 @@
+# Cómo publicar una versión
+
+1. En `CHANGELOG.md`, pasar lo de `[Unreleased]` a una sección nueva
+   `## [X.Y.Z] - AAAA-MM-DD` y actualizar los enlaces del final.
+2. Subir la versión en `package.json` y en `widget-electron/package.json`
+   (y su `package-lock.json`).
+3. `npm test`, commit (`Versión X.Y.Z`) y merge a `main`.
+4. Etiquetar y subir la etiqueta:
+   ```
+   git tag -a vX.Y.Z -m "vX.Y.Z"
+   git push origin main vX.Y.Z
+   ```
+5. El workflow `Release` corre los tests, comprueba que la etiqueta coincide
+   con `package.json` y crea el release de GitHub con las notas de esa sección
+   del changelog. GitHub adjunta solo el código fuente (zip y tar.gz).
+
+Antes de etiquetar, revisar que no entre nada privado: `config.json` y `logs/`
+están ignorados; los archivos locales del editor o de herramientas van en
+`.git/info/exclude`, no en `.gitignore`.

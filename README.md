@@ -1,181 +1,282 @@
 # Claude Light
 
-Una luz de estado que muestra qué está haciendo Claude Code. Aparece en pantalla
-y, si quieres, en hardware RGB. Funciona en macOS y Windows.
+**English** · [Español](README.es.md)
 
-| Estado    | Color           | Cuándo |
-|-----------|-----------------|--------|
-| `working` | azul, pulsando  | Claude está trabajando |
-| `waiting` | ámbar           | necesita un permiso o tu respuesta |
-| `done`    | verde           | terminó; vuelve a `idle` a los 10 s |
-| `idle`    | gris tenue      | reposo |
+A status light for Claude Code sessions. It shows on screen, and optionally on RGB
+hardware, whether a session is working, waiting for you, or done. Runs on macOS
+and Windows.
 
-## Cómo funciona
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/img/states-light.png">
+    <img src="docs/img/states-dark.png" alt="The light in its four states: idle (dim grey), working (blue), waiting (amber) and done (green)" width="538">
+  </picture>
+</p>
+
+| State     | Colour          | When |
+|-----------|-----------------|------|
+| `working` | blue, pulsing   | a session is working |
+| `waiting` | amber           | it needs a permission or your answer |
+| `done`    | green           | it finished; back to `idle` after 10 s |
+| `idle`    | dim grey        | nothing going on |
+
+With several sessions open, the light shows the most urgent one
+(`waiting > working > done > idle`), or only the sessions of one project if you
+ask it to.
+
+> Unofficial community project. Not affiliated with or endorsed by Anthropic.
+
+## Contents
+
+- [How it works](#how-it-works)
+- [Requirements](#requirements)
+- [Quick start](#quick-start)
+- [Desktop widget (Electron)](#desktop-widget-electron)
+- [Native widgets (Hammerspoon / AutoHotkey)](#native-widgets-hammerspoon--autohotkey)
+- [Hardware lights](#hardware-lights)
+- [Start at login](#start-at-login)
+- [Configuration](#configuration)
+- [HTTP API](#http-api)
+- [Security and privacy](#security-and-privacy)
+- [Troubleshooting](#troubleshooting)
+- [Development](#development)
+- [Releases](#releases)
+- [License](#license)
+
+## How it works
 
 ```
-Hooks de Claude Code ──HTTP──▶ daemon local (127.0.0.1:7777)
-                                 ├─ SSE  /events ──▶ widget Electron (Opción A)
-                                 ├─ GET  /state  ──▶ widgets nativos (Opción B)
-                                 └─ adaptadores de hardware (WLED, OpenRGB, Home Assistant…)
+Claude Code hooks ──HTTP──▶ local daemon (127.0.0.1:7777)
+                              ├─ SSE  /events ──▶ Electron widget (option A)
+                              ├─ GET  /state  ──▶ native widgets (option B)
+                              └─ hardware adapters (WLED, OpenRGB, Home Assistant…)
 ```
 
-## Estructura
+- **Hooks** send each session event to the daemon. They use a short timeout and
+  fail silently: if the daemon is down, your session is not affected.
+- The **daemon** (Node.js, built-in modules only) keeps one state per session and
+  publishes the global one.
+- **Widgets** and **adapters** show it. You can use several at once.
 
 ```
-daemon/              servidor, máquina de estados y adaptadores
-widget-electron/     Opción A: widget multiplataforma
-widget-native/mac/   Opción B: Hammerspoon
-widget-native/win/   Opción B: AutoHotkey v2
-installer/           instalación de hooks y autoarranque
-docs/                contrato HTTP y referencia de hooks
+daemon/              server, state machine and hardware adapters
+widget-electron/     option A: cross-platform desktop widget
+widget-native/mac/   option B: Hammerspoon
+widget-native/win/   option B: AutoHotkey v2
+installer/           hooks and start-at-login installers
+scripts/             fake hardware for testing
+docs/                HTTP contract, hooks, hardware, start at login (in Spanish)
 ```
 
-## Estado
+## Requirements
 
-En desarrollo. El avance está en [PLAN.md](PLAN.md) y el contrato del daemon en
-[docs/http-contract.md](docs/http-contract.md).
+- Node.js 20 or later for the daemon and the installers.
+- Node.js 22.12 or later to install the Electron widget.
+- Optional: [Hammerspoon](https://www.hammerspoon.org) (macOS) or
+  [AutoHotkey v2](https://www.autohotkey.com) (Windows) for the native widgets.
 
-Requisitos: Node.js 20 o superior.
+## Quick start
 
-## Arrancar el daemon
+Download the [latest release](../../releases/latest) (or clone the repo), then,
+from its folder:
 
+```bash
+npm start                  # 1. start the daemon on http://127.0.0.1:7777
+npm run install-hooks      # 2. add the hooks to ~/.claude/settings.json (with a backup)
+npm run widget:install     # 3. once: install Electron inside widget-electron/
+npm run widget             #    and show the light
 ```
-npm start          # o: node daemon/index.js
-npm test
-```
 
-Escucha en `http://127.0.0.1:7777`. Para probarlo sin hooks:
+Open a new Claude Code session and send a prompt: the light turns blue.
 
-```
+You can try it without hooks:
+
+```bash
 curl http://127.0.0.1:7777/state/working
 curl http://127.0.0.1:7777/state
 ```
 
-El widget se ve abriendo `http://127.0.0.1:7777/widget` en el navegador. Por
-defecto muestra el estado más urgente entre todas las sesiones; para mirar un solo
-proyecto (el nombre de la carpeta donde se abrió la sesión), agregá `?project=`:
+The light is also a web page: open `http://127.0.0.1:7777/widget` in a browser.
 
-```
-http://127.0.0.1:7777/widget?project=mi-proyecto
-curl 'http://127.0.0.1:7777/state?project=mi-proyecto'
-```
-
-## Instalar los hooks
-
-```
-npm run install-hooks      # suma los hooks a ~/.claude/settings.json (con backup)
-npm run uninstall-hooks    # los quita, sin tocar los demás
-```
-
-Opciones: `--dry-run` (muestra qué cambiaría), `--settings <ruta>` y `--port <n>`.
-El backup queda junto al archivo, como `settings.json.claude-light-<fecha>.bak`.
-Los hooks ejecutan `node installer/claude-light-hook.mjs`: si mueves el repo,
-vuelve a correr `npm run install-hooks`. Si el daemon está apagado, el hook no
-hace nada y la sesión sigue igual.
-
-## Arranque automático
-
-```
-npm run install-autostart                        # el daemon arranca solo al iniciar sesión
-npm run install-autostart -- --widget electron   # y también el widget Electron
-npm run uninstall-autostart                      # lo quita
-```
-
-En macOS usa agentes de `launchd` (`~/Library/LaunchAgents/local.claude-light.*.plist`);
-en Windows, una tarea programada al iniciar sesión sin ventana de consola, o con
-`--method startup` un lanzador en la carpeta Inicio. Opciones: `--dry-run`
-(muestra archivos y comandos sin tocar nada), `--widget electron|none` (por
-defecto `none`), `--node <ruta>`. Los logs quedan en `logs/daemon.log` y
-`logs/widget.log`. Si mueves el repo o cambias de versión de node, vuelve a
-instalarlo. Hammerspoon y AutoHotkey se arrancan con su propio mecanismo.
-Detalles, cómo verificar, cómo desinstalar a mano y qué probar en cada sistema:
-[docs/autostart.md](docs/autostart.md).
-
-## Widget de escritorio (Electron)
-
-```
-npm run widget:install     # una sola vez: instala Electron dentro de widget-electron/
-npm run widget             # con el daemon ya levantado
-```
-
-Muestra la luz en una esquina de la pantalla: sin bordes, siempre encima (también
-sobre apps en pantalla completa), en todos los escritorios y sin ícono en el dock
-ni en la barra de tareas. Los clics la atraviesan, así que nunca tapa lo que hay
-debajo. Si el daemon está apagado, la luz se ve atenuada y se conecta sola cuando
-el daemon vuelve.
-
-Todo se configura desde su ícono en la barra de menú (Mac) o en la bandeja (Windows):
-
-- la línea de arriba dice qué está mirando y en qué estado está;
-- **Mostrar la luz**;
-- **Mirar**: todas las sesiones o un proyecto activo;
-- **Esquina** (4 posiciones) y **Tamaño**;
-- **Pantalla**, si hay más de un monitor (si la elegida se desconecta, vuelve a la principal);
-- **Salir**.
-
-Las preferencias se guardan en `prefs.json`, dentro de la carpeta de datos de la
-app (`~/Library/Application Support/claude-light-widget` en Mac,
-`%APPDATA%\claude-light-widget` en Windows). El puerto sale de `config.json` o de
-`CLAUDE_LIGHT_PORT`, igual que el del daemon. Instalar Electron pide Node 22.12
-o superior; el daemon sigue funcionando con Node 20.
-
-Para probarlo sin tocar las preferencias guardadas ni el widget que ya está
-abierto, se lo puede lanzar contra otro daemon y con otra carpeta de datos
-(`--user-data-dir` cambia también la carpeta de `prefs.json` y el bloqueo de
-instancia única, así que los dos widgets conviven):
-
-```
-CLAUDE_LIGHT_PORT=7790 node daemon/index.js          # daemon de prueba
-cd widget-electron
-CLAUDE_LIGHT_PORT=7790 npx electron . --user-data-dir=/tmp/claude-light-prueba
-```
-
-### Qué verificar en Windows
-
-Por ahora solo se probó en macOS. En Windows hay que confirmar:
-
-1. Que la ventana es transparente (sin recuadro negro ni blanco alrededor del círculo).
-2. Que no aparece en la barra de tareas ni en Alt+Tab.
-3. Que queda encima de otras ventanas y de un video en pantalla completa.
-4. Que los clics atraviesan la luz.
-5. Que el ícono aparece en la bandeja (puede quedar en los ocultos, debajo de la
-   flechita) y que el menú cambia la esquina, el tamaño y lo que mira.
-6. Que con dos monitores aparece el submenú Pantalla y la luz se mueve al elegido.
-7. Que al apagar el daemon la luz se atenúa y vuelve sola al levantarlo.
-
-## Widgets nativos (Opción B)
-
-Alternativas livianas al widget Electron, que se pueden usar a la vez que él:
-un script de [Hammerspoon](https://www.hammerspoon.org) para Mac
-(`widget-native/mac/init.lua`) y uno de [AutoHotkey v2](https://www.autohotkey.com)
-para Windows (`widget-native/win/claude-light.ahk`). Consultan `GET /state` cada
-segundo, pulsan en `working`, se atenúan si el daemon no responde y vuelven
-solos. Puerto, proyecto, esquina, tamaño, margen, intervalo y colores se
-configuran arriba de cada archivo. Instalación, pruebas y desinstalación en
-[widget-native/README.md](widget-native/README.md).
-
-## Configuración
-
-Copia `config.example.json` a `config.json` y ajústalo. `config.json` no se
-versiona, porque puede contener IPs o tokens de tu red.
-
-## Hardware
-
-El daemon también puede mostrar el estado en luces físicas: **WLED** (tira LED),
-**OpenRGB** (teclado, mouse, RAM…) y **Home Assistant** (por webhook). Hay
-plantillas sin activar para Hue, Govee y Luxafor.
-
-Se configuran en la lista `adapters` de `config.json` (en `config.example.json` hay
-un ejemplo de cada uno, con `"enabled": false`). Cada adaptador puede seguir a un
-solo proyecto (`"project"`) y tener sus propios colores (`"colors"`). Si un
-adaptador está mal configurado o el dispositivo no responde, se avisa en el log y
-el resto sigue funcionando.
+### Hooks
 
 ```bash
-node daemon/index.js --dry-run                  # anota lo que mandaría, sin tocar la red
-node daemon/index.js --config /ruta/config.json # usar otro archivo de configuración
-node scripts/fake-hardware.js --config-out /tmp/cl.json   # hardware falso para probar
+npm run install-hooks      # merges its own hooks, keeps everything else
+npm run uninstall-hooks    # removes only what it added
 ```
 
-Detalle de cada adaptador, por qué OpenRGB usa el SDK por TCP y qué probar con el
-hardware real: [`docs/hardware.md`](docs/hardware.md).
+Options: `--dry-run` (show what would change), `--settings <path>` and
+`--port <n>`. The backup sits next to the file as
+`settings.json.claude-light-<date>.bak`. The hooks run
+`node installer/claude-light-hook.mjs`, so if you move the repo, run
+`npm run install-hooks` again.
+
+## Desktop widget (Electron)
+
+<p align="center">
+  <img src="docs/img/pulse.gif" alt="The light pulsing while a session works" width="137">
+</p>
+
+A borderless round light in a corner of the screen: always on top (also over
+full-screen apps), on every desktop, with no Dock or taskbar icon. Clicks go
+through it, so it never covers what is underneath. If the daemon stops, the light
+dims and reconnects by itself when the daemon is back.
+
+Everything is set from its menu bar (macOS) or tray (Windows) icon:
+
+- what it is watching and its current state;
+- **Show the light**;
+- **Watch**: all sessions or one active project;
+- **Corner** (4 positions) and **Size**;
+- **Display**, with more than one monitor (if that monitor goes away, the light
+  moves back to the main one);
+- **Quit**.
+
+<p align="center">
+  <img src="docs/img/sizes.png" alt="The light in sizes 24, 32, 48, 64 and 96 px" width="560">
+</p>
+
+Preferences are kept in `prefs.json` in the app data folder
+(`~/Library/Application Support/claude-light-widget` on macOS,
+`%APPDATA%\claude-light-widget` on Windows). The port comes from `config.json`
+or `CLAUDE_LIGHT_PORT`, like the daemon's.
+
+To try it without touching your saved preferences or the widget that is already
+open, run it against another daemon with its own data folder:
+
+```bash
+CLAUDE_LIGHT_PORT=7790 node daemon/index.js
+cd widget-electron
+CLAUDE_LIGHT_PORT=7790 npx electron . --user-data-dir=/tmp/claude-light-test
+```
+
+## Native widgets (Hammerspoon / AutoHotkey)
+
+Lightweight alternatives that do not need Electron: a Hammerspoon script for
+macOS (`widget-native/mac/init.lua`) and an AutoHotkey v2 script for Windows
+(`widget-native/win/claude-light.ahk`). They poll `GET /state` every second,
+pulse while working, dim if the daemon does not answer and recover by
+themselves. Port, project, corner, size, margin, interval and colours are set
+at the top of each file. They can run next to the Electron widget: by default
+they sit in the bottom-right corner.
+
+Install, test and uninstall steps (in Spanish):
+[widget-native/README.md](widget-native/README.md).
+
+## Hardware lights
+
+The daemon can also drive physical lights:
+
+| Adapter | Device | How |
+|---------|--------|-----|
+| `wled` | LED strips running [WLED](https://kno.wled.ge) | HTTP JSON API; breathing effect while working |
+| `openrgb` | keyboards, mice, RAM… through [OpenRGB](https://openrgb.org) | OpenRGB SDK server over TCP |
+| `homeassistant` | anything in [Home Assistant](https://www.home-assistant.io) | webhook |
+| templates | Philips Hue, Govee (LAN), Luxafor | disabled examples to start from |
+
+Add them to the `adapters` list in `config.json`; `config.example.json` has one
+disabled example of each. Each adapter can follow a single project
+(`"project"`) and use its own colours (`"colors"`). A misconfigured or
+unreachable adapter is logged and skipped; the rest keep working.
+
+```bash
+node daemon/index.js --dry-run                    # log what would be sent, no network
+node daemon/index.js --config /path/config.json   # use another config file
+node scripts/fake-hardware.js --config-out /tmp/cl.json   # fake devices to try it out
+```
+
+Details for each adapter and what to check with real hardware (in Spanish):
+[docs/hardware.md](docs/hardware.md).
+
+## Start at login
+
+```bash
+npm run install-autostart                        # start the daemon at login
+npm run install-autostart -- --widget electron   # and the Electron widget too
+npm run uninstall-autostart                      # remove it
+```
+
+On macOS it uses `launchd` agents (`~/Library/LaunchAgents/local.claude-light.*.plist`).
+On Windows it uses a scheduled task at logon with no console window, or with
+`--method startup` a launcher in the Startup folder. Options: `--dry-run` (print
+files and commands, change nothing), `--widget electron|none` (default `none`),
+`--node <path>`. Logs go to `logs/daemon.log` and `logs/widget.log`. Install it
+from the folder where the repo will stay, and reinstall if you move it or change
+your Node version. Hammerspoon and AutoHotkey have their own start-up mechanism.
+
+More (in Spanish): [docs/autostart.md](docs/autostart.md).
+
+## Configuration
+
+Copy `config.example.json` to `config.json` and edit it. `config.json` is not
+tracked by git, because it may hold IP addresses or tokens from your network.
+
+| Key | Default | Meaning |
+|-----|---------|---------|
+| `port` | `7777` | daemon port (also `CLAUDE_LIGHT_PORT`) |
+| `doneToIdleMs` | `10000` | how long `done` lasts |
+| `sessionTimeoutMs` | `1800000` | forget a session that has been silent this long |
+| `staleWorkingMs` | `600000` | drop a `working` that never finished |
+| `idlePromptIsWaiting` | `false` | treat the idle-prompt reminder as `waiting` |
+| `colors` | as in the pictures | one colour per state |
+| `adapters` | none | hardware lights |
+
+## HTTP API
+
+The daemon listens on `127.0.0.1` only.
+
+| Method and path | What it does |
+|-----------------|--------------|
+| `POST /hook` | receives hook events |
+| `GET /state` | global state and sessions as JSON (`?project=` to filter) |
+| `GET` or `POST /state/:state` | set a state by hand (`idle`, `working`, `waiting`, `done`) |
+| `GET /events` | Server-Sent Events stream (`?project=` to filter) |
+| `GET /widget` | the light as an HTML page (`?size=`, `?project=`) |
+| `GET /health` | liveness check |
+
+Full contract (in Spanish): [docs/http-contract.md](docs/http-contract.md).
+
+## Security and privacy
+
+- The daemon binds to `127.0.0.1` and rejects cross-site requests (it checks
+  `Origin`, `Host` and `Sec-Fetch-Site`).
+- Nothing leaves your machine except the calls you configure to your own
+  hardware.
+- The daemon uses Node built-in modules only, with no runtime dependencies.
+  Electron is only needed by the optional widget.
+- Hooks never block or break a session: short timeout, and they always exit 0.
+
+## Troubleshooting
+
+- **The light stays grey.** Check that the daemon is running
+  (`curl http://127.0.0.1:7777/health`) and that the hooks are installed
+  (`npm run install-hooks -- --dry-run`). Sessions that were already open when
+  you installed the hooks may need a restart.
+- **The light is dimmed.** The widget cannot reach the daemon. Start it with
+  `npm start`, or set it to start at login.
+- **Port 7777 is taken.** Choose another one in `config.json` or with
+  `CLAUDE_LIGHT_PORT`, and run `npm run install-hooks` again.
+- **Nothing on the hardware.** Run the daemon in a terminal and read the log:
+  each adapter says why it was skipped. Try `scripts/fake-hardware.js` first.
+- **After moving the repo**, run `npm run install-hooks` and, if you use it,
+  `npm run install-autostart` again.
+
+## Development
+
+```bash
+npm test     # node:test, no extra dependencies
+```
+
+The roadmap is in [PLAN.md](PLAN.md) and the changes in
+[CHANGELOG.md](CHANGELOG.md). Tested by hand on macOS. The Windows parts are
+written and covered by tests, and still need a check on a real machine.
+
+## Releases
+
+Versions follow [Semantic Versioning](https://semver.org). Each version is a git
+tag (`v0.2.0`) and a [GitHub release](../../releases) whose notes come from
+[CHANGELOG.md](CHANGELOG.md).
+
+## License
+
+[MIT](LICENSE)

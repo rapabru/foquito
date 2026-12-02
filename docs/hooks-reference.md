@@ -108,5 +108,7 @@ Por defecto un hook que falla o se pasa del timeout **no bloquea** nada.
 ## Convivencia con hooks de otras herramientas
 
 Es común que `~/.claude/settings.json` ya tenga hooks de otras herramientas en
-los mismos eventos. El instalador de hooks **añade** un grupo propio en cada
-evento sin tocar los existentes, y el desinstalador quita solo ese grupo.
+los mismos eventos. El instalador **añade** un grupo propio en cada evento sin
+tocar los existentes, y el desinstalador quita solo ese grupo: después de
+instalar y desinstalar, el archivo queda idéntico al original (lo cubren los
+tests de `installer/test/settings-hooks.test.js`).

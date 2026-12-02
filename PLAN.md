@@ -1,6 +1,7 @@
 # PLAN: Claude Light
 
-Hoja de ruta por fases.
+Hoja de ruta por fases. Los cambios de cada versión están en
+[CHANGELOG.md](CHANGELOG.md).
 
 ## Fase 0: Preparación
 - [x] Detectar SO, versión de Node y herramientas disponibles
@@ -64,4 +65,5 @@ Hoja de ruta por fases.
 - [ ] Sonido o notificación nativa opcional
 - [ ] CLI `claude-light` (`status`, `set`, `test`)
 - [ ] Logs rotativos y manejo de errores
-- [ ] README completo en español
+- [x] README en inglés y en español, con imágenes (v0.2.0)
+- [ ] Guía de problemas frecuentes ampliada y documentación en inglés
