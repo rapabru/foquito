@@ -15,8 +15,10 @@ import { normalizeConfig, DEFAULTS } from '../../daemon/config.js';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const LUA_FILE = path.join(ROOT, 'widget-native/mac/init.lua');
 const AHK_FILE = path.join(ROOT, 'widget-native/win/claude-light.ahk');
-const LUA = readFileSync(LUA_FILE, 'utf8');
-const AHK = readFileSync(AHK_FILE, 'utf8');
+// Sin \r: en un checkout de Windows con autocrlf los archivos pueden llegar con CRLF.
+const readText = (file) => readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+const LUA = readText(LUA_FILE);
+const AHK = readText(AHK_FILE);
 const SCRIPTS = { 'mac/init.lua': LUA, 'win/claude-light.ahk': AHK };
 
 const CONFIG_KEYS = ['port', 'project', 'corner', 'size', 'margin', 'pollIntervalMs', 'colors'];
