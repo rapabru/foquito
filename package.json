@@ -13,6 +13,8 @@
     "widget:install": "npm --prefix widget-electron install",
     "install-hooks": "node installer/install-hooks.js",
     "uninstall-hooks": "node installer/uninstall-hooks.js",
+    "install-autostart": "node installer/install-autostart.js",
+    "uninstall-autostart": "node installer/uninstall-autostart.js",
     "test": "node --test"
   },
   "license": "MIT"

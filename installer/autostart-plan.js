@@ -1,0 +1,474 @@
+// Lógica pura del autoarranque: arma el plan (archivos a escribir, comandos a
+// correr, archivos a borrar) para macOS (launchd) y Windows (tarea programada o
+// carpeta Inicio). No toca el sistema: install-autostart y uninstall-autostart
+// ejecutan el plan con una capa de efectos que en los tests se reemplaza.
+//
+// Pasos del plan:
+//   { kind: 'mkdir', path }
+//   { kind: 'write', path, content, encoding: 'utf8' | 'utf16le', mode? }
+//   { kind: 'remove', path }                 borra si existe
+//   { kind: 'rmdir', path }                  borra la carpeta solo si quedó vacía
+//   { kind: 'run', cmd, args, why?, onlyIf?, ignoreFailure?, quiet?, retries?, fallback?, hint? }
+//     quiet: si falla y se ignora, no lo informa (fallas esperables, como descargar
+//     algo que no estaba cargado).
+//   { kind: 'spawn', cmd, args, why? }       proceso suelto, sin esperar
+// onlyIf: { exists: <ruta> } o { cmd, args } (el paso corre solo si sale con 0).
+
+import path from 'node:path';
+
+export const LABELS = Object.freeze({
+  daemon: 'local.claude-light.daemon',
+  widget: 'local.claude-light.widget',
+});
+
+export const TASK_NAMES = Object.freeze({
+  daemon: 'claude-light-daemon',
+  widget: 'claude-light-widget',
+});
+
+export const COMPONENTS = Object.freeze(['daemon', 'widget']);
+
+/** Segundos mínimos entre dos arranques del mismo agente de launchd. */
+export const THROTTLE_SECONDS = 30;
+
+const pathFor = (platform) => (platform === 'win32' ? path.win32 : path.posix);
+
+// ---------------------------------------------------------------------------
+// Rutas
+
+export function electronBinary(repoDir, platform) {
+  const p = pathFor(platform);
+  const dist = p.join(repoDir, 'widget-electron', 'node_modules', 'electron', 'dist');
+  return platform === 'win32' ? p.join(dist, 'electron.exe') : p.join(dist, 'Electron.app', 'Contents', 'MacOS', 'Electron');
+}
+
+export function macPaths({ home, repoDir }) {
+  const p = path.posix;
+  const agents = p.join(home, 'Library', 'LaunchAgents');
+  return {
+    agentsDir: agents,
+    logsDir: p.join(repoDir, 'logs'),
+    plist: (c) => p.join(agents, `${LABELS[c]}.plist`),
+    log: (c) => p.join(repoDir, 'logs', `${c}.log`),
+  };
+}
+
+export function winPaths({ home, repoDir, env = {} }) {
+  const p = path.win32;
+  const localAppData = env.LOCALAPPDATA || p.join(home, 'AppData', 'Local');
+  const appData = env.APPDATA || p.join(home, 'AppData', 'Roaming');
+  const ownParent = p.join(localAppData, 'claude-light');
+  const ownDir = p.join(ownParent, 'autostart');
+  const startupDir = p.join(appData, 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup');
+  return {
+    ownParent,
+    ownDir,
+    startupDir,
+    logsDir: p.join(repoDir, 'logs'),
+    launcher: (c) => p.join(ownDir, `${c}.vbs`),
+    taskXml: (c) => p.join(ownDir, `${c}-task.xml`),
+    startupLauncher: (c) => p.join(startupDir, `${TASK_NAMES[c]}.vbs`),
+    log: (c) => p.join(repoDir, 'logs', `${c}.log`),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// macOS: plist de launchd
+
+export function xmlEscape(s) {
+  return String(s)
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&apos;');
+}
+
+function plistValue(value, indent) {
+  const pad = '  '.repeat(indent);
+  if (value === true) return `${pad}<true/>`;
+  if (value === false) return `${pad}<false/>`;
+  if (typeof value === 'number') return `${pad}<integer>${value}</integer>`;
+  if (typeof value === 'string') return `${pad}<string>${xmlEscape(value)}</string>`;
+  if (Array.isArray(value)) {
+    return [`${pad}<array>`, ...value.map((v) => plistValue(v, indent + 1)), `${pad}</array>`].join('\n');
+  }
+  const lines = [`${pad}<dict>`];
+  for (const [k, v] of Object.entries(value)) {
+    lines.push(`${pad}  <key>${xmlEscape(k)}</key>`, plistValue(v, indent + 1));
+  }
+  lines.push(`${pad}</dict>`);
+  return lines.join('\n');
+}
+
+/** Serializa un objeto plano (string, número, booleano, arreglo, objeto) como plist XML. */
+export function toPlist(obj) {
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">',
+    '<plist version="1.0">',
+    plistValue(obj, 0),
+    '</plist>',
+    '',
+  ].join('\n');
+}
+
+/**
+ * Definición del agente de launchd de un componente.
+ * - RunAtLoad: arranca al iniciar sesión (y al cargarlo con bootstrap).
+ * - KeepAlive { SuccessfulExit: false }: se reinicia solo si muere con error o
+ *   por una señal; si sale con 0 (por ejemplo «Salir» en el menú del widget, o
+ *   una segunda instancia que cede) no se relanza.
+ * - ThrottleInterval: como mucho un arranque cada 30 s, así un error persistente
+ *   (puerto ocupado, config.json roto) no se convierte en un bucle.
+ */
+export function macAgent(component, { repoDir, nodePath }) {
+  const p = path.posix;
+  const log = p.join(repoDir, 'logs', `${component}.log`);
+  const program =
+    component === 'daemon'
+      ? { args: [nodePath, p.join(repoDir, 'daemon', 'index.js')], cwd: repoDir }
+      : { args: [electronBinary(repoDir, 'darwin'), p.join(repoDir, 'widget-electron')], cwd: p.join(repoDir, 'widget-electron') };
+  return {
+    Label: LABELS[component],
+    ProgramArguments: program.args,
+    WorkingDirectory: program.cwd,
+    RunAtLoad: true,
+    KeepAlive: { SuccessfulExit: false },
+    ThrottleInterval: THROTTLE_SECONDS,
+    StandardOutPath: log,
+    StandardErrorPath: log,
+    ...(component === 'widget' ? { LimitLoadToSessionType: 'Aqua', ProcessType: 'Interactive' } : {}),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Windows: lanzador .vbs y tarea programada
+
+/** Caracteres que cmd.exe no deja escapar de forma fiable dentro de una línea /c. */
+const CMD_UNSAFE = /[%"\r\n]/;
+
+export function checkWinPath(p, what) {
+  if (CMD_UNSAFE.test(p)) {
+    throw new Error(`la ruta de ${what} (${p}) tiene un carácter que cmd.exe no admite en el lanzador (% o comillas). Mové el repo a otra carpeta.`);
+  }
+  return p;
+}
+
+const quote = (s) => `"${s}"`;
+
+/** Línea de cmd.exe que corre el programa y suma su salida al log. */
+export function winCommandLine(component, { repoDir, nodePath }) {
+  const p = path.win32;
+  const log = p.join(repoDir, 'logs', `${component}.log`);
+  const program =
+    component === 'daemon'
+      ? [nodePath, p.join(repoDir, 'daemon', 'index.js')]
+      : [electronBinary(repoDir, 'win32'), p.join(repoDir, 'widget-electron')];
+  for (const part of [...program, log]) checkWinPath(part, component);
+  // /d: sin AutoRun; /s /c "…": cmd quita solo las comillas de afuera y deja las internas.
+  return `cmd.exe /d /s /c "${program.map(quote).join(' ')} >> ${quote(log)} 2>&1"`;
+}
+
+const vbsString = (s) => `"${String(s).replaceAll('"', '""')}"`;
+
+/**
+ * Lanzador para wscript: corre la línea de cmd con la ventana oculta (0) y
+ * espera (True) para devolver el código de salida a quien lo lanzó; así la
+ * tarea programada sabe si el proceso murió con error y puede reintentar.
+ */
+export function winLauncher(component, { repoDir, nodePath }) {
+  const cwd = component === 'daemon' ? repoDir : path.win32.join(repoDir, 'widget-electron');
+  checkWinPath(cwd, component);
+  return [
+    `' claude-light: arranca el ${component} sin ventana de consola.`,
+    `' Lo generó install-autostart; se borra con uninstall-autostart.`,
+    'Option Explicit',
+    'Dim sh',
+    'Set sh = CreateObject("WScript.Shell")',
+    `sh.CurrentDirectory = ${vbsString(cwd)}`,
+    `WScript.Quit sh.Run(${vbsString(winCommandLine(component, { repoDir, nodePath }))}, 0, True)`,
+    '',
+  ].join('\r\n');
+}
+
+export function wscriptArgs(launcherPath) {
+  return ['//B', '//Nologo', launcherPath];
+}
+
+export const WSCRIPT = '%SystemRoot%\\System32\\wscript.exe';
+
+/**
+ * XML de la tarea programada. El disparador es el inicio de sesión de ESTE
+ * usuario (UserId en LogonTrigger) y corre con su sesión y sin elevar
+ * (InteractiveToken, LeastPrivilege): un disparador «cualquier usuario», que es
+ * lo que crea `schtasks /SC ONLOGON`, pide administrador.
+ * ExecutionTimeLimit PT0S: sin límite (por defecto Windows corta a las 72 h).
+ */
+export function winTaskXml(component, { launcherPath, workingDir, user }) {
+  const e = xmlEscape;
+  return [
+    '<?xml version="1.0" encoding="UTF-16"?>',
+    '<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">',
+    '  <RegistrationInfo>',
+    `    <Description>claude-light: ${component} al iniciar sesión (install-autostart)</Description>`,
+    `    <URI>\\${TASK_NAMES[component]}</URI>`,
+    '  </RegistrationInfo>',
+    '  <Triggers>',
+    '    <LogonTrigger>',
+    '      <Enabled>true</Enabled>',
+    `      <UserId>${e(user)}</UserId>`,
+    '    </LogonTrigger>',
+    '  </Triggers>',
+    '  <Principals>',
+    '    <Principal id="Author">',
+    `      <UserId>${e(user)}</UserId>`,
+    '      <LogonType>InteractiveToken</LogonType>',
+    '      <RunLevel>LeastPrivilege</RunLevel>',
+    '    </Principal>',
+    '  </Principals>',
+    '  <Settings>',
+    '    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>',
+    '    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>',
+    '    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>',
+    '    <AllowHardTerminate>true</AllowHardTerminate>',
+    '    <StartWhenAvailable>false</StartWhenAvailable>',
+    '    <RunOnlyIfNetworkAvailable>false</RunOnlyIfNetworkAvailable>',
+    '    <IdleSettings>',
+    '      <StopOnIdleEnd>false</StopOnIdleEnd>',
+    '      <RestartOnIdle>false</RestartOnIdle>',
+    '    </IdleSettings>',
+    '    <AllowStartOnDemand>true</AllowStartOnDemand>',
+    '    <Enabled>true</Enabled>',
+    '    <Hidden>false</Hidden>',
+    '    <RunOnlyIfIdle>false</RunOnlyIfIdle>',
+    '    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>',
+    '    <Priority>5</Priority>',
+    '    <RestartOnFailure>',
+    '      <Interval>PT1M</Interval>',
+    '      <Count>3</Count>',
+    '    </RestartOnFailure>',
+    '  </Settings>',
+    '  <Actions Context="Author">',
+    '    <Exec>',
+    `      <Command>${e(WSCRIPT)}</Command>`,
+    `      <Arguments>${e(wscriptArgs(launcherPath).map((a, i) => (i === 2 ? quote(a) : a)).join(' '))}</Arguments>`,
+    `      <WorkingDirectory>${e(workingDir)}</WorkingDirectory>`,
+    '    </Exec>',
+    '  </Actions>',
+    '</Task>',
+    '',
+  ].join('\r\n');
+}
+
+/** Usuario para la tarea: DOMINIO\usuario, como lo espera el Programador de tareas. */
+export function winUser(env = {}) {
+  if (!env.USERNAME) throw new Error('no se pudo saber el usuario de Windows (falta la variable USERNAME)');
+  return env.USERDOMAIN ? `${env.USERDOMAIN}\\${env.USERNAME}` : env.USERNAME;
+}
+
+// ---------------------------------------------------------------------------
+// Planes
+
+const BOM = '﻿';
+
+function macInstall({ components, repoDir, nodePath, home, uid }) {
+  const paths = macPaths({ home, repoDir });
+  const domain = `gui/${uid}`;
+  const steps = [
+    { kind: 'mkdir', path: paths.logsDir },
+    { kind: 'mkdir', path: paths.agentsDir },
+  ];
+  for (const c of COMPONENTS) {
+    const plist = paths.plist(c);
+    const bootout = {
+      kind: 'run',
+      cmd: 'launchctl',
+      args: ['bootout', `${domain}/${LABELS[c]}`],
+      why: 'descarga la versión anterior, si estaba cargada',
+      ignoreFailure: true,
+      quiet: true,
+    };
+    if (components.includes(c)) {
+      steps.push(
+        bootout,
+        { kind: 'write', path: plist, content: toPlist(macAgent(c, { repoDir, nodePath })), encoding: 'utf8', mode: 0o644 },
+        {
+          kind: 'run',
+          cmd: 'launchctl',
+          args: ['bootstrap', domain, plist],
+          why: 'lo carga y lo arranca (RunAtLoad)',
+          retries: 3,
+          fallback: { kind: 'run', cmd: 'launchctl', args: ['load', '-w', plist], why: 'método anterior de launchctl' },
+        },
+      );
+    } else {
+      steps.push(
+        { ...bootout, why: 'no se pidió: lo descarga si estaba instalado', onlyIf: { exists: plist } },
+        { kind: 'remove', path: plist },
+      );
+    }
+  }
+  return steps;
+}
+
+function macUninstall({ repoDir, home, uid }) {
+  const paths = macPaths({ home, repoDir });
+  const steps = [];
+  for (const c of COMPONENTS) {
+    const plist = paths.plist(c);
+    steps.push(
+      {
+        kind: 'run',
+        cmd: 'launchctl',
+        args: ['bootout', `gui/${uid}/${LABELS[c]}`],
+        why: 'lo detiene y lo descarga',
+        ignoreFailure: true,
+        quiet: true,
+        fallback: { kind: 'run', cmd: 'launchctl', args: ['unload', plist], onlyIf: { exists: plist }, ignoreFailure: true, quiet: true },
+      },
+      { kind: 'remove', path: plist },
+    );
+  }
+  return steps;
+}
+
+const taskExists = (c) => ({ cmd: 'schtasks', args: ['/Query', '/TN', TASK_NAMES[c]] });
+
+function winRemoveTask(c, paths) {
+  return [
+    { kind: 'run', cmd: 'schtasks', args: ['/End', '/TN', TASK_NAMES[c]], onlyIf: taskExists(c), ignoreFailure: true },
+    { kind: 'run', cmd: 'schtasks', args: ['/Delete', '/TN', TASK_NAMES[c], '/F'], onlyIf: taskExists(c) },
+    { kind: 'remove', path: paths.launcher(c) },
+    { kind: 'remove', path: paths.taskXml(c) },
+  ];
+}
+
+function winRemoveOwnDirs(paths) {
+  return [
+    { kind: 'rmdir', path: paths.ownDir },
+    { kind: 'rmdir', path: paths.ownParent },
+  ];
+}
+
+function winInstall({ components, method, repoDir, nodePath, home, env }) {
+  const paths = winPaths({ home, repoDir, env });
+  const user = method === 'task' ? winUser(env) : undefined;
+  const steps = [{ kind: 'mkdir', path: paths.logsDir }];
+  steps.push({ kind: 'mkdir', path: method === 'task' ? paths.ownDir : paths.startupDir });
+
+  for (const c of COMPONENTS) {
+    const wanted = components.includes(c);
+    const launcher = wanted ? winLauncher(c, { repoDir, nodePath }) : '';
+    if (wanted && method === 'task') {
+      const cwd = c === 'daemon' ? repoDir : path.win32.join(repoDir, 'widget-electron');
+      steps.push(
+        { kind: 'write', path: paths.launcher(c), content: BOM + launcher, encoding: 'utf16le' },
+        {
+          kind: 'write',
+          path: paths.taskXml(c),
+          content: BOM + winTaskXml(c, { launcherPath: paths.launcher(c), workingDir: cwd, user }),
+          encoding: 'utf16le',
+        },
+        {
+          kind: 'run',
+          cmd: 'schtasks',
+          args: ['/Create', '/TN', TASK_NAMES[c], '/XML', paths.taskXml(c), '/F'],
+          why: 'crea o reemplaza la tarea (al iniciar sesión de este usuario)',
+          hint: 'Si Windows lo rechaza por permisos, probá con --method startup.',
+        },
+        { kind: 'run', cmd: 'schtasks', args: ['/Run', '/TN', TASK_NAMES[c]], why: 'la arranca ahora', ignoreFailure: true },
+      );
+    } else if (method === 'task') {
+      steps.push(...winRemoveTask(c, paths));
+    }
+    if (wanted && method === 'startup') {
+      steps.push(
+        { kind: 'write', path: paths.startupLauncher(c), content: BOM + launcher, encoding: 'utf16le' },
+        { kind: 'spawn', cmd: 'wscript.exe', args: wscriptArgs(paths.startupLauncher(c)), why: 'lo arranca ahora' },
+      );
+    } else {
+      steps.push({ kind: 'remove', path: paths.startupLauncher(c) });
+    }
+    if (method === 'startup') steps.push(...winRemoveTask(c, paths));
+  }
+  if (method === 'startup') steps.push(...winRemoveOwnDirs(paths));
+  return steps;
+}
+
+function winUninstall({ repoDir, home, env }) {
+  const paths = winPaths({ home, repoDir, env });
+  const steps = [];
+  for (const c of COMPONENTS) {
+    steps.push(...winRemoveTask(c, paths), { kind: 'remove', path: paths.startupLauncher(c) });
+  }
+  steps.push(...winRemoveOwnDirs(paths));
+  return steps;
+}
+
+/**
+ * opts: { platform: 'darwin'|'win32', widget: 'electron'|'none', method: 'task'|'startup',
+ *         repoDir, nodePath, home, uid, env }
+ * Instalar deja exactamente lo pedido: si antes estaba el widget y ahora no se
+ * pide, lo quita; si se cambia de método en Windows, quita el del otro método.
+ */
+export function buildInstallPlan(opts) {
+  const components = opts.widget === 'electron' ? ['daemon', 'widget'] : ['daemon'];
+  if (opts.platform === 'darwin') return macInstall({ ...opts, components });
+  if (opts.platform === 'win32') return winInstall({ ...opts, components, method: opts.method ?? 'task' });
+  throw new Error(`el autoarranque solo está hecho para macOS y Windows (este sistema es ${opts.platform})`);
+}
+
+export function buildUninstallPlan(opts) {
+  if (opts.platform === 'darwin') return macUninstall(opts);
+  if (opts.platform === 'win32') return winUninstall(opts);
+  throw new Error(`el autoarranque solo está hecho para macOS y Windows (este sistema es ${opts.platform})`);
+}
+
+// ---------------------------------------------------------------------------
+// Presentación (para --dry-run y para el registro de lo hecho)
+
+export function formatCommand(cmd, args = []) {
+  return [cmd, ...args].map((a) => (/[\s"'&<>|()]/.test(a) || a === '' ? `"${a}"` : a)).join(' ');
+}
+
+function formatCondition(onlyIf) {
+  if (!onlyIf) return '';
+  if (onlyIf.exists) return ` (solo si existe ${onlyIf.exists})`;
+  return ` (solo si «${formatCommand(onlyIf.cmd, onlyIf.args)}» sale bien)`;
+}
+
+/** Texto legible del plan; con showContent, incluye el contenido de cada archivo. */
+export function describePlan(steps, { showContent = true } = {}) {
+  const out = [];
+  for (const s of steps) {
+    switch (s.kind) {
+      case 'mkdir':
+        out.push(`crear carpeta   ${s.path}`);
+        break;
+      case 'remove':
+        out.push(`borrar          ${s.path} (si existe)`);
+        break;
+      case 'rmdir':
+        out.push(`borrar carpeta  ${s.path} (si quedó vacía)`);
+        break;
+      case 'write':
+        out.push(`escribir        ${s.path}${s.encoding === 'utf16le' ? ' (UTF-16 con BOM)' : ''}`);
+        if (showContent) {
+          const body = s.content.replace(/^﻿/, '').replace(/\r\n/g, '\n').replace(/\n$/, '');
+          out.push('    ┌──', ...body.split('\n').map((l) => `    │ ${l}`), '    └──');
+        }
+        break;
+      case 'run':
+      case 'spawn': {
+        const tail = [s.why, s.ignoreFailure ? 'si falla, sigue' : ''].filter(Boolean).join('; ');
+        out.push(`${s.kind === 'run' ? 'ejecutar' : 'lanzar  '}        ${formatCommand(s.cmd, s.args)}${formatCondition(s.onlyIf)}${tail ? `   # ${tail}` : ''}`);
+        if (s.fallback) out.push(`    si falla:     ${formatCommand(s.fallback.cmd, s.fallback.args)}${formatCondition(s.fallback.onlyIf)}`);
+        break;
+      }
+      default:
+        throw new Error(`paso desconocido: ${s.kind}`);
+    }
+  }
+  return out;
+}

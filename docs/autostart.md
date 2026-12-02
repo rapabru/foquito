@@ -1,0 +1,259 @@
+# Arranque automático
+
+`npm run install-autostart` deja el daemon (y, si se pide, el widget Electron)
+arrancando solo cada vez que inicias sesión. `npm run uninstall-autostart` lo
+quita. Los dos comandos escriben solo archivos propios de claude-light y no
+tocan nada más.
+
+```
+npm run install-autostart                          # solo el daemon
+npm run install-autostart -- --widget electron     # daemon + widget Electron
+npm run install-autostart -- --dry-run             # muestra qué haría, sin hacer nada
+npm run uninstall-autostart                        # quita todo lo instalado
+```
+
+| Opción | Qué hace |
+|--------|----------|
+| `--widget electron\|none` | Arranca también el widget Electron. Por defecto `none`: qué widget usa cada uno lo decide el usuario. |
+| `--method task\|startup` | Solo Windows: tarea programada (por defecto) o lanzador en la carpeta Inicio. |
+| `--node <ruta>` | El `node` que se usa para el daemon. Por defecto, el que corre el comando. |
+| `--dry-run` | Muestra cada archivo con su contenido y cada comando, sin escribir ni ejecutar nada. |
+| `--platform darwin\|win32` | Junto con `--dry-run`: vista previa para el otro sistema (con rutas de ejemplo). |
+| `-h`, `--help` | Ayuda. |
+
+Reglas comunes:
+
+- **Instalar deja exactamente lo pedido.** Correrlo dos veces deja lo mismo. Si
+  antes instalaste con `--widget electron` y ahora sin esa opción, quita el
+  arranque del widget. En Windows, cambiar de `--method` quita el del otro método.
+- **Desinstalar quita todo lo propio** (daemon y widget, y en Windows los dos
+  métodos). Si no había nada, lo dice y sale con 0.
+- **Rutas fijas.** Se guarda la ruta absoluta del repo y la de `node` al momento
+  de instalar. Si mueves el repo o cambias de versión de node, y la ruta de node
+  cambia (nvm, Homebrew Cellar), vuelve a correr `install-autostart`. Instala
+  desde la copia del repo que vas a usar siempre.
+- **`--widget electron` necesita Electron instalado** en `widget-electron/node_modules`.
+  Si falta, el comando corta antes de tocar nada y pide correr `npm run widget:install`.
+- **Logs** en `logs/daemon.log` y `logs/widget.log` del repo (la carpeta `logs/`
+  no se versiona). Crecen sin límite por ahora. La rotación es de la Fase 7.
+- Códigos de salida: 0 bien, 1 error (no se pudo instalar), 2 opciones inválidas.
+
+## macOS: launchd
+
+Se escriben agentes de usuario en `~/Library/LaunchAgents`:
+
+| Archivo | Programa |
+|---------|----------|
+| `local.claude-light.daemon.plist` | `<node> <repo>/daemon/index.js`, con el repo como carpeta de trabajo |
+| `local.claude-light.widget.plist` | `<repo>/widget-electron/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron <repo>/widget-electron` |
+
+Cómo está configurado y por qué:
+
+- `RunAtLoad`: arranca al iniciar sesión y en el momento de instalarlo.
+- `KeepAlive` con `SuccessfulExit = false`: launchd lo relanza solo si el proceso
+  muere con error o por una señal. Si sale con código 0 no lo relanza, así que
+  **Salir** en el menú del widget lo cierra de verdad hasta el próximo inicio de sesión.
+  Lo mismo pasa con una segunda instancia del widget, que cede y sale con 0.
+  Un `KeepAlive = true` lo relanzaría siempre y no habría forma de cerrarlo desde el menú.
+- `ThrottleInterval = 30`: como mucho un arranque cada 30 s. Un error que se
+  repite, como el puerto ocupado o un `config.json` roto, queda en el log cada
+  30 s y no se convierte en un bucle que gasta CPU.
+- El widget lleva `LimitLoadToSessionType = Aqua` (solo en la sesión gráfica) y
+  `ProcessType = Interactive` (sin los límites de CPU que launchd aplica a los
+  procesos de fondo).
+- Se lanza el binario de Electron directamente, sin `npm`, para que launchd vigile
+  el proceso real y no un intermediario.
+
+Carga y descarga: `launchctl bootstrap gui/<uid> <plist>` y
+`launchctl bootout gui/<uid>/<label>`, que es la interfaz actual (desde macOS
+10.10). Al reinstalar, primero hace `bootout` y después `bootstrap`, con hasta 3
+intentos, porque `bootout` termina de descargar el agente un instante después de
+volver. Si `bootstrap` sigue fallando, prueba con `launchctl load -w`, la interfaz
+anterior, que todavía funciona y resuelve el caso de un agente cargado a mano con
+`load`. Al desinstalar pasa lo mismo con `bootout` y `unload`.
+
+Desde macOS 13 aparece la notificación «Se añadió un ítem en segundo plano» y el
+ítem queda en **Ajustes del Sistema → General → Ítems de inicio** (puede figurar
+como `node` o `Electron`). Si lo desactivas ahí, launchd no lo arranca.
+
+### Verificar
+
+```
+launchctl print gui/$(id -u)/local.claude-light.daemon | grep -E 'state|pid|last exit'
+launchctl list | grep claude-light          # PID y último código de salida
+curl http://127.0.0.1:7777/health
+```
+
+`state = running` y un `pid` indican que está corriendo. Si `last exit code` es
+distinto de 0, el motivo está en el log.
+
+### Logs
+
+```
+tail -f logs/daemon.log
+tail -f logs/widget.log
+```
+
+### Desinstalar a mano (si el comando falla)
+
+```
+launchctl bootout gui/$(id -u)/local.claude-light.daemon
+launchctl bootout gui/$(id -u)/local.claude-light.widget
+rm -f ~/Library/LaunchAgents/local.claude-light.daemon.plist ~/Library/LaunchAgents/local.claude-light.widget.plist
+```
+
+## Windows: tarea programada o carpeta Inicio
+
+### Método `task` (por defecto)
+
+Por cada componente se escriben dos archivos en `%LOCALAPPDATA%\claude-light\autostart\`
+y se registra una tarea:
+
+| Archivo | Para qué |
+|---------|----------|
+| `daemon.vbs`, `widget.vbs` | Lanzador: corre el programa sin ventana y suma su salida al log |
+| `daemon-task.xml`, `widget-task.xml` | Definición de la tarea, registrada con `schtasks /Create /TN <nombre> /XML <archivo> /F` |
+
+Las tareas se llaman `claude-light-daemon` y `claude-light-widget`, y quedan en
+la raíz de la Biblioteca del Programador de tareas.
+
+Por qué así:
+
+- **Sin administrador.** `schtasks /Create /SC ONLOGON` crea un disparador para
+  *cualquier* usuario, y eso pide una consola elevada («Acceso denegado» si no).
+  El XML usa un `LogonTrigger` con el `UserId` del usuario actual y un principal
+  `InteractiveToken` con `LeastPrivilege`, que es lo mismo que crea el asistente
+  gráfico para tu propio usuario y no pide elevar. Esto no se pudo probar todavía
+  en Windows. Si `schtasks` igual lo rechaza, el comando lo dice y sugiere
+  `--method startup`.
+- **Sin el límite de `/TR`.** `/TR` admite 261 caracteres, y con rutas largas o
+  con espacios (como `C:\Users\…\mis proyectos\…`) se pasa enseguida. En
+  el XML el programa y sus argumentos van en campos separados, sin límite práctico
+  y sin el problema de anidar comillas.
+- **Sin ventana de consola.** `node.exe` es una app de consola: lanzado directo
+  abre una ventana negra. El lanzador `.vbs` corre con `wscript.exe //B`, que no
+  tiene ventana, y lanza `cmd.exe /d /s /c ""node.exe" "daemon\index.js" >> "logs\daemon.log" 2>&1"`
+  con la ventana oculta (`Run …, 0, True`). Es el mecanismo más simple que no
+  necesita instalar nada. PowerShell con `-WindowStyle Hidden` deja ver un
+  parpadeo, y `conhost --headless` no está documentado.
+- **Espera al proceso.** El `.vbs` espera a que el programa termine y devuelve su
+  código de salida. Así la tarea sabe si murió con error y lo reintenta
+  (`RestartOnFailure`: cada 1 minuto, hasta 3 veces).
+- `ExecutionTimeLimit = PT0S`: sin límite. Por defecto Windows detiene las tareas
+  a las 72 horas.
+- `MultipleInstancesPolicy = IgnoreNew`: si ya está corriendo, no arranca otra.
+- No se detiene con la batería ni al salir de inactividad.
+- El `.vbs` y el `.xml` se escriben en UTF-16 con BOM, así funcionan rutas con
+  acentos (`C:\Users\José\…`). Es además el formato en que el Programador de
+  tareas exporta sus XML.
+- Al instalar, la tarea se lanza enseguida con `schtasks /Run`.
+
+### Método `startup`
+
+`npm run install-autostart -- --method startup` copia el mismo lanzador `.vbs`
+a la carpeta Inicio del usuario
+(`%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup`, la que abre
+`Win+R → shell:startup`), como `claude-light-daemon.vbs` y `claude-light-widget.vbs`.
+Windows los ejecuta con `wscript` al iniciar sesión. No usa el Programador de
+tareas, así que no necesita permisos de ningún tipo, pero tampoco reintenta si
+el proceso muere. Al instalar, el lanzador se ejecuta enseguida.
+
+### Limitaciones conocidas
+
+- Una ruta del repo o de node con `%` o comillas no se admite. `cmd.exe` no
+  deja escapar `%` en una línea `/c`, y el comando corta con un mensaje claro.
+- VBScript: Windows 11 24H2 lo trae como «característica a petición», activada
+  por defecto, y Microsoft anunció que la va a desactivar más adelante. Si
+  `wscript.exe` no está, ninguno de los dos métodos arranca. Habría que cambiar
+  el lanzador por otro.
+- Desinstalar no cierra un daemon que ya esté corriendo. Se cierra al cerrar
+  sesión, o a mano (ver abajo). El widget se cierra con **Salir** en su menú.
+
+### Verificar
+
+```
+schtasks /Query /TN claude-light-daemon /V /FO LIST
+curl http://127.0.0.1:7777/health
+```
+
+En el Programador de tareas (`taskschd.msc`), la tarea aparece en la Biblioteca.
+«Resultado de la última ejecución» `0x41301` significa que está corriendo. Con el
+método `startup`, mira `shell:startup` y **Administrador de tareas → Inicio**.
+
+### Logs
+
+```
+type logs\daemon.log
+powershell Get-Content logs\daemon.log -Wait
+```
+
+### Cerrar el daemon que quedó corriendo
+
+```
+powershell "Get-NetTCPConnection -LocalPort 7777 -State Listen | % { Stop-Process -Id $_.OwningProcess }"
+```
+
+### Desinstalar a mano (si el comando falla)
+
+```
+schtasks /Delete /TN claude-light-daemon /F
+schtasks /Delete /TN claude-light-widget /F
+rmdir /s /q "%LOCALAPPDATA%\claude-light\autostart"
+del "%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\claude-light-*.vbs"
+```
+
+## Widgets nativos (Hammerspoon, AutoHotkey)
+
+`install-autostart` no los arranca: cada uno tiene su propio mecanismo y basta
+con el daemon instalado.
+
+- **Hammerspoon (Mac):** en las Preferencias de Hammerspoon, marca **Launch
+  Hammerspoon at login**. Hammerspoon carga `~/.hammerspoon/init.lua` al
+  arrancar, y con eso arranca la luz.
+- **AutoHotkey (Windows):** crea un acceso directo al script `.ahk` de
+  `widget-native/win/` dentro de `shell:startup` (`Win+R → shell:startup`, clic
+  derecho → Nuevo → Acceso directo).
+
+## Prueba a mano
+
+Lo que no se puede probar con los tests porque necesita el sistema real.
+
+### macOS
+
+1. Detén el daemon que tengas corriendo a mano (Ctrl+C en su terminal), si hay
+   uno: si no, el de launchd encuentra el puerto ocupado y reintenta cada 30 s.
+2. `npm run install-autostart -- --dry-run --widget electron` y revisa rutas y comandos.
+3. `npm run install-autostart -- --widget electron`. Debería decir `ok` en los dos
+   `bootstrap` y la luz debería aparecer en unos segundos.
+4. `launchctl list | grep claude-light` muestra los dos con PID, y
+   `curl http://127.0.0.1:7777/health` responde.
+5. Correrlo de nuevo: sale bien y queda igual.
+6. Matar el daemon con `kill -9 <pid>`: launchd lo relanza (puede tardar hasta 30 s).
+7. **Salir** en el menú del widget: no vuelve hasta el próximo inicio de sesión.
+8. Cerrar sesión y volver a entrar (o reiniciar): el daemon y la luz arrancan
+   solos. Abrir una sesión de programación con los hooks instalados y ver que la luz cambia de color.
+9. Revisar `logs/daemon.log` y `logs/widget.log`.
+10. `npm run uninstall-autostart`: la luz se apaga, el daemon se detiene y no
+    quedan `.plist` de claude-light en `~/Library/LaunchAgents`. Correrlo de nuevo
+    dice «Nada que hacer».
+
+### Windows
+
+1. Cerrar cualquier daemon que esté corriendo a mano.
+2. `npm run install-autostart -- --dry-run --widget electron` y revisar rutas y comandos.
+3. `npm run install-autostart -- --widget electron` desde una consola **sin**
+   administrador. Confirmar que `schtasks /Create` no da «Acceso denegado». Si lo
+   da, anotarlo y seguir con `--method startup`.
+4. No aparece ninguna ventana de consola. La luz aparece y `curl http://127.0.0.1:7777/health` responde.
+5. En `taskschd.msc`, las dos tareas están en la Biblioteca, con el disparador
+   «Al iniciar sesión» de tu usuario.
+6. Correrlo de nuevo: sale bien y queda igual.
+7. Cerrar sesión y volver a entrar: el daemon y la luz arrancan solos y sin
+   ventanas. Abrir una sesión de programación con los hooks instalados y ver que la luz cambia de color.
+8. Revisar `logs\daemon.log` y `logs\widget.log`. Confirmar que una ruta del
+   repo con espacios y acentos funciona.
+9. Probar `--method startup`: las tareas desaparecen, los `.vbs` aparecen en
+   `shell:startup` y al volver a iniciar sesión arranca igual.
+10. `npm run uninstall-autostart`: no quedan tareas ni `.vbs`. Correrlo de
+    nuevo dice «Nada que hacer». Cerrar el daemon con el comando de arriba o
+    cerrando sesión.

@@ -73,6 +73,24 @@ Los hooks ejecutan `node installer/claude-light-hook.mjs`: si mueves el repo,
 vuelve a correr `npm run install-hooks`. Si el daemon está apagado, el hook no
 hace nada y la sesión sigue igual.
 
+## Arranque automático
+
+```
+npm run install-autostart                        # el daemon arranca solo al iniciar sesión
+npm run install-autostart -- --widget electron   # y también el widget Electron
+npm run uninstall-autostart                      # lo quita
+```
+
+En macOS usa agentes de `launchd` (`~/Library/LaunchAgents/local.claude-light.*.plist`);
+en Windows, una tarea programada al iniciar sesión sin ventana de consola, o con
+`--method startup` un lanzador en la carpeta Inicio. Opciones: `--dry-run`
+(muestra archivos y comandos sin tocar nada), `--widget electron|none` (por
+defecto `none`), `--node <ruta>`. Los logs quedan en `logs/daemon.log` y
+`logs/widget.log`. Si mueves el repo o cambias de versión de node, vuelve a
+instalarlo. Hammerspoon y AutoHotkey se arrancan con su propio mecanismo.
+Detalles, cómo verificar, cómo desinstalar a mano y qué probar en cada sistema:
+[docs/autostart.md](docs/autostart.md).
+
 ## Widget de escritorio (Electron)
 
 ```

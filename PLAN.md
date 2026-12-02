@@ -54,9 +54,11 @@ Hoja de ruta por fases.
 - [ ] Probar con el hardware real (lista en `docs/hardware.md`)
 
 ## Fase 6: Autoarranque
-- [ ] launchd (Mac)
-- [ ] Tarea programada o acceso directo en Inicio (Windows)
-- [ ] `install-autostart` / `uninstall-autostart`
+- [x] launchd (Mac): agentes `local.claude-light.daemon` y `.widget`, reinicio solo si falla, con `ThrottleInterval`
+- [x] Tarea programada (XML con disparador del usuario actual, sin admin) o lanzador en la carpeta Inicio (Windows), sin consola
+- [x] `install-autostart` / `uninstall-autostart` con `--widget`, `--method`, `--dry-run`; idempotentes (`docs/autostart.md`)
+- [x] Tests con `node:test` (105 en total; plist validado con `plutil -lint`)
+- [ ] Prueba real en macOS (instalar, reiniciar sesión, desinstalar) y en Windows: lista en `docs/autostart.md`
 
 ## Fase 7: Pulido y documentación
 - [ ] Sonido o notificación nativa opcional
