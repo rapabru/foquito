@@ -9,6 +9,8 @@
   },
   "scripts": {
     "start": "node daemon/index.js",
+    "widget": "npm --prefix widget-electron start",
+    "widget:install": "npm --prefix widget-electron install",
     "install-hooks": "node installer/install-hooks.js",
     "uninstall-hooks": "node installer/uninstall-hooks.js",
     "test": "node --test"

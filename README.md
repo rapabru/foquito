@@ -73,6 +73,58 @@ Los hooks ejecutan `node installer/claude-light-hook.mjs`: si mueves el repo,
 vuelve a correr `npm run install-hooks`. Si el daemon está apagado, el hook no
 hace nada y la sesión sigue igual.
 
+## Widget de escritorio (Electron)
+
+```
+npm run widget:install     # una sola vez: instala Electron dentro de widget-electron/
+npm run widget             # con el daemon ya levantado
+```
+
+Muestra la luz en una esquina de la pantalla: sin bordes, siempre encima (también
+sobre apps en pantalla completa), en todos los escritorios y sin ícono en el dock
+ni en la barra de tareas. Los clics la atraviesan, así que nunca tapa lo que hay
+debajo. Si el daemon está apagado, la luz se ve atenuada y se conecta sola cuando
+el daemon vuelve.
+
+Todo se configura desde su ícono en la barra de menú (Mac) o en la bandeja (Windows):
+
+- la línea de arriba dice qué está mirando y en qué estado está;
+- **Mostrar la luz**;
+- **Mirar**: todas las sesiones o un proyecto activo;
+- **Esquina** (4 posiciones) y **Tamaño**;
+- **Pantalla**, si hay más de un monitor (si la elegida se desconecta, vuelve a la principal);
+- **Salir**.
+
+Las preferencias se guardan en `prefs.json`, dentro de la carpeta de datos de la
+app (`~/Library/Application Support/claude-light-widget` en Mac,
+`%APPDATA%\claude-light-widget` en Windows). El puerto sale de `config.json` o de
+`CLAUDE_LIGHT_PORT`, igual que el del daemon. Instalar Electron pide Node 22.12
+o superior; el daemon sigue funcionando con Node 20.
+
+Para probarlo sin tocar las preferencias guardadas ni el widget que ya está
+abierto, se lo puede lanzar contra otro daemon y con otra carpeta de datos
+(`--user-data-dir` cambia también la carpeta de `prefs.json` y el bloqueo de
+instancia única, así que los dos widgets conviven):
+
+```
+CLAUDE_LIGHT_PORT=7790 node daemon/index.js          # daemon de prueba
+cd widget-electron
+CLAUDE_LIGHT_PORT=7790 npx electron . --user-data-dir=/tmp/claude-light-prueba
+```
+
+### Qué verificar en Windows
+
+Por ahora solo se probó en macOS. En Windows hay que confirmar:
+
+1. Que la ventana es transparente (sin recuadro negro ni blanco alrededor del círculo).
+2. Que no aparece en la barra de tareas ni en Alt+Tab.
+3. Que queda encima de otras ventanas y de un video en pantalla completa.
+4. Que los clics atraviesan la luz.
+5. Que el ícono aparece en la bandeja (puede quedar en los ocultos, debajo de la
+   flechita) y que el menú cambia la esquina, el tamaño y lo que mira.
+6. Que con dos monitores aparece el submenú Pantalla y la luz se mueve al elegido.
+7. Que al apagar el daemon la luz se atenúa y vuelve sola al levantarlo.
+
 ## Configuración
 
 Copia `config.example.json` a `config.json` y ajústalo. `config.json` no se

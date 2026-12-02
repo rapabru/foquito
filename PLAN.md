@@ -27,11 +27,13 @@ Hoja de ruta por fases.
 - [x] Extra: filtro `?project=` en `/state`, `/events` y `/widget` (65 tests)
 
 ## Fase 3: Widget Electron (Opción A)
-- [ ] Ventana transparente, siempre encima, click-through, en todos los escritorios
-- [ ] Reconexión automática
-- [ ] Bandeja: esquina, tamaño, mostrar/ocultar, salir; preferencias persistentes
-- [ ] Multi-monitor básico
-- [ ] Clic derecho: elegir «Todas las sesiones» o un proyecto activo (usa `?project=`)
+- [x] Ventana transparente, siempre encima, click-through, en todos los escritorios, sin ícono en el dock
+- [x] Reconexión automática (también si el widget arranca con el daemon apagado)
+- [x] Bandeja: esquina, tamaño, mostrar/ocultar, salir; preferencias persistentes
+- [x] Multi-monitor básico (submenú Pantalla; si se desconecta, vuelve a la principal)
+- [x] Elegir «Todas las sesiones» o un proyecto activo, desde el menú de la bandeja (usa `?project=`)
+- [x] Tests con `node:test` (77 en total); probado en macOS. Falta verificar en Windows (lista en el README)
+- [x] Verificado en pantalla en macOS con capturas (2026-12-02): 4 esquinas, transparencia, 5 tamaños, filtro por proyecto, atenuado y reconexión, colores y pulso
 
 ## Fase 4: Widgets nativos (Opción B)
 - [ ] Hammerspoon `init.lua` (Mac)
