@@ -140,3 +140,24 @@ configuran arriba de cada archivo. Instalación, pruebas y desinstalación en
 
 Copia `config.example.json` a `config.json` y ajústalo. `config.json` no se
 versiona, porque puede contener IPs o tokens de tu red.
+
+## Hardware
+
+El daemon también puede mostrar el estado en luces físicas: **WLED** (tira LED),
+**OpenRGB** (teclado, mouse, RAM…) y **Home Assistant** (por webhook). Hay
+plantillas sin activar para Hue, Govee y Luxafor.
+
+Se configuran en la lista `adapters` de `config.json` (en `config.example.json` hay
+un ejemplo de cada uno, con `"enabled": false`). Cada adaptador puede seguir a un
+solo proyecto (`"project"`) y tener sus propios colores (`"colors"`). Si un
+adaptador está mal configurado o el dispositivo no responde, se avisa en el log y
+el resto sigue funcionando.
+
+```bash
+node daemon/index.js --dry-run                  # anota lo que mandaría, sin tocar la red
+node daemon/index.js --config /ruta/config.json # usar otro archivo de configuración
+node scripts/fake-hardware.js --config-out /tmp/cl.json   # hardware falso para probar
+```
+
+Detalle de cada adaptador, por qué OpenRGB usa el SDK por TCP y qué probar con el
+hardware real: [`docs/hardware.md`](docs/hardware.md).

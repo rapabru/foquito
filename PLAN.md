@@ -45,10 +45,13 @@ Hoja de ruta por fases.
 - [ ] Probar a mano en Windows con AutoHotkey v2 (lista en `widget-native/README.md`)
 
 ## Fase 5: Adaptadores de hardware
-- [ ] Interfaz `init` / `setState` / `close`, reintentos, aislamiento de fallos
-- [ ] WLED, OpenRGB, Home Assistant
-- [ ] Plantillas: Hue, Govee (LAN UDP), Luxafor
-- [ ] `--dry-run` y colores configurables por estado
+- [x] Interfaz `init` / `setState` / `close`; gestor con timeout por llamada, reintentos con backoff, coalescencia, aislamiento de fallos, log sin repetir y cierre ordenado
+- [x] WLED (Breathe en `working`), OpenRGB (SDK por TCP, protocolo hasta v4, reconexión), Home Assistant (webhook)
+- [x] Plantillas sin activar: Hue, Govee (LAN UDP), Luxafor (`daemon/adapters/templates/`)
+- [x] `--dry-run` global y `dryRun` por adaptador; colores globales con override por adaptador; `--config` / `CLAUDE_LIGHT_CONFIG`
+- [x] Validación: un adaptador mal configurado se avisa y se saltea
+- [x] Tests con servidores falsos y prueba de punta a punta (123 en total); doc en `docs/hardware.md`
+- [ ] Probar con el hardware real (lista en `docs/hardware.md`)
 
 ## Fase 6: Autoarranque
 - [ ] launchd (Mac)

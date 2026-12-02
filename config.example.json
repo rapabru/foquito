@@ -10,5 +10,35 @@
     "waiting": "#ffb000",
     "done":    "#22c55e"
   },
-  "adapters": []
+  "adapters": [
+    {
+      "_nota": "Tira LED con WLED. Ver docs/hardware.md.",
+      "type": "wled",
+      "name": "tira-escritorio",
+      "enabled": false,
+      "host": "192.168.1.50",
+      "brightness": 128,
+      "speed": 128
+    },
+    {
+      "_nota": "OpenRGB con el servidor SDK activo (pestaña SDK Server → Start Server).",
+      "type": "openrgb",
+      "name": "pc",
+      "enabled": false,
+      "host": "127.0.0.1",
+      "port": 6742,
+      "devices": [],
+      "brightness": 255,
+      "colors": { "idle": "#000000" }
+    },
+    {
+      "_nota": "Webhook de Home Assistant. El id es un secreto: va solo en config.json.",
+      "type": "homeassistant",
+      "name": "casa",
+      "enabled": false,
+      "url": "http://homeassistant.local:8123",
+      "webhookId": "cambia-este-id",
+      "project": "mi-proyecto"
+    }
+  ]
 }

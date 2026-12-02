@@ -23,14 +23,14 @@ export const DEFAULTS = Object.freeze({
   adapters: Object.freeze([]),
 });
 
-const COLOR_RE = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
+export const COLOR_RE = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
 
-function readJsonFile(file) {
+function readJsonFile(file, required = false) {
   let text;
   try {
     text = readFileSync(file, 'utf8');
   } catch (err) {
-    if (err.code === 'ENOENT') return {};
+    if (err.code === 'ENOENT' && !required) return {};
     throw new Error(`No se pudo leer ${file}: ${err.message}`);
   }
   try {
@@ -105,9 +105,36 @@ export function normalizeConfig(user = {}, env = {}) {
   return cfg;
 }
 
-/** Lee config.json (si existe) y aplica las variables de entorno. */
-export function loadConfig({ file = CONFIG_FILE, env = process.env } = {}) {
-  return normalizeConfig(readJsonFile(file), env);
+/**
+ * Lee config.json (si existe) y aplica las variables de entorno. Con `required`
+ * (un archivo pedido con --config) que no exista es un error.
+ */
+export function loadConfig({ file = CONFIG_FILE, env = process.env, required = false } = {}) {
+  return normalizeConfig(readJsonFile(file, required), env);
+}
+
+export const USAGE = 'Uso: node daemon/index.js [--dry-run] [--config <archivo>]';
+
+/** Argumentos de la línea de comandos del daemon. */
+export function parseArgs(argv) {
+  const opts = { dryRun: false, config: null, help: false };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === '--dry-run') opts.dryRun = true;
+    else if (a === '--help' || a === '-h') opts.help = true;
+    else if (a === '--config' || a.startsWith('--config=')) {
+      const v = a === '--config' ? argv[++i] : a.slice('--config='.length);
+      if (!v) throw new Error('--config necesita la ruta de un archivo');
+      opts.config = v;
+    } else throw new Error(`opción desconocida: ${a}`);
+  }
+  return opts;
+}
+
+/** Archivo de configuración: --config, si no CLAUDE_LIGHT_CONFIG, si no config.json de la raíz. */
+export function resolveConfigFile(args, env = {}) {
+  const chosen = args.config || env.CLAUDE_LIGHT_CONFIG;
+  return chosen ? path.resolve(chosen) : CONFIG_FILE;
 }
 
 /** Versión del paquete, para /health. */
