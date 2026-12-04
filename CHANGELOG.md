@@ -6,6 +6,8 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-04
+
 ### Added
 - `claude-light` command line (`npm run cli`): `status` shows the global state
   and each session (`--json`, `--project`), `set <state>` sets a state by hand,
@@ -88,6 +90,7 @@ All notable changes to this project are listed here. The format follows
   desktop, with a tray menu for corner, size, display and watched project, saved
   preferences and automatic reconnection.
 
-[Unreleased]: https://github.com/rapabru/claude-light/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/rapabru/claude-light/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/rapabru/claude-light/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/rapabru/claude-light/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/rapabru/claude-light/releases/tag/v0.1.0
