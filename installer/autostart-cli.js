@@ -6,8 +6,9 @@
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildInstallPlan, buildUninstallPlan, describePlan, electronBinary, formatCommand, LABELS, TASK_NAMES } from './autostart-plan.js';
+import { buildInstallPlan, buildUninstallPlan, describePlan, electronBinary, formatCommand, LABELS, TASK_NAMES, DAEMON_OUTPUT_LOG } from './autostart-plan.js';
 import { realEffects } from './autostart-effects.js';
+import { recoverNpmArgs } from './npm-args.js';
 
 const REPO_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -144,7 +145,54 @@ export function executePlan(steps, effects, log) {
   return changed;
 }
 
-const VOLATILE_NODE = /\/Cellar\/|[\\/]\.nvm[\\/]|[\\/]fnm[\\/]|[\\/]\.volta[\\/]|[\\/]nvm[\\/]v\d/;
+// Rutas de node que cambian con la versión (o desaparecen), con el nombre de quien
+// las maneja. La última atrapa cualquier carpeta con un número de versión.
+const VOLATILE_NODES = [
+  [/[\\/]fnm_multishells[\\/]/i, 'fnm', 'es una carpeta temporal de esa terminal y desaparece al cerrarla'],
+  [/[\\/]\.nvm[\\/]|[\\/]nvm[\\/]v?\d/i, 'nvm'],
+  [/[\\/]\.?fnm[\\/]/i, 'fnm'],
+  [/[\\/]\.volta[\\/]/i, 'Volta'],
+  [/[\\/]\.asdf[\\/]/i, 'asdf'],
+  [/[\\/]mise[\\/]installs[\\/]/i, 'mise'],
+  [/[\\/]\.nodenv[\\/]/i, 'nodenv'],
+  [/[\\/]n[\\/]versions[\\/]/i, 'n'],
+  [/[\\/]Cellar[\\/]/, 'Homebrew'],
+  [/[\\/](?:node-)?v?\d+\.\d+\.\d+[^\\/]*[\\/]/i, null],
+];
+
+/** Si `nodePath` depende de la versión: { manager, why }; si no, null. */
+export function volatileNode(nodePath) {
+  for (const [re, manager, why] of VOLATILE_NODES) {
+    if (re.test(nodePath)) return { manager, why: why ?? 'depende de la versión' };
+  }
+  return null;
+}
+
+/** Rutas de node que no cambian al actualizar, en el orden en que se sugieren. */
+function stableNodes(platform, env = {}) {
+  if (platform === 'win32') return [path.win32.join(env.ProgramFiles || 'C:\\Program Files', 'nodejs', 'node.exe')];
+  return ['/opt/homebrew/bin/node', '/usr/local/bin/node'];
+}
+
+/** Líneas del aviso cuando el node elegido depende de la versión (vacío si no). */
+export function nodeWarning(nodePath, { platform, env, exists, suggest = true }) {
+  const v = volatileNode(nodePath);
+  if (!v) return [];
+  const lines = [
+    `Aviso: el autoarranque va a usar ${nodePath}${v.manager ? `, de ${v.manager},` : ','} que ${v.why}.`,
+    '  Si cambiás de versión o la borrás, el daemon deja de arrancar solo hasta que vuelvas a correr install-autostart.',
+  ];
+  const stable = suggest ? stableNodes(platform, env).find((p) => p !== nodePath && exists(p) && !volatileNode(p)) : undefined;
+  if (stable) {
+    lines.push(
+      `  Hay un node que no cambia en ${stable}. Si es Node 20 o más nuevo (${JSON.stringify(stable)} --version), usalo:`,
+      `  npm run install-autostart -- --node "${stable}"`,
+    );
+  } else {
+    lines.push('  Para evitarlo, usá --node con una ruta que no cambie (el node de Homebrew o del instalador oficial).');
+  }
+  return lines;
+}
 
 function summary(mode, { platform, opts, repoDir, uid }) {
   const lines = [];
@@ -160,13 +208,13 @@ function summary(mode, { platform, opts, repoDir, uid }) {
     lines.push(
       `Autoarranque instalado con launchd: ${comps}. Ya quedó corriendo y arranca solo en cada inicio de sesión.`,
       `Estado:  launchctl print gui/${uid}/${LABELS.daemon} | grep -E 'state|pid|last exit'`,
-      `Logs:    ${path.posix.join(repoDir, 'logs')}/daemon.log${opts.widget === 'electron' ? ' y widget.log' : ''}`,
+      `Logs:    ${path.posix.join(repoDir, 'logs')}/daemon.log (rota solo)${opts.widget === 'electron' ? ' y widget.log' : ''}; lo que falle antes de abrir el log, en ${DAEMON_OUTPUT_LOG}`,
     );
   } else {
     const how = (opts.method ?? 'task') === 'task' ? `tarea programada «${TASK_NAMES.daemon}»` : 'lanzador en la carpeta Inicio';
     lines.push(
       `Autoarranque instalado (${how}): ${comps}. Se lanzó ahora y arranca solo en cada inicio de sesión.`,
-      `Logs:    ${path.win32.join(repoDir, 'logs')}\\daemon.log${opts.widget === 'electron' ? ' y widget.log' : ''}`,
+      `Logs:    ${path.win32.join(repoDir, 'logs')}\\daemon.log (rota solo)${opts.widget === 'electron' ? ' y widget.log' : ''}; lo que falle antes de abrir el log, en ${DAEMON_OUTPUT_LOG}`,
     );
   }
   lines.push('Si movés el repo o cambiás de versión de node, volvé a correr install-autostart.');
@@ -182,7 +230,12 @@ export function run(mode, argv, deps = {}) {
   const error = deps.error ?? console.error;
   let opts;
   try {
-    opts = parseArgs(mode, argv);
+    const npm = recoverNpmArgs(argv, deps.env ?? process.env, {
+      flags: ['dry-run'],
+      values: mode === 'install' ? ['widget', 'method', 'node', 'platform'] : ['platform'],
+    });
+    for (const note of npm.notes) log(note);
+    opts = parseArgs(mode, npm.argv);
   } catch (err) {
     error(`claude-light: ${err.message}`);
     return 2;
@@ -230,6 +283,12 @@ export function run(mode, argv, deps = {}) {
       }
     }
 
+    // En la vista previa de otro sistema solo se avisa por un --node dado a mano.
+    const warning =
+      mode === 'install' && (!preview || opts.node)
+        ? nodeWarning(ctx.nodePath, { platform, env: ctx.env, exists: effects.exists, suggest: !preview })
+        : [];
+
     const planOpts = { platform, widget: opts.widget, method: opts.method, ...ctx };
     const steps = mode === 'install' ? buildInstallPlan(planOpts) : buildUninstallPlan(planOpts);
 
@@ -238,19 +297,18 @@ export function run(mode, argv, deps = {}) {
       log(`${mode === 'install' ? 'Instalaría' : 'Desinstalaría'} el autoarranque en ${sys}${mode === 'install' ? `, widget: ${opts.widget}` : ''}.`);
       if (preview) log('Vista previa para otro sistema: las rutas, el usuario y node son de ejemplo.');
       for (const line of describePlan(steps)) log(`  ${line}`);
+      for (const line of warning) log(line);
       log('--dry-run: no se escribió ni se ejecutó nada.');
       return 0;
     }
 
-    if (mode === 'install' && VOLATILE_NODE.test(ctx.nodePath)) {
-      log(`Aviso: ${ctx.nodePath} depende de la versión de node; si la actualizás, volvé a correr install-autostart (o usá --node con una ruta estable).`);
-    }
     const changed = executePlan(steps, effects, log);
     if (mode === 'uninstall' && changed === 0) {
       log('No había autoarranque de claude-light instalado. Nada que hacer.');
       return 0;
     }
     for (const line of summary(mode, { platform, opts, repoDir: ctx.repoDir, uid: ctx.uid })) log(line);
+    for (const line of warning) log(line);
     return 0;
   } catch (err) {
     error(`claude-light: ${err.message}`);

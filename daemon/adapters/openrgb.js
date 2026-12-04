@@ -18,12 +18,27 @@
 // REQUEST_CONTROLLER_COUNT → REQUEST_CONTROLLER_DATA por dispositivo (para saber
 // cuántos LEDs tiene) → SETCUSTOMMODE (una vez por dispositivo y conexión) →
 // UPDATELEDS con el mismo color en todos los LEDs.
+//
+// Pulso (opcional, `"pulse": true`): el modo directo no tiene «respirar», así que en
+// `working` el propio adaptador manda UPDATELEDS periódicos (PULSE_FPS por segundo)
+// con el brillo siguiendo una curva coseno entre PULSE_MIN y el máximo. El timer vive
+// acá y no en el gestor: el gestor sigue viendo un solo setState por cambio de estado
+// (con su coalescencia y su timeout intactos) y el pulso escribe directo al socket ya
+// abierto, sin pasar por él. Cualquier setState lo corta antes de escribir nada, y
+// si la conexión se cae se apaga; la reconexión reaplica `working` y lo vuelve a armar.
 
 import net from 'node:net';
 import { requireHost, optInt, optString, scaleRgb, ConfigError, TransportError, describeNetError, hostPort } from './util.js';
 
 export const TYPE = 'openrgb';
-export const KEYS = ['host', 'port', 'devices', 'brightness', 'clientName'];
+export const KEYS = ['host', 'port', 'devices', 'brightness', 'clientName', 'pulse', 'pulsePeriodMs'];
+
+/** Pulso: el del widget dura 1,6 s (animación `pulse` de daemon/widget.js). */
+export const PULSE_PERIOD_MS = 1600;
+/** Escrituras por segundo: suave a la vista y poco tráfico para el servidor SDK. */
+export const PULSE_FPS = 15;
+/** Brillo mínimo del pulso, como fracción del máximo (`brightness`). */
+export const PULSE_MIN = 0.3;
 
 export const PROTOCOL_VERSION = 4;
 export const MAGIC = 'ORGB';
@@ -303,6 +318,17 @@ class Connection {
     });
   }
 
+  /**
+   * Escribe sin esperar (para el pulso). Devuelve false si no hay conexión; `done`
+   * se llama cuando los bytes salieron o la escritura falló. Los errores del socket
+   * ya los atiende el handler de 'error' (→ onLost), así que acá no se lanza nada.
+   */
+  send(buf, done) {
+    if (!this.alive) return false;
+    this.#socket.write(buf, () => done?.());
+    return true;
+  }
+
   /** Escribe y resuelve cuando el sistema aceptó los bytes. */
   write(buf) {
     if (!this.alive) return Promise.reject(new TransportError('sin conexión con OpenRGB'));
@@ -384,7 +410,25 @@ export function validate(raw) {
     devices: devices?.length ? devices.map((d) => (typeof d === 'string' ? d.trim() : d)) : null,
     brightness: optInt(raw, 'brightness', { min: 0, max: 255, def: 255 }),
     clientName: optString(raw, 'clientName', { def: 'claude-light' }),
+    pulse: optBool(raw, 'pulse', false),
+    pulsePeriodMs: optInt(raw, 'pulsePeriodMs', { min: 500, max: 60_000, def: PULSE_PERIOD_MS }),
   };
+}
+
+function optBool(raw, key, def) {
+  const v = raw[key];
+  if (v === undefined) return def;
+  if (typeof v !== 'boolean') throw new ConfigError(`"${key}" debe ser true o false`);
+  return v;
+}
+
+/**
+ * Factor de brillo del pulso a los `t` ms: 1 al empezar, PULSE_MIN a la mitad del
+ * período y de vuelta a 1, con una curva coseno (suave en los extremos).
+ */
+export function pulseFactor(t, periodMs, min = PULSE_MIN) {
+  const phase = (t % periodMs) / periodMs;
+  return min + ((1 - min) * (1 + Math.cos(2 * Math.PI * phase))) / 2;
 }
 
 /** ¿El dispositivo entra en la selección? Índice exacto o parte del nombre (sin mayúsculas). */
@@ -400,13 +444,56 @@ export function describe(adapter) {
 export function create(opts, ctx) {
   const where = hostPort(opts.host, opts.port);
   const versionTimeoutMs = opts.versionTimeoutMs ?? 1000;
+  // Intervalo entre escrituras del pulso; `pulseIntervalMs` solo lo usan los tests.
+  const pulseIntervalMs = opts.pulseIntervalMs ?? Math.round(1000 / PULSE_FPS);
   let conn = null;
   let devices = null;
   let devicesDirty = true;
   let customMode = new Set();
   let lastDeviceSummary = null;
 
+  // Pulso en curso: { conn, rgb, start, last, inFlight, timer } o null.
+  let pulse = null;
+
+  function stopPulse() {
+    if (!pulse) return;
+    clearInterval(pulse.timer);
+    pulse = null;
+  }
+
+  function startPulse(c, rgb) {
+    stopPulse();
+    const p = { conn: c, rgb, start: Date.now(), last: null, inFlight: 0, timer: null };
+    p.timer = setInterval(() => pulseTick(p), pulseIntervalMs);
+    p.timer.unref?.();
+    pulse = p;
+  }
+
+  // Todo síncrono: las escrituras de un cuadro entran juntas al socket, así un
+  // setState posterior siempre queda detrás y nunca se mezcla con un cuadro viejo.
+  function pulseTick(p) {
+    if (pulse !== p) return;
+    if (conn !== p.conn || !p.conn.alive || devicesDirty) return; // lo retoma el próximo setState
+    if (p.inFlight > 0) return; // el cuadro anterior todavía no salió: no se acumula
+    const f = pulseFactor(Date.now() - p.start, opts.pulsePeriodMs);
+    const color = scaleRgb(p.rgb, Math.round(opts.brightness * f));
+    if (p.last && color.every((v, i) => v === p.last[i])) return;
+    p.last = color;
+    for (const d of devices) {
+      if (!customMode.has(d.index)) continue;
+      p.inFlight += 1;
+      const sent = p.conn.send(encodeUpdateLeds(d.index, color, d.leds), () => {
+        p.inFlight -= 1;
+      });
+      if (!sent) {
+        p.inFlight -= 1;
+        return;
+      }
+    }
+  }
+
   const onLost = (err) => {
+    stopPulse();
     conn = null;
     ctx.log(`${err.message}; se reconecta en el próximo intento`);
     ctx.invalidate();
@@ -445,12 +532,19 @@ export function create(opts, ctx) {
 
   return {
     where,
+    /** ¿Hay un pulso andando? (para tests y diagnóstico) */
+    get pulsing() {
+      return pulse !== null;
+    },
     async init() {},
     async setState(state, { rgb, signal }) {
+      stopPulse(); // antes de cualquier await: lo que se escriba después es el estado nuevo
       const color = scaleRgb(rgb, opts.brightness);
+      const pulsing = opts.pulse && state === 'working';
       if (ctx.dryRun) {
         const target = opts.devices ? `dispositivos ${JSON.stringify(opts.devices)}` : 'todos los dispositivos';
-        ctx.log(`(dry-run) OpenRGB ${where}: SETCUSTOMMODE + UPDATELEDS rgb(${color.join(', ')}) en ${target}`);
+        const extra = pulsing ? `, con pulso en working cada ${opts.pulsePeriodMs} ms` : '';
+        ctx.log(`(dry-run) OpenRGB ${where}: SETCUSTOMMODE + UPDATELEDS rgb(${color.join(', ')}) en ${target}${extra}`);
         return;
       }
       await ensureReady(signal);
@@ -462,8 +556,10 @@ export function create(opts, ctx) {
         }
         await c.write(encodeUpdateLeds(d.index, color, d.leds));
       }
+      if (pulsing && !signal?.aborted && conn === c && c.alive) startPulse(c, rgb);
     },
     async close() {
+      stopPulse();
       const c = conn;
       conn = null;
       c?.destroy();

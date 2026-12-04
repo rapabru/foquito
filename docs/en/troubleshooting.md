@@ -1,0 +1,455 @@
+English · [Español](../problemas-frecuentes.md)
+
+# Troubleshooting
+
+Each problem has its symptom, the likely cause and what to do. Start with the
+first two: most problems come from the daemon being off or the hooks not being
+installed.
+
+Contents:
+
+- [The light stays grey](#the-light-stays-grey)
+- [The daemon is not running, or the port is taken](#the-daemon-is-not-running-or-the-port-is-taken)
+- [The hooks are not installed, or the session was opened before](#the-hooks-are-not-installed-or-the-session-was-opened-before)
+- [I moved the repo](#i-moved-the-repo)
+- [The light stays blue after I interrupted with Esc](#the-light-stays-blue-after-i-interrupted-with-esc)
+- [The widget is dimmed](#the-widget-is-dimmed)
+- [The Electron widget does not start](#the-electron-widget-does-not-start)
+- [Hammerspoon asks for the Accessibility permission, or the light does not appear](#hammerspoon-asks-for-the-accessibility-permission-or-the-light-does-not-appear)
+- [AutoHotkey does not run the script (v1 instead of v2)](#autohotkey-does-not-run-the-script-v1-instead-of-v2)
+- [Nothing happens on the hardware](#nothing-happens-on-the-hardware)
+- [OpenRGB: the SDK server is off](#openrgb-the-sdk-server-is-off)
+- [OpenRGB: the colours on the keyboard look wrong](#openrgb-the-colours-on-the-keyboard-look-wrong)
+- [Start at login does not start anything](#start-at-login-does-not-start-anything)
+
+## The light stays grey
+
+**Symptom.** You open a Claude Code session and send a prompt, but the light
+stays dim grey (`idle`).
+
+**Likely cause.** The daemon is not running, or the hooks are not installed, or
+the session was already open when you installed them.
+
+**What to do.**
+
+1. Check that the daemon answers:
+
+   ```bash
+   curl http://127.0.0.1:7777/health
+   ```
+
+   If it does not answer, see
+   [The daemon is not running, or the port is taken](#the-daemon-is-not-running-or-the-port-is-taken).
+2. Check that the daemon and the widget work without hooks:
+
+   ```bash
+   curl http://127.0.0.1:7777/state/working
+   curl http://127.0.0.1:7777/state
+   ```
+
+   If the light turns blue, the problem is in the hooks. See
+   [The hooks are not installed, or the session was opened before](#the-hooks-are-not-installed-or-the-session-was-opened-before).
+
+## The daemon is not running, or the port is taken
+
+**Symptom.** `curl http://127.0.0.1:7777/health` gets no answer. Or, when you run
+`npm start`, the daemon stops with this message (in Spanish, because that is how
+the program prints it):
+
+```
+claude-light: el puerto 7777 ya está en uso. ¿Hay otro daemon corriendo?
+Cambia "port" en <config file> o usa la variable CLAUDE_LIGHT_PORT.
+```
+
+It means: "the port 7777 is already in use. Is another daemon running? Change
+`port` in the config file or use the `CLAUDE_LIGHT_PORT` variable."
+
+**Likely cause.**
+
+- The daemon is not running. Start it with `npm start`, or set it to start at
+  login (see [Start at login](#start-at-login-does-not-start-anything)).
+- Another daemon is already listening on that port (for example, the one started
+  at login), or another program uses port 7777.
+
+**What to do.**
+
+- If the daemon is not running, start it:
+
+  ```bash
+  npm start
+  ```
+
+- If another daemon holds the port, either use it or close it. On Windows, this
+  closes a daemon that is still running:
+
+  ```
+  powershell "Get-NetTCPConnection -LocalPort 7777 -State Listen | % { Stop-Process -Id $_.OwningProcess }"
+  ```
+
+  On macOS, if you started the daemon by hand in a terminal, stop it with Ctrl+C
+  there. If you installed start at login, the daemon is already running: the one
+  you started by hand finds the port busy.
+- If another program uses the port, choose a different one in `config.json`
+  (`port`) or with the environment variable, and install the hooks again, because
+  they carry the port:
+
+  ```bash
+  CLAUDE_LIGHT_PORT=7778 npm start
+  npm run install-hooks
+  ```
+
+  The Electron widget reads the port from `config.json` or `CLAUDE_LIGHT_PORT`.
+  The native widgets have a `port` key at the top of the script. If you installed
+  start at login, run `npm run install-autostart` again as well (see
+  [Start at login](#start-at-login-does-not-start-anything)).
+
+## The hooks are not installed, or the session was opened before
+
+**Symptom.** The daemon answers, the light reacts to `curl http://127.0.0.1:7777/state/working`,
+but it does not react to your Claude Code sessions.
+
+**Likely cause.**
+
+- The hooks are not in `~/.claude/settings.json`.
+- The session was already open when you installed the hooks. Those sessions may
+  need a restart.
+
+**What to do.**
+
+1. See what the installer would do, without changing anything:
+
+   ```bash
+   npm run install-hooks -- --dry-run
+   ```
+
+   If the hooks are installed, it says so (in Spanish): "Los hooks ya estaban
+   instalados en `<file>`. Nada que hacer." (The hooks were already installed in
+   `<file>`. Nothing to do.) If not, it lists the events it would add.
+2. If they are missing, install them:
+
+   ```bash
+   npm run install-hooks
+   ```
+
+   The installer makes a backup of the file next to it, as
+   `settings.json.claude-light-<date>.bak`, and keeps the hooks of other tools.
+3. Close the Claude Code session that was open and open a new one. Then send a
+   prompt: the light turns blue.
+
+If you use another settings file or another port, the options are
+`--settings <path>` and `--port <n>`.
+
+## I moved the repo
+
+**Symptom.** After you moved or renamed the repo's folder, the light no longer
+reacts, or start at login stops working.
+
+**Likely cause.** The hooks run `node installer/claude-light-hook.mjs` with the
+path the repo had when you installed them. Start at login also saves the absolute
+path of the repo and of `node`.
+
+**What to do.** From the new folder, install again:
+
+```bash
+npm run install-hooks
+npm run install-autostart       # only if you use start at login
+```
+
+The same applies if you change your Node version and the path to `node` changes
+(nvm, Homebrew Cellar): run `npm run install-autostart` again. Install it from the
+copy of the repo you will always use.
+
+## The light stays blue after I interrupted with Esc
+
+**Symptom.** You interrupted a session with Esc and the light stays blue
+(`working`).
+
+**Likely cause.** Claude Code does not fire the `Stop` event when you interrupt
+with Esc, so the daemon does not know the work ended.
+
+**What to do.** Nothing: the daemon sets a `working` session with no events for
+`staleWorkingMs` (10 minutes by default) back to `idle`. You can change that time
+in `config.json`. If you do not want to wait, send a new prompt and let it
+finish: the `Stop` event then sets the session to `done`, and then to `idle`.
+
+## The widget is dimmed
+
+**Symptom.** The light looks grey and dimmed, even though a session is working.
+
+**Likely cause.** The widget cannot reach the daemon: the daemon is off or the
+widget is looking at another port. The widget recovers by itself when the daemon
+is back.
+
+**What to do.**
+
+1. Check the daemon: `curl http://127.0.0.1:7777/health`. If it does not answer,
+   start it with `npm start` or set it to start at login.
+2. Check the port. The Electron widget takes it from `config.json` or
+   `CLAUDE_LIGHT_PORT`. The native widgets (Hammerspoon, AutoHotkey) take it from
+   the `port` key at the top of the script, which must match the daemon's.
+3. In Hammerspoon, `claudeLight.status()` in the console shows the connection and
+   the URL it asks (`online` is `false` if it cannot reach the daemon).
+
+## The Electron widget does not start
+
+**Symptom.** `npm run widget:install` fails, or `npm run widget` does not show the
+light.
+
+**Likely cause.**
+
+- Your Node.js is older than 22.12, which is needed to install Electron.
+- Electron is not installed in `widget-electron/node_modules`, because you did not
+  run `npm run widget:install` once.
+
+**What to do.**
+
+1. Check your version of Node. The daemon needs 20 or later, but installing
+   Electron needs 22.12 or later:
+
+   ```bash
+   node --version
+   ```
+
+2. Install Electron (once) and start the widget:
+
+   ```bash
+   npm run widget:install
+   npm run widget
+   ```
+
+3. If you ask for `--widget electron` in `install-autostart` and Electron is not
+   installed, the command stops before changing anything and asks you to run
+   `npm run widget:install` first.
+
+While you fix this, the light also works as a web page: open
+`http://127.0.0.1:7777/widget` in a browser. You can also use a native widget,
+which does not need Electron.
+
+## Hammerspoon asks for the Accessibility permission, or the light does not appear
+
+**Symptom.** When it starts, Hammerspoon asks for the Accessibility permission. Or
+you loaded the widget and the light does not appear.
+
+**Likely cause.** The permission request comes from Hammerspoon itself. This
+widget does not need it, so you can grant it or not. If the light does not appear,
+the cause is somewhere else: the widget script was not loaded, or the daemon is
+off.
+
+**What to do.**
+
+1. Do not worry about the permission: the widget works with or without it.
+2. Check that `~/.hammerspoon/init.lua` has the line that loads the widget, with
+   the real path of the repo, and reload with Hammerspoon menu → **Reload Config**:
+
+   ```lua
+   dofile(os.getenv("HOME") .. "/ruta/al/repo/widget-native/mac/init.lua")
+   ```
+
+   (`ruta/al/repo` means "path/to/repo".)
+3. In the Hammerspoon console, check the widget:
+
+   ```lua
+   claudeLight.status()
+   ```
+
+   If `claudeLight` does not exist, the script did not load: look for an error in
+   the console.
+4. If the light disappears by itself after a while, check that nothing else in
+   your `init.lua` uses the global name `claudeLight`: the widget needs it so that
+   Hammerspoon does not free it.
+5. If it appears grey and dimmed, the daemon is not answering (see
+   [The widget is dimmed](#the-widget-is-dimmed)).
+
+## AutoHotkey does not run the script (v1 instead of v2)
+
+**Symptom.** You double-click `widget-native\win\claude-light.ahk` and the light
+does not appear, or AutoHotkey shows an error.
+
+**Likely cause.** You have AutoHotkey v1. The script needs **v2** (it declares
+`#Requires AutoHotkey v2.0`).
+
+**What to do.** Install AutoHotkey v2 from <https://www.autohotkey.com>, or:
+
+```
+winget install AutoHotkey.AutoHotkey
+```
+
+Then double-click the `.ahk` again. The green AutoHotkey icon appears in the tray
+(it may be among the hidden ones, under the little arrow).
+
+If you test with `curl` in PowerShell, use `curl.exe`: in Windows PowerShell 5,
+plain `curl` is a different command.
+
+## Nothing happens on the hardware
+
+**Symptom.** The light on the screen changes, but your strip, keyboard or Home
+Assistant light does not.
+
+**Likely cause.** The adapter was skipped, it is disabled, it is in `dryRun` mode,
+it follows another project, or it cannot reach the device. A misconfigured adapter
+does not stop the daemon: it is logged and skipped, and the others keep working.
+
+**What to do.**
+
+1. Run the daemon in a terminal and read the log at start-up. Each skipped adapter
+   appears in a line like this (in Spanish):
+
+   ```
+   aviso: adaptador "pc" ignorado: <reason>
+   ```
+
+   It means: "warning: adapter "pc" ignored: `<reason>`". The reason says what is
+   wrong (unknown type, missing `host`, invalid colour, misspelled option…). The
+   active adapters appear as `adaptador [name] …`.
+2. Check the entry in `config.json`: `config.example.json` has one example of each
+   adapter with `"enabled": false`, so change it to `true`. Also check that you
+   did not set `"dryRun": true` and that `project`, if you set it, matches the
+   project of your session.
+3. Check that you did not start the daemon with `--dry-run`: in that mode no
+   adapter touches the network, and the log only shows what it would send.
+4. Try the adapters without hardware. This starts a fake WLED, OpenRGB and Home
+   Assistant on 127.0.0.1 and shows what they receive:
+
+   ```bash
+   node scripts/fake-hardware.js --config-out /tmp/cl-config.json   # terminal 1
+   CLAUDE_LIGHT_PORT=7791 node daemon/index.js --config /tmp/cl-config.json   # terminal 2
+   curl -X POST "http://127.0.0.1:7791/state/working?session_id=demo"         # terminal 3
+   ```
+
+   If this works, the daemon is fine and the problem is in your real device or its
+   address.
+5. If the log shows errors from an adapter, the manager retries with backoff (1 s,
+   2 s, 4 s… up to 30 s) and says once when it recovers. An error is logged only
+   when it is new, not on every retry.
+
+More: [Hardware adapters](hardware.md).
+
+## OpenRGB: the SDK server is off
+
+**Symptom.** The log shows an error from the `openrgb` adapter and the keyboard
+does not change.
+
+**Likely cause.** OpenRGB is closed, or its SDK server is not running. The adapter
+talks to OpenRGB over TCP (port `6742` by default), and the server is not on by
+default.
+
+**What to do.**
+
+1. In OpenRGB, go to the **SDK Server** tab and click **Start Server** (or start
+   OpenRGB with `--server`).
+2. Check `host` and `port` in the adapter's entry. Defaults are `127.0.0.1` and
+   `6742`.
+3. You do not need to restart the daemon. The adapter retries by itself, and when
+   OpenRGB is back, it reconnects, asks for the devices again and applies the
+   current state. When the connection works, the log lists the protocol and the
+   devices, in a line like `protocolo v4, dispositivos: 0: … (N LEDs)` (protocol
+   v4, devices: 0: … (N LEDs)).
+4. If the log lists the devices but yours is missing, check the `devices` option
+   (indexes, or part of the name). Devices with 0 LEDs are skipped.
+
+## OpenRGB: the colours on the keyboard look wrong
+
+**Symptom.** The colours on the OpenRGB device look swapped. For example, with
+`waiting` (`#ffb000`) you see light blue instead of amber.
+
+**Likely cause.** The OpenRGB SDK documentation does not detail the byte order of
+the colour. The adapter sends R, G, B, 0. This is the first thing to confirm with
+real hardware, and it has not been confirmed on every device yet.
+
+**What to do.**
+
+1. Confirm the symptom with a known state:
+
+   ```bash
+   curl -X POST http://127.0.0.1:7777/state/waiting
+   ```
+
+   It must look amber.
+2. The adapter has no option to change the order of the colours. Note your
+   OpenRGB version and the model of the device. If you use OpenRGB 1.0 or later,
+   it is also worth confirming that it accepts the v4 client (the adapter
+   negotiates up to protocol version 4).
+3. Open an issue in the project repository with that information.
+
+More: [Hardware adapters](hardware.md).
+
+## Start at login does not start anything
+
+**Symptom.** You ran `npm run install-autostart`, but after you log in there is no
+daemon or no widget.
+
+**Likely cause.** Depends on the system.
+
+**What to do on macOS.**
+
+1. See whether launchd has the agents and what their last exit code was:
+
+   ```bash
+   launchctl list | grep claude-light
+   launchctl print gui/$(id -u)/local.claude-light.daemon | grep -E 'state|pid|last exit'
+   curl http://127.0.0.1:7777/health
+   ```
+
+   `state = running` and a `pid` mean it is running. If `last exit code` is not 0,
+   the reason is in the log.
+2. Read the logs in the repo:
+
+   ```bash
+   tail -f logs/daemon.log
+   tail -f logs/widget.log
+   ```
+
+3. Some usual causes:
+   - A daemon that you started by hand holds port 7777: the launchd one finds the
+     port busy and retries every 30 s. Stop yours with Ctrl+C.
+   - You chose **Quit** in the widget menu. That closes it until the next login:
+     launchd does not restart a process that exits with code 0.
+   - You turned the item off in **System Settings → General → Login Items**. If
+     you do, launchd does not start it.
+   - The path to `node` or to the repo changed. Run `npm run install-autostart`
+     again from the folder where the repo will stay.
+4. To see what the installer would write without changing anything:
+
+   ```bash
+   npm run install-autostart -- --dry-run --widget electron
+   ```
+
+**What to do on Windows.**
+
+1. See the task and its state:
+
+   ```
+   schtasks /Query /TN claude-light-daemon /V /FO LIST
+   curl http://127.0.0.1:7777/health
+   ```
+
+   In the Task Scheduler (`taskschd.msc`), the task is in the Library.
+   "Last Run Result" `0x41301` means it is running.
+2. Read the log:
+
+   ```
+   type logs\daemon.log
+   ```
+
+3. If `npm run install-autostart` ends with "Acceso denegado" (access denied) from
+   `schtasks`, use the other method. It copies a launcher to the Startup folder
+   and needs no permissions:
+
+   ```
+   npm run install-autostart -- --method startup
+   ```
+
+   With this method, check `shell:startup` and **Task Manager → Startup**. It does
+   not retry if the process dies.
+4. A repo or node path with `%` or quotes is not supported: the command stops
+   with a clear message.
+5. The launcher uses `wscript.exe` (VBScript). If your Windows does not have it,
+   neither method starts.
+
+**In both systems.** If you installed with `--widget electron`, Electron must be
+installed first with `npm run widget:install`. Hammerspoon and AutoHotkey are not
+started by `install-autostart`: each has its own mechanism (see
+[Start at login](autostart.md)).
+
+If the command itself fails, the "Uninstall by hand" section of
+[Start at login](autostart.md) shows how to remove everything.

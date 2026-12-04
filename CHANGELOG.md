@@ -6,7 +6,52 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+- `claude-light` command line (`npm run cli`): `status` shows the global state
+  and each session (`--json`, `--project`), `set <state>` sets a state by hand,
+  `clear` removes the session `set` left behind (or another with `--session-id`,
+  or all of them with `--all`), and `test` steps through every colour via the daemon, so the widgets and all
+  connected hardware show it, then removes its test session (also on Ctrl+C).
+- Rotating log for the daemon: `--log-file <path>` (or `logFile` in
+  `config.json`) writes to a file that rotates by size (`logMaxBytes`, 1 MB by
+  default; `logFiles`, 5 old files by default).
+- Optional desktop notification and sound when a session needs you (`waiting`)
+  or has finished (`done`): `notify` in `config.json`, off by default. Uses
+  `osascript` and `afplay` on macOS, PowerShell on Windows and `notify-send` on
+  Linux, always without a shell. The same project and state are not repeated
+  within `cooldownMs` (10 s by default). The text can be in Spanish or English
+  (`"lang": "es"` or `"en"`; Spanish by default).
+- Optional software pulse for OpenRGB while working: `"pulse": true` (and
+  `pulsePeriodMs`, 1600 by default) in the `openrgb` adapter. The SDK direct mode
+  has no breathing effect, so the daemon sends the colour at 15 frames per
+  second with a cosine curve down to 30 % brightness.
+- English versions of the detailed docs in `docs/en/` (hardware, start at login,
+  HTTP contract, hooks, native widgets) and a troubleshooting guide in English
+  and Spanish.
+
+### Changed
+- `install-autostart` warns when the node it would pin depends on the version
+  (nvm, fnm, Volta, asdf, mise, nodenv, n or Homebrew Cellar), now also with
+  `--dry-run`, and suggests a stable node to pass with `--node` if one exists.
+- Start at login runs the daemon with `--log-file logs/daemon.log`, so its log
+  no longer grows without limit. Its standard output goes to
+  `logs/daemon-salida.log`, which only gets errors from before the log starts.
+- Uncaught errors and unhandled promise rejections are written to the log with
+  their stack, and the daemon exits with code 1 so the system restarts it.
+- Fatal start-up errors (port in use, broken `config.json`) use the log format,
+  `[time] error: …`.
+
 ### Fixed
+- An adapter whose logging fails no longer leaves an unhandled promise rejection.
+- Start at login on Windows now starts the daemon (or widget) again when it dies
+  with an error, 30 s later, like launchd on macOS; it gives up after 5 quick
+  failures in a row. The task's `RestartOnFailure` never covered this.
+- In PowerShell, `npm run <script> -- --option` loses the `--` and npm keeps the
+  options, so `npm run install-autostart -- --dry-run` used to install for real.
+  The installers and the CLI now apply a `--dry-run`, `--json` or `--all` that npm
+  kept, and stop with a clear message if an option with a value was lost.
+- `config.json` and Claude Code's `settings.json` saved as UTF-8 with a BOM (as
+  Windows PowerShell 5 does) are now read instead of rejected as invalid JSON.
 - Test suite on Windows: files checked out with CRLF line endings, and the
   graceful-shutdown checks that need POSIX signals. Line endings are now LF in
   every checkout (`.gitattributes`).

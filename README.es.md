@@ -30,9 +30,11 @@ Con varias sesiones abiertas, la luz muestra la más urgente
 - [Cómo funciona](#cómo-funciona)
 - [Requisitos](#requisitos)
 - [Empezar](#empezar)
+- [CLI](#cli)
 - [Widget de escritorio (Electron)](#widget-de-escritorio-electron)
 - [Widgets nativos (Hammerspoon / AutoHotkey)](#widgets-nativos-hammerspoon--autohotkey)
 - [Luces de hardware](#luces-de-hardware)
+- [Notificaciones](#notificaciones)
 - [Arranque automático](#arranque-automático)
 - [Configuración](#configuración)
 - [API HTTP](#api-http)
@@ -110,6 +112,32 @@ Opciones: `--dry-run` (muestra qué cambiaría), `--settings <ruta>` y
 `node installer/claude-light-hook.mjs`: si mueves el repo, vuelve a correr
 `npm run install-hooks`.
 
+## CLI
+
+`claude-light` lee y fija el estado desde la terminal. Se ejecuta con
+`npm run cli -- <comando>` o `node bin/claude-light.js <comando>` (tras
+`npm link`, basta con `claude-light`):
+
+```bash
+npm run cli -- status                    # estado global y sesiones: proyecto, estado y hace cuánto
+npm run cli -- status --project mi-app   # solo ese proyecto (--json imprime el JSON crudo)
+npm run cli -- set waiting               # fija un estado a mano: idle, working, waiting o done
+npm run cli -- clear                     # quita la sesión que dejó set (--all: todas las sesiones)
+npm run cli -- test                      # idle → working → waiting → done, 2 s cada uno (--delay <ms>)
+```
+
+`test` pasa por el daemon con una sesión propia (`cli-test`), así que todos los
+widgets y las luces de hardware muestran cada color. Al terminar, o si pulsas
+Ctrl+C, cierra esa sesión y deja todo como estaba. `set` usa la sesión `manual`
+salvo que pases `--session-id <id>` (y `--cwd <ruta>` para darle un proyecto);
+como cualquier sesión, desaparece tras 30 minutos sin eventos, o en el momento
+con `clear` (`clear --session-id <id>` para otra). `clear --all` quita todas las
+sesiones, por ejemplo después de un cuelgue; las de Claude Code vuelven con su
+próximo evento. Todos los
+comandos aceptan `--port <n>`; si no, usan el puerto del daemon (`config.json`
+o `CLAUDE_LIGHT_PORT`). Si el daemon no está corriendo, lo dicen y salen con
+código 1.
+
 ## Widget de escritorio (Electron)
 
 <p align="center">
@@ -186,11 +214,36 @@ configurado o no responde, se avisa en el log y se saltea; el resto sigue andand
 ```bash
 node daemon/index.js --dry-run                  # anota lo que mandaría, sin tocar la red
 node daemon/index.js --config /ruta/config.json # usar otro archivo de configuración
+node daemon/index.js --log-file logs/daemon.log # log en un archivo que rota por tamaño
 node scripts/fake-hardware.js --config-out /tmp/cl.json   # hardware falso para probar
 ```
 
 Detalle de cada adaptador y qué probar con el hardware real:
 [docs/hardware.md](docs/hardware.md).
+
+## Notificaciones
+
+El daemon también puede mostrar una notificación del sistema y tocar un sonido
+cuando una sesión pasa a `waiting` o `done`, por ejemplo «mi-proyecto: necesita
+tu respuesta». Viene apagado; actívalo en `config.json`:
+
+```json
+"notify": { "enabled": true, "states": ["waiting", "done"], "lang": "es", "sound": true, "banner": true, "cooldownMs": 10000 }
+```
+
+`lang` elige el idioma del texto: `"es"` (`necesita tu respuesta`, `terminó`),
+que es el valor por defecto, o `"en"` (`needs your reply`, `finished`).
+
+| Sistema | Notificación | Sonido |
+|---------|--------------|--------|
+| macOS | `osascript` | `afplay` (Glass en `waiting`, Ping en `done`) |
+| Windows | toast con PowerShell (o un globo en el área de notificación) | sonidos del sistema |
+| Linux | `notify-send`, si está instalado | pista de sonido para el servidor de notificaciones |
+
+El mismo proyecto y estado no se anuncian dos veces dentro de `cooldownMs`. Si
+falta un comando o falla, el daemon lo anota una vez como aviso y sigue. En
+macOS, la primera notificación puede pedir permiso para Script Editor u
+`osascript` (Ajustes del Sistema → Notificaciones).
 
 ## Arranque automático
 
@@ -204,8 +257,10 @@ En macOS usa agentes de `launchd` (`~/Library/LaunchAgents/local.claude-light.*.
 En Windows, una tarea programada al iniciar sesión, sin ventana de consola, o con
 `--method startup` un lanzador en la carpeta Inicio. Opciones: `--dry-run`
 (muestra archivos y comandos sin tocar nada), `--widget electron|none` (por
-defecto `none`) y `--node <ruta>`. Los logs quedan en `logs/daemon.log` y
-`logs/widget.log`. Instálalo desde la carpeta donde va a quedar el repo, y
+defecto `none`) y `--node <ruta>`. El daemon escribe `logs/daemon.log` y lo
+rota por tamaño (`--log-file`), errores incluidos; lo que falle antes de abrir
+ese log (node que no arranca, una opción mal escrita) va a
+`logs/daemon-salida.log`. El widget anota en `logs/widget.log`. Instálalo desde la carpeta donde va a quedar el repo, y
 reinstálalo si lo mueves o cambias de versión de Node. Hammerspoon y AutoHotkey
 se arrancan con su propio mecanismo.
 
@@ -225,6 +280,13 @@ versiona, porque puede contener IPs o tokens de tu red.
 | `idlePromptIsWaiting` | `false` | tomar el recordatorio de inactividad como `waiting` |
 | `colors` | los de las imágenes | un color por estado |
 | `adapters` | ninguno | luces de hardware |
+| `logFile` | `null` (consola) | escribe el log en este archivo, con rotación por tamaño; relativo a `config.json`. `--log-file <ruta>` gana |
+| `logMaxBytes` | `1048576` | rota el archivo de log al pasar este tamaño (1 MB) |
+| `logFiles` | `5` | archivos viejos que se guardan: `daemon.log.1` … `daemon.log.5` |
+| `notify.enabled` | `false` | notificación del sistema y/o sonido al cambiar de estado ([Notificaciones](#notificaciones)) |
+| `notify.states` | `["waiting", "done"]` | qué estados se anuncian |
+| `notify.banner` / `notify.sound` | `true` / `true` | mostrar la notificación / tocar el sonido |
+| `notify.cooldownMs` | `10000` | tiempo mínimo antes de repetir el mismo proyecto y estado |
 
 ## API HTTP
 
@@ -264,6 +326,8 @@ Contrato completo: [docs/http-contract.md](docs/http-contract.md).
   cada adaptador dice por qué se salteó. Prueba primero con `scripts/fake-hardware.js`.
 - **Si mueves el repo**, vuelve a correr `npm run install-hooks` y, si lo usas,
   `npm run install-autostart`.
+
+Más casos, con síntomas y soluciones: [docs/problemas-frecuentes.md](docs/problemas-frecuentes.md).
 
 ## Desarrollo
 

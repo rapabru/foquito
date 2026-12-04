@@ -1,3 +1,5 @@
+[English](en/hardware.md) · Español
+
 # Adaptadores de hardware (Fase 5)
 
 El daemon puede reflejar el estado en luces físicas además de en los widgets.
@@ -120,10 +122,26 @@ fondo negro; en los demás estados, **Solid** (id 0) con color fijo. Ejemplo:
 | `devices` | todos | índices (`0`, `1`…) o partes del nombre (`"k70"`, sin distinguir mayúsculas) |
 | `brightness` | `255` | escala los colores (0 a 255); OpenRGB no tiene brillo propio en modo directo |
 | `clientName` | `claude-light` | nombre que aparece en la pestaña SDK Server de OpenRGB |
+| `pulse` | `false` | en `working`, el color «respira» (ver abajo); si no, queda fijo |
+| `pulsePeriodMs` | `1600` | duración de un pulso completo con `pulse` (500 a 60000 ms); 1600 es lo que dura el del widget |
 
 En OpenRGB hay que activar el servidor: pestaña **SDK Server → Start Server** (o
 arrancarlo con `--server`). Los dispositivos con 0 LEDs (p. ej. cabezales ARGB sin
 configurar) se saltean.
+
+**Pulso en `working`.** El modo directo del SDK no tiene un efecto «respirar» como el
+Breathe de WLED. Con `"pulse": true`, mientras el estado sea `working`, el daemon
+manda él mismo unos 15 `UPDATELEDS` por segundo con el color del estado y el brillo
+siguiendo una curva suave (coseno) entre el 30 % y el máximo (`brightness`), con el
+período de `pulsePeriodMs`. Al pasar a otro estado el pulso se corta en el acto y
+queda el color nuevo. Si un cuadro todavía no salió por el socket, el siguiente se
+saltea, así no se acumulan escrituras; si OpenRGB se cierra, el pulso se detiene y
+vuelve solo cuando el adaptador reconecta. Con `--dry-run` se anota una sola línea
+por cambio («con pulso en working cada 1600 ms»), no una por cuadro.
+
+```json
+{ "type": "openrgb", "name": "pc", "pulse": true, "pulsePeriodMs": 2000 }
+```
 
 ### Por qué el SDK por TCP y no el CLI
 
@@ -267,6 +285,10 @@ curl -X POST "http://127.0.0.1:7791/state/working?session_id=demo"         # ter
 5. Si se usa OpenRGB 1.0 o posterior, confirmar que acepta el cliente v4.
 6. Ver si algún dispositivo parpadea al recibir `SETCUSTOMMODE` (se manda solo una
    vez por conexión).
+7. Con `"pulse": true`, pon `working`: el color tiene que respirar sin saltos ni
+   parpadeos. Si algún dispositivo se ve entrecortado o el servidor SDK se pone
+   lento, avisa: el ritmo de 15 cuadros por segundo es una estimación sin hardware.
+   Al pasar a `waiting` tiene que quedar ámbar fijo de inmediato.
 
 **Home Assistant**
 1. Crear la automatización de arriba con un id largo y ponerlo en `config.json`.
@@ -277,7 +299,8 @@ curl -X POST "http://127.0.0.1:7791/state/working?session_id=demo"         # ter
 
 ## Pendiente / ideas
 
-- OpenRGB no tiene «respirar» en modo directo: en `working` queda en color fijo.
-  Se podría animar desde el daemon mandando `UPDATELEDS` periódicos.
+- OpenRGB no tiene «respirar» en modo directo: en `working` queda en color fijo,
+  salvo que actives `"pulse": true`, que lo anima desde el daemon con `UPDATELEDS`
+  periódicos (ver [OpenRGB](#openrgb)).
 - WLED y Home Assistant abren una conexión por cambio (sin keep-alive), a propósito:
   los cambios son pocos y así no queda nada abierto entre uno y otro.

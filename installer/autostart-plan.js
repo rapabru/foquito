@@ -49,7 +49,7 @@ export function macPaths({ home, repoDir }) {
     agentsDir: agents,
     logsDir: p.join(repoDir, 'logs'),
     plist: (c) => p.join(agents, `${LABELS[c]}.plist`),
-    log: (c) => p.join(repoDir, 'logs', `${c}.log`),
+    logs: (c) => componentLogs(c, { repoDir, platform: 'darwin' }),
   };
 }
 
@@ -68,8 +68,36 @@ export function winPaths({ home, repoDir, env = {} }) {
     launcher: (c) => p.join(ownDir, `${c}.vbs`),
     taskXml: (c) => p.join(ownDir, `${c}-task.xml`),
     startupLauncher: (c) => p.join(startupDir, `${TASK_NAMES[c]}.vbs`),
-    log: (c) => p.join(repoDir, 'logs', `${c}.log`),
+    logs: (c) => componentLogs(c, { repoDir, platform: 'win32' }),
   };
+}
+
+/** Archivo donde launchd o cmd.exe juntan la salida del daemon: solo errores tempranos. */
+export const DAEMON_OUTPUT_LOG = 'daemon-salida.log';
+
+/**
+ * Logs de un componente: `log` es el que hay que mirar y `output` adónde va la
+ * salida estándar. El daemon escribe su propio log con rotación por tamaño
+ * (--log-file logs/daemon.log); a su salida solo llega lo que pase antes de que
+ * arranque el logger (o si no puede escribir su archivo), así que va aparte, a
+ * logs/daemon-salida.log, y no crece. El widget no tiene logger propio: su
+ * salida es su log.
+ */
+export function componentLogs(component, { repoDir, platform }) {
+  const p = pathFor(platform);
+  const dir = p.join(repoDir, 'logs');
+  if (component === 'daemon') return { log: p.join(dir, 'daemon.log'), output: p.join(dir, DAEMON_OUTPUT_LOG) };
+  const widget = p.join(dir, 'widget.log');
+  return { log: widget, output: widget };
+}
+
+/** Programa y argumentos de un componente (el daemon, con su --log-file). */
+function programFor(component, { repoDir, nodePath, platform }) {
+  const p = pathFor(platform);
+  if (component === 'daemon') {
+    return [nodePath, p.join(repoDir, 'daemon', 'index.js'), '--log-file', componentLogs(component, { repoDir, platform }).log];
+  }
+  return [electronBinary(repoDir, platform), p.join(repoDir, 'widget-electron')];
 }
 
 // ---------------------------------------------------------------------------
@@ -121,23 +149,19 @@ export function toPlist(obj) {
  *   una segunda instancia que cede) no se relanza.
  * - ThrottleInterval: como mucho un arranque cada 30 s, así un error persistente
  *   (puerto ocupado, config.json roto) no se convierte en un bucle.
+ * - Logs: ver componentLogs().
  */
 export function macAgent(component, { repoDir, nodePath }) {
-  const p = path.posix;
-  const log = p.join(repoDir, 'logs', `${component}.log`);
-  const program =
-    component === 'daemon'
-      ? { args: [nodePath, p.join(repoDir, 'daemon', 'index.js')], cwd: repoDir }
-      : { args: [electronBinary(repoDir, 'darwin'), p.join(repoDir, 'widget-electron')], cwd: p.join(repoDir, 'widget-electron') };
+  const { output } = componentLogs(component, { repoDir, platform: 'darwin' });
   return {
     Label: LABELS[component],
-    ProgramArguments: program.args,
-    WorkingDirectory: program.cwd,
+    ProgramArguments: programFor(component, { repoDir, nodePath, platform: 'darwin' }),
+    WorkingDirectory: component === 'daemon' ? repoDir : path.posix.join(repoDir, 'widget-electron'),
     RunAtLoad: true,
     KeepAlive: { SuccessfulExit: false },
     ThrottleInterval: THROTTLE_SECONDS,
-    StandardOutPath: log,
-    StandardErrorPath: log,
+    StandardOutPath: output,
+    StandardErrorPath: output,
     ...(component === 'widget' ? { LimitLoadToSessionType: 'Aqua', ProcessType: 'Interactive' } : {}),
   };
 }
@@ -157,37 +181,58 @@ export function checkWinPath(p, what) {
 
 const quote = (s) => `"${s}"`;
 
-/** Línea de cmd.exe que corre el programa y suma su salida al log. */
+/** Línea de cmd.exe que corre el programa y suma su salida a su archivo (ver componentLogs). */
 export function winCommandLine(component, { repoDir, nodePath }) {
-  const p = path.win32;
-  const log = p.join(repoDir, 'logs', `${component}.log`);
-  const program =
-    component === 'daemon'
-      ? [nodePath, p.join(repoDir, 'daemon', 'index.js')]
-      : [electronBinary(repoDir, 'win32'), p.join(repoDir, 'widget-electron')];
-  for (const part of [...program, log]) checkWinPath(part, component);
+  const { output } = componentLogs(component, { repoDir, platform: 'win32' });
+  const program = programFor(component, { repoDir, nodePath, platform: 'win32' });
+  for (const part of [...program, output]) checkWinPath(part, component);
+  const shown = program.map((a) => (a.startsWith('--') ? a : quote(a)));
   // /d: sin AutoRun; /s /c "…": cmd quita solo las comillas de afuera y deja las internas.
-  return `cmd.exe /d /s /c "${program.map(quote).join(' ')} >> ${quote(log)} 2>&1"`;
+  return `cmd.exe /d /s /c "${shown.join(' ')} >> ${quote(output)} 2>&1"`;
 }
 
 const vbsString = (s) => `"${String(s).replaceAll('"', '""')}"`;
 
+/** Una corrida más corta que esto que termina con error cuenta como fallo rápido. */
+export const WIN_QUICK_RUN_SECONDS = 60;
+/** Fallos rápidos seguidos tras los que el lanzador se rinde (error persistente). */
+export const WIN_MAX_QUICK_FAILURES = 5;
+
 /**
  * Lanzador para wscript: corre la línea de cmd con la ventana oculta (0) y
- * espera (True) para devolver el código de salida a quien lo lanzó; así la
- * tarea programada sabe si el proceso murió con error y puede reintentar.
+ * espera (True) a que termine. El Programador de tareas no relanza una tarea
+ * cuya acción termina con error (RestartOnFailure solo cubre que no logre
+ * arrancar), así que el reintento lo hace el propio lanzador, como KeepAlive
+ * { SuccessfulExit: false } en launchd:
+ * - código 0 (Ctrl+C, «Salir» del widget): termina y no vuelve;
+ * - otro código: lo vuelve a lanzar a los THROTTLE_SECONDS;
+ * - tras WIN_MAX_QUICK_FAILURES fallos seguidos de menos de WIN_QUICK_RUN_SECONDS
+ *   (puerto ocupado, config.json roto) se rinde, para no reintentar para siempre;
+ * - si el .vbs ya no existe (se desinstaló), no vuelve a lanzar nada.
  */
 export function winLauncher(component, { repoDir, nodePath }) {
   const cwd = component === 'daemon' ? repoDir : path.win32.join(repoDir, 'widget-electron');
   checkWinPath(cwd, component);
   return [
-    `' claude-light: arranca el ${component} sin ventana de consola.`,
+    `' claude-light: arranca el ${component} sin ventana de consola y lo vuelve a lanzar si muere con error.`,
     `' Lo generó install-autostart; se borra con uninstall-autostart.`,
     'Option Explicit',
-    'Dim sh',
+    'Dim sh, fso, cmd, code, started, quick',
     'Set sh = CreateObject("WScript.Shell")',
+    'Set fso = CreateObject("Scripting.FileSystemObject")',
     `sh.CurrentDirectory = ${vbsString(cwd)}`,
-    `WScript.Quit sh.Run(${vbsString(winCommandLine(component, { repoDir, nodePath }))}, 0, True)`,
+    `cmd = ${vbsString(winCommandLine(component, { repoDir, nodePath }))}`,
+    'quick = 0',
+    'Do',
+    '  started = Now',
+    '  code = sh.Run(cmd, 0, True)',
+    '  If code = 0 Then Exit Do',
+    `  If DateDiff("s", started, Now) < ${WIN_QUICK_RUN_SECONDS} Then quick = quick + 1 Else quick = 0`,
+    `  If quick >= ${WIN_MAX_QUICK_FAILURES} Then Exit Do`,
+    `  WScript.Sleep ${THROTTLE_SECONDS * 1000}`,
+    '  If Not fso.FileExists(WScript.ScriptFullName) Then Exit Do',
+    'Loop',
+    'WScript.Quit code',
     '',
   ].join('\r\n');
 }

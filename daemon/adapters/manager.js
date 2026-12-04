@@ -18,6 +18,8 @@
 //   corta la espera, solo cambia qué se manda en el próximo intento.
 // - Log sin inundar: un error se anota la primera vez y cuando cambia el mensaje;
 //   al recuperarse se avisa una vez.
+// - Nada de lo que pase acá sale hacia el store: ni un adaptador que falla ni una
+//   función de log que tira una excepción (se envuelve y se descarta).
 
 import { filterSnapshot } from '../state.js';
 import { hexToRgb, rgbToHex } from './util.js';
@@ -84,7 +86,11 @@ class Slot {
     if (this.#running || this.#retryTimer || this.#closed) return;
     // En un microtask: los cambios síncronos seguidos se juntan en uno.
     this.#running = true;
-    queueMicrotask(() => this.#run());
+    queueMicrotask(() => {
+      // #run ya atrapa los errores del adaptador; esto es por si falla algo más
+      // (por ejemplo el log), para que no quede un rechazo sin manejar.
+      this.#run().catch(() => {});
+    });
   }
 
   async #run() {
@@ -194,6 +200,14 @@ export function createAdapterManager({
   closeTimeoutMs = DEFAULT_CLOSE_TIMEOUT_MS,
 }) {
   const retryOpts = { ...DEFAULT_RETRY, ...retry };
+  const userLog = log;
+  log = (msg) => {
+    try {
+      userLog(msg);
+    } catch {
+      // un log roto no tiene que frenar al hardware
+    }
+  };
   const slots = entries.map((entry) => {
     const slot = new Slot(entry, { log, retry: retryOpts, closeTimeoutMs });
     entry.bindInvalidate?.(() => slot.invalidate());
@@ -209,7 +223,11 @@ export function createAdapterManager({
         log(`[${entry.name}] no se pudo calcular el estado: ${errText(err)}`);
         continue;
       }
-      slot.update(target);
+      try {
+        slot.update(target);
+      } catch (err) {
+        log(`[${entry.name}] no se pudo aplicar el estado: ${errText(err)}`);
+      }
     }
   };
 

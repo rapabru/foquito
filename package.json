@@ -7,6 +7,9 @@
   "engines": {
     "node": ">=20"
   },
+  "bin": {
+    "claude-light": "bin/claude-light.js"
+  },
   "scripts": {
     "start": "node daemon/index.js",
     "widget": "npm --prefix widget-electron start",
@@ -15,7 +18,8 @@
     "uninstall-hooks": "node installer/uninstall-hooks.js",
     "install-autostart": "node installer/install-autostart.js",
     "uninstall-autostart": "node installer/uninstall-autostart.js",
-    "test": "node --test"
+    "test": "node --test",
+    "cli": "node bin/claude-light.js"
   },
   "license": "MIT"
 }

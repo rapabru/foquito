@@ -10,10 +10,10 @@ import { startFakeOpenRGB, serializeController, decodeUpdateLeds, freePort, wait
 const FAST = { baseMs: 20, maxMs: 100, factor: 2 };
 const { PKT } = orgb;
 
-function setup(raw, { dryRun = false, versionTimeoutMs = 300 } = {}) {
+function setup(raw, { dryRun = false, versionTimeoutMs = 300, pulseIntervalMs } = {}) {
   const lines = [];
   let invalidate = () => {};
-  const opts = { ...orgb.validate(raw), versionTimeoutMs };
+  const opts = { ...orgb.validate(raw), versionTimeoutMs, pulseIntervalMs };
   const adapter = orgb.create(opts, {
     name: 'openrgb',
     dryRun,
@@ -278,7 +278,15 @@ test('dry-run: anota lo que mandaría y no abre ninguna conexión', async (t) =>
 });
 
 test('validación de opciones', () => {
-  assert.deepEqual(orgb.validate({}), { host: '127.0.0.1', port: 6742, devices: null, brightness: 255, clientName: 'claude-light' });
+  assert.deepEqual(orgb.validate({}), {
+    host: '127.0.0.1',
+    port: 6742,
+    devices: null,
+    brightness: 255,
+    clientName: 'claude-light',
+    pulse: false,
+    pulsePeriodMs: 1600,
+  });
   assert.throws(() => orgb.validate({ devices: 'todos' }), /devices/);
   assert.throws(() => orgb.validate({ devices: [-1] }), /devices/);
   assert.throws(() => orgb.validate({ port: 0 }), /port/);

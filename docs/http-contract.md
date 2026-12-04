@@ -1,3 +1,5 @@
+[English](en/http-contract.md) · Español
+
 # Contrato HTTP del daemon (aprobado 2026-11-29)
 
 - Escucha **solo** en `127.0.0.1`, puerto `7777` por defecto (`port` en `config.json`

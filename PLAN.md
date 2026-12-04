@@ -62,8 +62,8 @@ Hoja de ruta por fases. Los cambios de cada versión están en
 - [ ] Prueba real en macOS (instalar, reiniciar sesión, desinstalar) y en Windows: lista en `docs/autostart.md`
 
 ## Fase 7: Pulido y documentación
-- [ ] Sonido o notificación nativa opcional
-- [ ] CLI `claude-light` (`status`, `set`, `test`)
-- [ ] Logs rotativos y manejo de errores
+- [x] Sonido o notificación nativa opcional
+- [x] CLI `claude-light` (`status`, `set`, `test`)
+- [x] Logs rotativos y manejo de errores
 - [x] README en inglés y en español, con imágenes (v0.2.0)
-- [ ] Guía de problemas frecuentes ampliada y documentación en inglés
+- [x] Guía de problemas frecuentes ampliada y documentación en inglés

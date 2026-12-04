@@ -8,6 +8,7 @@
 import { loadConfig } from '../daemon/config.js';
 import { addHooks, removeHooks, HOOK_SCRIPT } from './settings-hooks.js';
 import { defaultSettingsPath, readSettings, backupSettings, writeSettings } from './settings-file.js';
+import { recoverNpmArgs } from './npm-args.js';
 
 export function parseArgs(argv) {
   const opts = { settings: undefined, port: undefined, dryRun: false };
@@ -29,10 +30,12 @@ export function parseArgs(argv) {
 const LABEL = { added: 'agregado', updated: 'actualizado', removed: 'quitado' };
 
 /** mode: 'install' | 'uninstall'. Devuelve el código de salida. */
-export function run(mode, argv, { log = console.log, error = console.error } = {}) {
+export function run(mode, argv, { log = console.log, error = console.error, env = process.env } = {}) {
   let opts;
   try {
-    opts = parseArgs(argv);
+    const npm = recoverNpmArgs(argv, env, { flags: ['dry-run'], values: ['settings', 'port'] });
+    for (const note of npm.notes) log(note);
+    opts = parseArgs(npm.argv);
   } catch (err) {
     error(`claude-light: ${err.message}`);
     return 2;

@@ -81,12 +81,15 @@ test('config.example.json: trae un ejemplo de cada adaptador, todos válidos y d
   assert.deepEqual([entries.length, warnings.length], [0, 0]);
 });
 
-test('argumentos del daemon: --dry-run y --config', () => {
-  assert.deepEqual(parseArgs([]), { dryRun: false, config: null, help: false });
-  assert.deepEqual(parseArgs(['--dry-run', '--config', 'a.json']), { dryRun: true, config: 'a.json', help: false });
+test('argumentos del daemon: --dry-run, --config y --log-file', () => {
+  assert.deepEqual(parseArgs([]), { dryRun: false, config: null, logFile: null, help: false });
+  assert.deepEqual(parseArgs(['--dry-run', '--config', 'a.json']), { dryRun: true, config: 'a.json', logFile: null, help: false });
   assert.equal(parseArgs(['--config=b.json']).config, 'b.json');
   assert.throws(() => parseArgs(['--config']), /--config/);
   assert.throws(() => parseArgs(['--nada']), /desconocida/);
+  assert.equal(parseArgs(['--log-file', 'x.log']).logFile, path.resolve('x.log'));
+  assert.equal(parseArgs(['--log-file=y.log']).logFile, path.resolve('y.log'));
+  assert.throws(() => parseArgs(['--log-file']), /--log-file/);
   assert.equal(resolveConfigFile({ config: null }, {}), CONFIG_FILE);
   assert.equal(resolveConfigFile({ config: null }, { CLAUDE_LIGHT_CONFIG: 'c.json' }), path.resolve('c.json'));
   assert.equal(resolveConfigFile({ config: 'd.json' }, { CLAUDE_LIGHT_CONFIG: 'c.json' }), path.resolve('d.json'));

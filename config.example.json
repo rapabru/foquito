@@ -10,6 +10,19 @@
     "waiting": "#ffb000",
     "done":    "#22c55e"
   },
+  "_nota_log": "logFile: null escribe por la consola; con una ruta (relativa a este archivo), escribe ahí y rota al pasar logMaxBytes, guardando logFiles archivos viejos. --log-file gana.",
+  "logFile": null,
+  "logMaxBytes": 1048576,
+  "logFiles": 5,
+  "_nota_notify": "Aviso del sistema y sonido cuando una sesión pasa a waiting o done. lang: idioma del texto, \"es\" o \"en\". En macOS, la primera vez el sistema puede pedir permiso para las notificaciones de Script Editor u osascript.",
+  "notify": {
+    "enabled": false,
+    "states": ["waiting", "done"],
+    "lang": "es",
+    "sound": true,
+    "banner": true,
+    "cooldownMs": 10000
+  },
   "adapters": [
     {
       "_nota": "Tira LED con WLED. Ver docs/hardware.md.",
@@ -21,7 +34,7 @@
       "speed": 128
     },
     {
-      "_nota": "OpenRGB con el servidor SDK activo (pestaña SDK Server → Start Server).",
+      "_nota": "OpenRGB con el servidor SDK activo (pestaña SDK Server → Start Server). Con \"pulse\": true el color respira en working.",
       "type": "openrgb",
       "name": "pc",
       "enabled": false,
@@ -29,6 +42,8 @@
       "port": 6742,
       "devices": [],
       "brightness": 255,
+      "pulse": false,
+      "pulsePeriodMs": 1600,
       "colors": { "idle": "#000000" }
     },
     {

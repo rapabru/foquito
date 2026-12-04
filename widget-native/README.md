@@ -1,3 +1,5 @@
+[English](../docs/en/native-widgets.md) · Español
+
 # Widgets nativos (Opción B)
 
 Dos scripts livianos que muestran la misma luz que el widget Electron, sin
@@ -156,7 +158,8 @@ rato: `claudeLight.stop()` en la consola.
    (puede quedar en los ocultos, debajo de la flechita). Al pasar el ratón por el
    ícono dice qué mira y en qué estado está; su menú tiene **Reload Script** y
    **Exit**.
-3. Para que arranque con Windows (hasta que llegue la Fase 6): Win+R →
+3. Para que arranque con Windows sin el instalador (`npm run install-autostart`
+   solo arranca el daemon y el widget Electron): Win+R →
    `shell:startup` y creá ahí un acceso directo al `.ahk`.
 
 ### Configurar

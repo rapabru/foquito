@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { run } from '../autostart-cli.js';
+import { run, volatileNode } from '../autostart-cli.js';
 import { realEffects } from '../autostart-effects.js';
 import { electronBinary, LABELS, TASK_NAMES } from '../autostart-plan.js';
 
@@ -122,6 +122,64 @@ test('macOS: instala el daemon, es idempotente y desinstalar deja todo como esta
   assert.equal(run('uninstall', [], deps(MAC, sys)), 0);
   assert.deepEqual(snapshot(sys), { files: {}, loaded: [], tasks: {} });
   assert.match(sys.out.at(-1), /quitado/);
+});
+
+test('node que depende de la versión: avisa al instalar y en --dry-run, y sugiere uno estable si existe', () => {
+  const NVM = '/Users/ana/.nvm/versions/node/v22.11.0/bin/node';
+  const withBrew = fakeSystem({ files: ['/opt/homebrew/bin/node'] });
+  assert.equal(run('install', ['--dry-run'], deps({ ...MAC, nodePath: NVM }, withBrew)), 0);
+  const dry = withBrew.out.join('\n');
+  assert.match(dry, /Aviso: el autoarranque va a usar \/Users\/ana\/\.nvm\/versions\/node\/v22\.11\.0\/bin\/node, de nvm, que depende de la versión\./);
+  assert.match(dry, /npm run install-autostart -- --node "\/opt\/homebrew\/bin\/node"/);
+  assert.match(withBrew.out.at(-1), /--dry-run: no se escribió/);
+
+  const bare = fakeSystem();
+  assert.equal(run('install', [], deps({ ...MAC, nodePath: NVM }, bare)), 0);
+  assert.ok(bare.fs.has(plist('daemon')), 'el aviso no frena la instalación');
+  const out = bare.out.join('\n');
+  assert.match(out, /Aviso: el autoarranque va a usar/);
+  assert.match(out, /usá --node con una ruta que no cambie/);
+  assert.doesNotMatch(out, /Hay un node que no cambia/);
+
+  const stable = fakeSystem({ files: ['/opt/homebrew/bin/node'] });
+  assert.equal(run('install', ['--dry-run'], deps(MAC, stable)), 0);
+  assert.doesNotMatch(stable.out.join('\n'), /Aviso/);
+
+  // Vista previa de otro sistema: el node es de ejemplo, no se avisa.
+  const preview = fakeSystem();
+  assert.equal(run('install', ['--dry-run', '--platform', 'win32'], deps({ ...MAC, nodePath: NVM }, preview)), 0);
+  assert.doesNotMatch(preview.out.join('\n'), /Aviso/);
+});
+
+test('PowerShell pierde el `--`: un --dry-run que npm se quedó sigue siendo dry-run', () => {
+  const npm = { npm_lifecycle_event: 'install-autostart', npm_lifecycle_script: 'node installer/install-autostart.js' };
+  const sys = fakeSystem();
+  assert.equal(run('install', [], deps({ ...WIN, env: { ...WIN.env, ...npm, npm_config_dry_run: 'true' } }, sys)), 0);
+  assert.deepEqual(sys.calls, [], 'no escribió ni ejecutó nada');
+  assert.match(sys.out[0], /npm se quedó con --dry-run/);
+  assert.match(sys.out.at(-1), /--dry-run: no se escribió/);
+
+  const lost = fakeSystem();
+  assert.equal(run('install', [], deps({ ...WIN, env: { ...WIN.env, ...npm, npm_config_method: 'startup' } }, lost)), 2);
+  assert.deepEqual(lost.calls, []);
+  assert.match(lost.out.join('\n'), /npm se quedó con --method/);
+});
+
+test('volatileNode reconoce los gestores de versiones y deja pasar las rutas estables', () => {
+  const cases = {
+    '/Users/ana/.local/state/fnm_multishells/123_456/bin/node': 'fnm',
+    '/opt/homebrew/Cellar/node/22.1.0/bin/node': 'Homebrew',
+    '/Users/ana/.asdf/installs/nodejs/20.1.0/bin/node': 'asdf',
+    '/Users/ana/.local/share/mise/installs/node/22.3.0/bin/node': 'mise',
+    '/Users/ana/.volta/tools/image/node/20.1.0/bin/node': 'Volta',
+    'C:\\Users\\ana\\AppData\\Roaming\\nvm\\v20.11.0\\node.exe': 'nvm',
+    '/Users/ana/node-v20.1.0-darwin-arm64/bin/node': null,
+  };
+  for (const [p, manager] of Object.entries(cases)) assert.equal(volatileNode(p)?.manager, manager, p);
+  assert.match(volatileNode('/Users/ana/.local/state/fnm_multishells/1_2/bin/node').why, /desaparece al cerrarla/);
+  for (const p of ['/usr/local/bin/node', '/opt/homebrew/bin/node', 'C:\\Program Files\\nodejs\\node.exe']) {
+    assert.equal(volatileNode(p), null, p);
+  }
 });
 
 test('macOS: desinstalar sin nada instalado no falla ni borra nada', () => {

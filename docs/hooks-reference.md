@@ -1,3 +1,5 @@
+[English](en/hooks-reference.md) · Español
+
 # Hooks de Claude Code: lo que usa este proyecto
 
 Consultado en <https://code.claude.com/docs/en/hooks> el 2026-11-20 (versión

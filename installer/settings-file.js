@@ -14,7 +14,8 @@ export function defaultSettingsPath(env = process.env) {
 export function readSettings(file) {
   let text;
   try {
-    text = readFileSync(file, 'utf8');
+    // Sin la marca BOM que dejan algunos editores y PowerShell 5 en Windows.
+    text = readFileSync(file, 'utf8').replace(/^\uFEFF/, '');
   } catch (err) {
     if (err.code === 'ENOENT') return { exists: false, settings: {} };
     throw new Error(`No se pudo leer ${file}: ${err.message}`);

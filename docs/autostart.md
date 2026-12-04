@@ -1,3 +1,5 @@
+[English](en/autostart.md) · Español
+
 # Arranque automático
 
 `npm run install-autostart` deja el daemon (y, si se pide, el widget Electron)
@@ -31,11 +33,23 @@ Reglas comunes:
 - **Rutas fijas.** Se guarda la ruta absoluta del repo y la de `node` al momento
   de instalar. Si mueves el repo o cambias de versión de node, y la ruta de node
   cambia (nvm, Homebrew Cellar), vuelve a correr `install-autostart`. Instala
-  desde la copia del repo que vas a usar siempre.
+  desde la copia del repo que vas a usar siempre. Si el node que lo corre depende
+  de la versión (nvm, fnm, Volta, asdf, mise, nodenv, n o Homebrew Cellar), el
+  instalador lo avisa, también con `--dry-run`, y sugiere un node que no cambie si
+  encuentra uno (`/opt/homebrew/bin/node`, `/usr/local/bin/node` o el del
+  instalador oficial de Windows). Se elige con `--node <ruta>`.
 - **`--widget electron` necesita Electron instalado** en `widget-electron/node_modules`.
   Si falta, el comando corta antes de tocar nada y pide correr `npm run widget:install`.
-- **Logs** en `logs/daemon.log` y `logs/widget.log` del repo (la carpeta `logs/`
-  no se versiona). Crecen sin límite por ahora. La rotación es de la Fase 7.
+- **Logs** en la carpeta `logs/` del repo (no se versiona):
+  - `daemon.log`: el log del daemon. Se lanza con `--log-file <repo>/logs/daemon.log`
+    y el propio daemon lo rota por tamaño: al pasar 1 MB pasa a `daemon.log.1`, y
+    guarda hasta `daemon.log.5`. Se cambia con `logMaxBytes` y `logFiles` en
+    `config.json`. Un error no atrapado queda ahí con su stack y el daemon sale
+    con código 1, así launchd o la tarea programada lo vuelven a lanzar.
+  - `daemon-salida.log`: la salida estándar del daemon. Solo recibe lo que pase
+    antes de que arranque su log (un error de node, una opción mal escrita) o si
+    no puede escribir `daemon.log`. Normalmente queda vacío.
+  - `widget.log`: la salida del widget Electron. No rota; escribe poco.
 - Códigos de salida: 0 bien, 1 error (no se pudo instalar), 2 opciones inválidas.
 
 ## macOS: launchd
@@ -44,7 +58,7 @@ Se escriben agentes de usuario en `~/Library/LaunchAgents`:
 
 | Archivo | Programa |
 |---------|----------|
-| `local.claude-light.daemon.plist` | `<node> <repo>/daemon/index.js`, con el repo como carpeta de trabajo |
+| `local.claude-light.daemon.plist` | `<node> <repo>/daemon/index.js --log-file <repo>/logs/daemon.log`, con el repo como carpeta de trabajo; `StandardOutPath` y `StandardErrorPath` en `logs/daemon-salida.log` |
 | `local.claude-light.widget.plist` | `<repo>/widget-electron/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron <repo>/widget-electron` |
 
 Cómo está configurado y por qué:
@@ -56,7 +70,7 @@ Cómo está configurado y por qué:
   Lo mismo pasa con una segunda instancia del widget, que cede y sale con 0.
   Un `KeepAlive = true` lo relanzaría siempre y no habría forma de cerrarlo desde el menú.
 - `ThrottleInterval = 30`: como mucho un arranque cada 30 s. Un error que se
-  repite, como el puerto ocupado o un `config.json` roto, queda en el log cada
+  repite, como el puerto ocupado o un `config.json` roto, queda en `logs/daemon.log` cada
   30 s y no se convierte en un bucle que gasta CPU.
 - El widget lleva `LimitLoadToSessionType = Aqua` (solo en la sesión gráfica) y
   `ProcessType = Interactive` (sin los límites de CPU que launchd aplica a los
@@ -85,12 +99,14 @@ curl http://127.0.0.1:7777/health
 ```
 
 `state = running` y un `pid` indican que está corriendo. Si `last exit code` es
-distinto de 0, el motivo está en el log.
+distinto de 0, el motivo está en `logs/daemon.log` (o, si el daemon ni llegó a
+arrancar su log, en `logs/daemon-salida.log`).
 
 ### Logs
 
 ```
 tail -f logs/daemon.log
+cat logs/daemon-salida.log      # errores de antes de que arranque el log
 tail -f logs/widget.log
 ```
 
@@ -104,6 +120,13 @@ rm -f ~/Library/LaunchAgents/local.claude-light.daemon.plist ~/Library/LaunchAge
 
 ## Windows: tarea programada o carpeta Inicio
 
+> **En PowerShell**, `npm` es el script `npm.ps1`, y PowerShell se come el `--` de
+> `npm run install-autostart -- --dry-run`: npm se queda con las opciones. Los
+> instaladores y la CLI lo detectan. Las opciones sin valor (`--dry-run`, `--json`,
+> `--all`) se aplican igual, con una nota. Si se pierde una con valor (`--widget`,
+> `--method`, `--port`…), el comando corta sin tocar nada y dice qué correr. Para
+> evitarlo, usa `npm.cmd run …` o `node installer/install-autostart.js --dry-run`.
+
 ### Método `task` (por defecto)
 
 Por cada componente se escriben dos archivos en `%LOCALAPPDATA%\claude-light\autostart\`
@@ -111,7 +134,7 @@ y se registra una tarea:
 
 | Archivo | Para qué |
 |---------|----------|
-| `daemon.vbs`, `widget.vbs` | Lanzador: corre el programa sin ventana y suma su salida al log |
+| `daemon.vbs`, `widget.vbs` | Lanzador: corre el programa sin ventana y suma su salida a `logs\daemon-salida.log` o `logs\widget.log` |
 | `daemon-task.xml`, `widget-task.xml` | Definición de la tarea, registrada con `schtasks /Create /TN <nombre> /XML <archivo> /F` |
 
 Las tareas se llaman `claude-light-daemon` y `claude-light-widget`, y quedan en
@@ -132,13 +155,18 @@ Por qué así:
   y sin el problema de anidar comillas.
 - **Sin ventana de consola.** `node.exe` es una app de consola: lanzado directo
   abre una ventana negra. El lanzador `.vbs` corre con `wscript.exe //B`, que no
-  tiene ventana, y lanza `cmd.exe /d /s /c ""node.exe" "daemon\index.js" >> "logs\daemon.log" 2>&1"`
+  tiene ventana, y lanza `cmd.exe /d /s /c ""node.exe" "daemon\index.js" --log-file "logs\daemon.log" >> "logs\daemon-salida.log" 2>&1"`
   con la ventana oculta (`Run …, 0, True`). Es el mecanismo más simple que no
   necesita instalar nada. PowerShell con `-WindowStyle Hidden` deja ver un
   parpadeo, y `conhost --headless` no está documentado.
-- **Espera al proceso.** El `.vbs` espera a que el programa termine y devuelve su
-  código de salida. Así la tarea sabe si murió con error y lo reintenta
-  (`RestartOnFailure`: cada 1 minuto, hasta 3 veces).
+- **Lo vuelve a lanzar si muere con error.** El `.vbs` espera a que el programa
+  termine. Si sale con 0 (Ctrl+C, **Salir** en el widget), termina y no vuelve. Con
+  otro código lo vuelve a lanzar a los 30 s, como `KeepAlive` en launchd. Tras 5
+  fallos seguidos de menos de 1 minuto (puerto ocupado, `config.json` roto) se
+  rinde, para no reintentar para siempre, y si el `.vbs` ya no existe porque se
+  desinstaló, no vuelve a lanzar nada. El reintento lo hace el lanzador porque el
+  `RestartOnFailure` de la tarea solo actúa si la tarea no logra arrancar, no
+  cuando el proceso termina con error.
 - `ExecutionTimeLimit = PT0S`: sin límite. Por defecto Windows detiene las tareas
   a las 72 horas.
 - `MultipleInstancesPolicy = IgnoreNew`: si ya está corriendo, no arranca otra.
@@ -155,8 +183,8 @@ a la carpeta Inicio del usuario
 (`%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup`, la que abre
 `Win+R → shell:startup`), como `claude-light-daemon.vbs` y `claude-light-widget.vbs`.
 Windows los ejecuta con `wscript` al iniciar sesión. No usa el Programador de
-tareas, así que no necesita permisos de ningún tipo, pero tampoco reintenta si
-el proceso muere. Al instalar, el lanzador se ejecuta enseguida.
+tareas, así que no necesita permisos de ningún tipo. Si el proceso muere con
+error, lo vuelve a lanzar el mismo `.vbs`, igual que con la tarea. Al instalar, el lanzador se ejecuta enseguida.
 
 ### Limitaciones conocidas
 
@@ -185,9 +213,23 @@ método `startup`, mira `shell:startup` y **Administrador de tareas → Inicio**
 ```
 type logs\daemon.log
 powershell Get-Content logs\daemon.log -Wait
+type logs\daemon-salida.log
 ```
 
+El daemon rota `daemon.log` solo (ver arriba). `cmd.exe` suma la salida estándar
+a `daemon-salida.log`, que solo recibe errores de antes de que arranque el log.
+
 ### Cerrar el daemon que quedó corriendo
+
+Con el autoarranque instalado, el lanzador vuelve a lanzar el daemon a los 30 s si
+lo matas. Primero corta el lanzador: con la tarea, `schtasks /End /TN claude-light-daemon`;
+con el método `startup`, el `wscript.exe` que corre `claude-light-daemon.vbs`:
+
+```
+powershell "Get-CimInstance Win32_Process | ? { $_.Name -eq 'wscript.exe' -and $_.CommandLine -like '*claude-light*' } | % { Stop-Process -Id $_.ProcessId }"
+```
+
+Después cierra el daemon:
 
 ```
 powershell "Get-NetTCPConnection -LocalPort 7777 -State Listen | % { Stop-Process -Id $_.OwningProcess }"
@@ -232,7 +274,7 @@ Lo que no se puede probar con los tests porque necesita el sistema real.
 7. **Salir** en el menú del widget: no vuelve hasta el próximo inicio de sesión.
 8. Cerrar sesión y volver a entrar (o reiniciar): el daemon y la luz arrancan
    solos. Abrir una sesión de programación con los hooks instalados y ver que la luz cambia de color.
-9. Revisar `logs/daemon.log` y `logs/widget.log`.
+9. Revisar `logs/daemon.log` y `logs/widget.log`. `logs/daemon-salida.log` está vacío.
 10. `npm run uninstall-autostart`: la luz se apaga, el daemon se detiene y no
     quedan `.plist` de claude-light en `~/Library/LaunchAgents`. Correrlo de nuevo
     dice «Nada que hacer».
@@ -247,10 +289,11 @@ Lo que no se puede probar con los tests porque necesita el sistema real.
 4. No aparece ninguna ventana de consola. La luz aparece y `curl http://127.0.0.1:7777/health` responde.
 5. En `taskschd.msc`, las dos tareas están en la Biblioteca, con el disparador
    «Al iniciar sesión» de tu usuario.
-6. Correrlo de nuevo: sale bien y queda igual.
+6. Correrlo de nuevo: sale bien y queda igual. Matar el daemon
+   (`Stop-Process` al node que escucha en el 7777): vuelve a responder en unos 30 s.
 7. Cerrar sesión y volver a entrar: el daemon y la luz arrancan solos y sin
    ventanas. Abrir una sesión de programación con los hooks instalados y ver que la luz cambia de color.
-8. Revisar `logs\daemon.log` y `logs\widget.log`. Confirmar que una ruta del
+8. Revisar `logs\daemon.log` y `logs\widget.log` (`logs\daemon-salida.log`, vacío). Confirmar que una ruta del
    repo con espacios y acentos funciona.
 9. Probar `--method startup`: las tareas desaparecen, los `.vbs` aparecen en
    `shell:startup` y al volver a iniciar sesión arranca igual.

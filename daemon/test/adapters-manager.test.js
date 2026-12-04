@@ -285,3 +285,27 @@ test('close() termina aunque un adaptador cuelgue al cerrar, y cancela reintento
   assert.ok(log.lines.some((l) => l.includes('al cerrar: close: sin respuesta en 50 ms')));
   store.close();
 });
+
+test('un log que tira excepciones no frena al adaptador ni deja rechazos sin manejar', async (t) => {
+  const rejections = [];
+  const onRejection = (reason) => rejections.push(reason);
+  process.on('unhandledRejection', onRejection);
+  t.after(() => process.off('unhandledRejection', onRejection));
+  const store = new StateStore();
+  t.after(() => store.close());
+  const a = fakeAdapter('a', {
+    behavior: (state, info, n) => {
+      if (n === 1) throw new Error('primera falla');
+    },
+  });
+  const log = () => {
+    throw new Error('log roto');
+  };
+  const manager = createAdapterManager({ store, entries: [a.entry], log, retry: FAST }).start();
+  t.after(() => manager.close());
+  await waitUntil(() => a.calls.length >= 2, 2000, 'el reintento tras la falla');
+  assert.doesNotThrow(() => store.setSessionState('s', 'working'));
+  await waitUntil(() => a.states().at(-1) === 'working', 2000, 'working');
+  await sleep(20);
+  assert.deepEqual(rejections, []);
+});

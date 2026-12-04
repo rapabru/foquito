@@ -1,9 +1,12 @@
 // Carga y validación de la configuración del daemon.
 // Orden de precedencia: valores por defecto < config.json < variables de entorno.
+// (El archivo de log: --log-file gana a "logFile" de config.json.)
 
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { DEFAULT_LOG_MAX_BYTES, DEFAULT_LOG_FILES } from './log.js';
+import { DEFAULT_NOTIFY, NOTIFY_STATES, NOTIFY_LANGS } from './notify.js';
 
 export const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const CONFIG_FILE = path.join(ROOT_DIR, 'config.json');
@@ -21,6 +24,10 @@ export const DEFAULTS = Object.freeze({
     done: '#22c55e',
   }),
   adapters: Object.freeze([]),
+  logFile: null,
+  logMaxBytes: DEFAULT_LOG_MAX_BYTES,
+  logFiles: DEFAULT_LOG_FILES,
+  notify: DEFAULT_NOTIFY,
 });
 
 export const COLOR_RE = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
@@ -28,7 +35,8 @@ export const COLOR_RE = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
 function readJsonFile(file, required = false) {
   let text;
   try {
-    text = readFileSync(file, 'utf8');
+    // Sin la marca BOM que deja, por ejemplo, Set-Content -Encoding utf8 de PowerShell 5.
+    text = readFileSync(file, 'utf8').replace(/^\uFEFF/, '');
   } catch (err) {
     if (err.code === 'ENOENT' && !required) return {};
     throw new Error(`No se pudo leer ${file}: ${err.message}`);
@@ -52,11 +60,51 @@ function checkPort(value, origin) {
   return n;
 }
 
+function checkInt(value, key, min, max, what) {
+  if (!Number.isInteger(value) || value < min || value > max) {
+    throw new Error(`config.${key} debe ser ${what}`);
+  }
+  return value;
+}
+
 function checkMs(value, key) {
   if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
     throw new Error(`config.${key} debe ser un número de milisegundos mayor que 0`);
   }
   return value;
+}
+
+/** Opciones de "notify": aviso del sistema y sonido en waiting y done. */
+function checkNotify(n) {
+  if (n === null || typeof n !== 'object' || Array.isArray(n)) {
+    throw new Error('config.notify debe ser un objeto');
+  }
+  const out = { ...DEFAULTS.notify, states: [...DEFAULTS.notify.states] };
+  for (const key of ['enabled', 'sound', 'banner']) {
+    if (n[key] === undefined) continue;
+    if (typeof n[key] !== 'boolean') throw new Error(`config.notify.${key} debe ser true o false`);
+    out[key] = n[key];
+  }
+  if (n.states !== undefined) {
+    const valid = Array.isArray(n.states) && n.states.every((s) => NOTIFY_STATES.includes(s));
+    if (!valid) {
+      throw new Error(`config.notify.states debe ser una lista con ${NOTIFY_STATES.map((s) => `"${s}"`).join(' y/o ')}`);
+    }
+    out.states = [...new Set(n.states)];
+  }
+  if (n.lang !== undefined) {
+    if (!NOTIFY_LANGS.includes(n.lang)) {
+      throw new Error(`config.notify.lang debe ser ${NOTIFY_LANGS.map((l) => `"${l}"`).join(' o ')}`);
+    }
+    out.lang = n.lang;
+  }
+  if (n.cooldownMs !== undefined) {
+    if (typeof n.cooldownMs !== 'number' || !Number.isFinite(n.cooldownMs) || n.cooldownMs < 0) {
+      throw new Error('config.notify.cooldownMs debe ser un número de milisegundos (0 o más)');
+    }
+    out.cooldownMs = n.cooldownMs;
+  }
+  return out;
 }
 
 /** Combina un objeto de configuración parcial con los valores por defecto y lo valida. */
@@ -69,6 +117,10 @@ export function normalizeConfig(user = {}, env = {}) {
     idlePromptIsWaiting: DEFAULTS.idlePromptIsWaiting,
     colors: { ...DEFAULTS.colors },
     adapters: [],
+    logFile: DEFAULTS.logFile,
+    logMaxBytes: DEFAULTS.logMaxBytes,
+    logFiles: DEFAULTS.logFiles,
+    notify: { ...DEFAULTS.notify, states: [...DEFAULTS.notify.states] },
   };
 
   if (user.port !== undefined) cfg.port = checkPort(user.port, 'config.port');
@@ -98,6 +150,20 @@ export function normalizeConfig(user = {}, env = {}) {
     if (!Array.isArray(user.adapters)) throw new Error('config.adapters debe ser una lista');
     cfg.adapters = user.adapters;
   }
+  if (user.logFile !== undefined && user.logFile !== null) {
+    if (typeof user.logFile !== 'string' || user.logFile.trim() === '') {
+      throw new Error('config.logFile debe ser la ruta de un archivo (o null para escribir por la consola)');
+    }
+    cfg.logFile = user.logFile;
+  }
+  if (user.logMaxBytes !== undefined) {
+    cfg.logMaxBytes = checkInt(user.logMaxBytes, 'logMaxBytes', 1, Number.MAX_SAFE_INTEGER, 'un número entero de bytes mayor que 0');
+  }
+  if (user.logFiles !== undefined) {
+    cfg.logFiles = checkInt(user.logFiles, 'logFiles', 1, 100, 'un número entero entre 1 y 100');
+  }
+
+  if (user.notify !== undefined) cfg.notify = checkNotify(user.notify);
 
   if (env.CLAUDE_LIGHT_PORT !== undefined && env.CLAUDE_LIGHT_PORT !== '') {
     cfg.port = checkPort(env.CLAUDE_LIGHT_PORT, 'CLAUDE_LIGHT_PORT');
@@ -110,14 +176,20 @@ export function normalizeConfig(user = {}, env = {}) {
  * (un archivo pedido con --config) que no exista es un error.
  */
 export function loadConfig({ file = CONFIG_FILE, env = process.env, required = false } = {}) {
-  return normalizeConfig(readJsonFile(file, required), env);
+  const cfg = normalizeConfig(readJsonFile(file, required), env);
+  // Un logFile relativo se toma desde la carpeta del config.json.
+  if (cfg.logFile) {
+    const dir = path.dirname(file instanceof URL ? fileURLToPath(file) : String(file));
+    cfg.logFile = path.resolve(dir, cfg.logFile);
+  }
+  return cfg;
 }
 
-export const USAGE = 'Uso: node daemon/index.js [--dry-run] [--config <archivo>]';
+export const USAGE = 'Uso: node daemon/index.js [--dry-run] [--config <archivo>] [--log-file <archivo>]';
 
 /** Argumentos de la línea de comandos del daemon. */
 export function parseArgs(argv) {
-  const opts = { dryRun: false, config: null, help: false };
+  const opts = { dryRun: false, config: null, logFile: null, help: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--dry-run') opts.dryRun = true;
@@ -126,6 +198,10 @@ export function parseArgs(argv) {
       const v = a === '--config' ? argv[++i] : a.slice('--config='.length);
       if (!v) throw new Error('--config necesita la ruta de un archivo');
       opts.config = v;
+    } else if (a === '--log-file' || a.startsWith('--log-file=')) {
+      const v = a === '--log-file' ? argv[++i] : a.slice('--log-file='.length);
+      if (!v) throw new Error('--log-file necesita la ruta de un archivo');
+      opts.logFile = path.resolve(v);
     } else throw new Error(`opción desconocida: ${a}`);
   }
   return opts;

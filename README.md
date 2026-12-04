@@ -31,9 +31,11 @@ ask it to.
 - [How it works](#how-it-works)
 - [Requirements](#requirements)
 - [Quick start](#quick-start)
+- [CLI](#cli)
 - [Desktop widget (Electron)](#desktop-widget-electron)
 - [Native widgets (Hammerspoon / AutoHotkey)](#native-widgets-hammerspoon--autohotkey)
 - [Hardware lights](#hardware-lights)
+- [Notifications](#notifications)
 - [Start at login](#start-at-login)
 - [Configuration](#configuration)
 - [HTTP API](#http-api)
@@ -111,6 +113,31 @@ Options: `--dry-run` (show what would change), `--settings <path>` and
 `node installer/claude-light-hook.mjs`, so if you move the repo, run
 `npm run install-hooks` again.
 
+## CLI
+
+`claude-light` reads and sets the state from the terminal. Run it with
+`npm run cli -- <command>` or `node bin/claude-light.js <command>` (after
+`npm link`, just `claude-light`):
+
+```bash
+npm run cli -- status                    # global state and sessions: project, state, how long ago
+npm run cli -- status --project my-app   # only that project (--json prints the raw JSON)
+npm run cli -- set waiting               # set a state by hand: idle, working, waiting or done
+npm run cli -- clear                     # remove the session set left behind (--all: every session)
+npm run cli -- test                      # idle → working → waiting → done, 2 s each (--delay <ms>)
+```
+
+`test` goes through the daemon with its own session (`cli-test`), so every
+widget and hardware light shows each colour. When it ends, or if you press
+Ctrl+C, it closes that session and leaves everything as it was. `set` uses the
+`manual` session unless you pass `--session-id <id>` (and `--cwd <path>` to give
+it a project); like any other session, it goes away after 30 minutes without
+events, or at once with `clear` (`clear --session-id <id>` for another one).
+`clear --all` removes every session, for example after a crash; Claude Code
+sessions come back with their next event. All commands take `--port <n>`; by default they use the daemon's port
+(`config.json` or `CLAUDE_LIGHT_PORT`). If the daemon is not running, they say
+so and exit with code 1.
+
 ## Desktop widget (Electron)
 
 <p align="center">
@@ -160,8 +187,7 @@ themselves. Port, project, corner, size, margin, interval and colours are set
 at the top of each file. They can run next to the Electron widget: by default
 they sit in the bottom-right corner.
 
-Install, test and uninstall steps (in Spanish):
-[widget-native/README.md](widget-native/README.md).
+Install, test and uninstall steps: [docs/en/native-widgets.md](docs/en/native-widgets.md).
 
 ## Hardware lights
 
@@ -182,11 +208,37 @@ unreachable adapter is logged and skipped; the rest keep working.
 ```bash
 node daemon/index.js --dry-run                    # log what would be sent, no network
 node daemon/index.js --config /path/config.json   # use another config file
+node daemon/index.js --log-file logs/daemon.log   # log to a file that rotates by size
 node scripts/fake-hardware.js --config-out /tmp/cl.json   # fake devices to try it out
 ```
 
-Details for each adapter and what to check with real hardware (in Spanish):
-[docs/hardware.md](docs/hardware.md).
+Details for each adapter and what to check with real hardware:
+[docs/en/hardware.md](docs/en/hardware.md).
+
+## Notifications
+
+The daemon can also show a system notification and play a sound when a session
+moves to `waiting` or `done`, with the project name and the state: for example
+`my-project: needs your reply`. It is off by default; turn it on in
+`config.json`:
+
+```json
+"notify": { "enabled": true, "states": ["waiting", "done"], "lang": "en", "sound": true, "banner": true, "cooldownMs": 10000 }
+```
+
+`lang` sets the language of the text: `"en"` (`needs your reply`, `finished`)
+or `"es"` (`necesita tu respuesta`, `terminó`), which is the default.
+
+| System | Notification | Sound |
+|--------|--------------|-------|
+| macOS | `osascript` | `afplay` (Glass for `waiting`, Ping for `done`) |
+| Windows | PowerShell toast (tray balloon as a fallback) | system sounds |
+| Linux | `notify-send`, if installed | sound hint to the notification server |
+
+The same project and state are not announced twice within `cooldownMs`. If a
+command is missing or fails, the daemon logs a warning once and carries on. On
+macOS, the first notification may ask for permission for Script Editor or
+`osascript` (System Settings → Notifications).
 
 ## Start at login
 
@@ -200,11 +252,14 @@ On macOS it uses `launchd` agents (`~/Library/LaunchAgents/local.claude-light.*.
 On Windows it uses a scheduled task at logon with no console window, or with
 `--method startup` a launcher in the Startup folder. Options: `--dry-run` (print
 files and commands, change nothing), `--widget electron|none` (default `none`),
-`--node <path>`. Logs go to `logs/daemon.log` and `logs/widget.log`. Install it
+`--node <path>`. The daemon writes `logs/daemon.log` and rotates it by size
+(`--log-file`), errors included; anything that fails before that log opens
+(node not starting, a mistyped option) goes to `logs/daemon-salida.log`. The
+widget logs to `logs/widget.log`. Install it
 from the folder where the repo will stay, and reinstall if you move it or change
 your Node version. Hammerspoon and AutoHotkey have their own start-up mechanism.
 
-More (in Spanish): [docs/autostart.md](docs/autostart.md).
+More: [docs/en/autostart.md](docs/en/autostart.md).
 
 ## Configuration
 
@@ -220,6 +275,13 @@ tracked by git, because it may hold IP addresses or tokens from your network.
 | `idlePromptIsWaiting` | `false` | treat the idle-prompt reminder as `waiting` |
 | `colors` | as in the pictures | one colour per state |
 | `adapters` | none | hardware lights |
+| `logFile` | `null` (console) | write the log to this file, rotated by size; relative to `config.json`. `--log-file <path>` wins |
+| `logMaxBytes` | `1048576` | rotate the log file past this size (1 MB) |
+| `logFiles` | `5` | old files kept: `daemon.log.1` … `daemon.log.5` |
+| `notify.enabled` | `false` | system notification and/or sound on state changes ([Notifications](#notifications)) |
+| `notify.states` | `["waiting", "done"]` | which states to announce |
+| `notify.banner` / `notify.sound` | `true` / `true` | show the notification / play the sound |
+| `notify.cooldownMs` | `10000` | minimum gap before repeating the same project and state |
 
 ## HTTP API
 
@@ -234,7 +296,8 @@ The daemon listens on `127.0.0.1` only.
 | `GET /widget` | the light as an HTML page (`?size=`, `?project=`) |
 | `GET /health` | liveness check |
 
-Full contract (in Spanish): [docs/http-contract.md](docs/http-contract.md).
+Full contract: [docs/en/http-contract.md](docs/en/http-contract.md). How the hooks map to states:
+[docs/en/hooks-reference.md](docs/en/hooks-reference.md).
 
 ## Security and privacy
 
@@ -260,6 +323,8 @@ Full contract (in Spanish): [docs/http-contract.md](docs/http-contract.md).
   each adapter says why it was skipped. Try `scripts/fake-hardware.js` first.
 - **After moving the repo**, run `npm run install-hooks` and, if you use it,
   `npm run install-autostart` again.
+
+More cases, with symptoms and fixes: [docs/en/troubleshooting.md](docs/en/troubleshooting.md).
 
 ## Development
 

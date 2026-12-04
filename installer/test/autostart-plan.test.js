@@ -16,6 +16,8 @@ import {
   buildUninstallPlan,
   describePlan,
   electronBinary,
+  componentLogs,
+  DAEMON_OUTPUT_LOG,
   LABELS,
   THROTTLE_SECONDS,
 } from '../autostart-plan.js';
@@ -30,16 +32,17 @@ test('xmlEscape escapa los cinco caracteres especiales', () => {
   assert.equal(xmlEscape(`a & b < c > d " e ' f`), 'a &amp; b &lt; c &gt; d &quot; e &apos; f');
 });
 
-test('plist del daemon: node absoluto, cwd del repo, reinicio solo si falla, logs del repo', () => {
+test('plist del daemon: node absoluto, cwd del repo, reinicio solo si falla, log con rotación', () => {
   const agent = macAgent('daemon', { repoDir: MAC_REPO, nodePath: MAC_NODE });
   assert.equal(agent.Label, LABELS.daemon);
-  assert.deepEqual(agent.ProgramArguments, [MAC_NODE, `${MAC_REPO}/daemon/index.js`]);
+  assert.deepEqual(agent.ProgramArguments, [MAC_NODE, `${MAC_REPO}/daemon/index.js`, '--log-file', `${MAC_REPO}/logs/daemon.log`]);
   assert.equal(agent.WorkingDirectory, MAC_REPO);
   assert.equal(agent.RunAtLoad, true);
   assert.deepEqual(agent.KeepAlive, { SuccessfulExit: false });
   assert.equal(agent.ThrottleInterval, THROTTLE_SECONDS);
-  assert.equal(agent.StandardOutPath, `${MAC_REPO}/logs/daemon.log`);
-  assert.equal(agent.StandardErrorPath, `${MAC_REPO}/logs/daemon.log`);
+  // La salida estándar va aparte: solo errores de antes de que arranque el logger.
+  assert.equal(agent.StandardOutPath, `${MAC_REPO}/logs/${DAEMON_OUTPUT_LOG}`);
+  assert.equal(agent.StandardErrorPath, `${MAC_REPO}/logs/daemon-salida.log`);
 
   const xml = toPlist(agent);
   assert.match(xml, /R&amp;D &lt;luz&gt;/);
@@ -55,6 +58,19 @@ test('plist del widget: binario de Electron del repo, sesión gráfica e interac
   assert.equal(agent.LimitLoadToSessionType, 'Aqua');
   assert.equal(agent.ProcessType, 'Interactive');
   assert.equal(agent.StandardOutPath, `${MAC_REPO}/logs/widget.log`);
+  assert.equal(agent.StandardErrorPath, `${MAC_REPO}/logs/widget.log`);
+  assert.ok(!agent.ProgramArguments.includes('--log-file'));
+});
+
+test('componentLogs: el daemon tiene log propio y salida aparte; el widget, solo su salida', () => {
+  assert.deepEqual(componentLogs('daemon', { repoDir: MAC_REPO, platform: 'darwin' }), {
+    log: `${MAC_REPO}/logs/daemon.log`,
+    output: `${MAC_REPO}/logs/daemon-salida.log`,
+  });
+  assert.deepEqual(componentLogs('widget', { repoDir: WIN_REPO, platform: 'win32' }), {
+    log: `${WIN_REPO}\\logs\\widget.log`,
+    output: `${WIN_REPO}\\logs\\widget.log`,
+  });
 });
 
 const plutil = spawnSync('plutil', ['-help'], { encoding: 'utf8' });
@@ -78,11 +94,11 @@ test('plutil -lint acepta los plist generados y devuelve las mismas rutas', { sk
   }
 });
 
-test('línea de cmd: comillas en cada ruta con espacios y salida al log', () => {
+test('línea de cmd: comillas en cada ruta con espacios, --log-file y salida aparte', () => {
   const line = winCommandLine('daemon', { repoDir: WIN_REPO, nodePath: WIN_NODE });
   assert.equal(
     line,
-    `cmd.exe /d /s /c ""${WIN_NODE}" "${WIN_REPO}\\daemon\\index.js" >> "${WIN_REPO}\\logs\\daemon.log" 2>&1"`,
+    `cmd.exe /d /s /c ""${WIN_NODE}" "${WIN_REPO}\\daemon\\index.js" --log-file "${WIN_REPO}\\logs\\daemon.log" >> "${WIN_REPO}\\logs\\daemon-salida.log" 2>&1"`,
   );
   const widget = winCommandLine('widget', { repoDir: WIN_REPO, nodePath: WIN_NODE });
   assert.ok(widget.includes(`"${WIN_REPO}\\widget-electron\\node_modules\\electron\\dist\\electron.exe" "${WIN_REPO}\\widget-electron"`));
@@ -91,15 +107,36 @@ test('línea de cmd: comillas en cada ruta con espacios y salida al log', () => 
 
 test('lanzador .vbs: ventana oculta, espera y duplica las comillas de VBScript', () => {
   const vbs = winLauncher('daemon', { repoDir: WIN_REPO, nodePath: WIN_NODE });
+  const lines = vbs.split('\r\n');
   assert.ok(vbs.includes(`sh.CurrentDirectory = "${WIN_REPO}"`));
-  const run = vbs.split('\r\n').find((l) => l.startsWith('WScript.Quit sh.Run('));
-  assert.ok(run.endsWith(', 0, True)'));
+  assert.ok(lines.includes('  code = sh.Run(cmd, 0, True)'), 'ventana oculta y espera al proceso');
+  const run = lines.find((l) => l.startsWith('cmd = '));
   // dentro del literal de VBScript cada " es "" (y nunca queda una comilla suelta)
-  const literal = run.slice('WScript.Quit sh.Run('.length, run.lastIndexOf(', 0, True)'));
+  const literal = run.slice('cmd = '.length);
   assert.ok(literal.startsWith('"') && literal.endsWith('"'));
   const inner = literal.slice(1, -1);
   assert.equal(inner.replaceAll('""', ''), inner.replaceAll('""', '').replaceAll('"', ''));
   assert.equal(inner.replaceAll('""', '"'), winCommandLine('daemon', { repoDir: WIN_REPO, nodePath: WIN_NODE }));
+});
+
+test('lanzador .vbs: relanza si muere con error, con tope de fallos rápidos y sin relanzar tras desinstalar', () => {
+  for (const component of ['daemon', 'widget']) {
+    const lines = winLauncher(component, { repoDir: WIN_REPO, nodePath: WIN_NODE }).split('\r\n');
+    const body = lines.slice(lines.indexOf('Do'), lines.indexOf('Loop') + 1);
+    assert.deepEqual(body, [
+      'Do',
+      '  started = Now',
+      '  code = sh.Run(cmd, 0, True)',
+      '  If code = 0 Then Exit Do',
+      '  If DateDiff("s", started, Now) < 60 Then quick = quick + 1 Else quick = 0',
+      '  If quick >= 5 Then Exit Do',
+      '  WScript.Sleep 30000',
+      '  If Not fso.FileExists(WScript.ScriptFullName) Then Exit Do',
+      'Loop',
+    ]);
+    assert.equal(lines.at(-2), 'WScript.Quit code');
+    assert.ok(lines.includes('Option Explicit') && lines.includes('Dim sh, fso, cmd, code, started, quick'), 'todas las variables declaradas');
+  }
 });
 
 test('rutas con % o comillas se rechazan con un mensaje claro', () => {
