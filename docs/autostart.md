@@ -29,7 +29,9 @@ Reglas comunes:
   antes instalaste con `--widget electron` y ahora sin esa opción, quita el
   arranque del widget. En Windows, cambiar de `--method` quita el del otro método.
 - **Desinstalar quita todo lo propio** (daemon y widget, y en Windows los dos
-  métodos). Si no había nada, lo dice y sale con 0.
+  métodos) y cierra el daemon y el widget que estén corriendo: en macOS lo hace
+  `launchctl bootout`, y en Windows el propio comando (mira
+  [Al desinstalar](#al-desinstalar)). Si no había nada, lo dice y sale con 0.
 - **Rutas fijas.** Se guarda la ruta absoluta del repo y la de `node` al momento
   de instalar. Si mueves el repo o cambias de versión de node, y la ruta de node
   cambia (nvm, Homebrew Cellar), vuelve a correr `install-autostart`. Instala
@@ -194,8 +196,35 @@ error, lo vuelve a lanzar el mismo `.vbs`, igual que con la tarea. Al instalar, 
   por defecto, y Microsoft anunció que la va a desactivar más adelante. Si
   `wscript.exe` no está, ninguno de los dos métodos arranca. Habría que cambiar
   el lanzador por otro.
-- Desinstalar no cierra un daemon que ya esté corriendo. Se cierra al cerrar
-  sesión, o a mano (ver abajo). El widget se cierra con **Salir** en su menú.
+- Al desinstalar se cierran el daemon y el widget de este repo aunque los hayas
+  abierto a mano (mira [Al desinstalar](#al-desinstalar)).
+
+### Al desinstalar
+
+`npm run uninstall-autostart` cierra el daemon y el widget que estén corriendo,
+como `launchctl bootout` en macOS. Solo lo hace si hay algún lanzador `.vbs`
+instalado, en este orden:
+
+1. `schtasks /End` de cada tarea, que corta el `wscript.exe` del lanzador.
+2. Busca con PowerShell (`Get-CimInstance Win32_Process`) los `node.exe` que
+   tienen `<repo>\daemon\index.js` en su línea de comandos y los `electron.exe` que
+   tienen `<repo>\widget-electron`, y los cierra con `Stop-Process`. La ruta se
+   compara entera, sin distinguir mayúsculas ni el tipo de barra, así que no
+   toca el daemon de otra copia del repo (`…\claude-light-otro`) ni otros
+   programas de node.
+3. Enseguida borra los `.vbs`, y después las tareas.
+
+El orden importa con el método `startup`, donde nadie corta el `wscript.exe`:
+cuando el programa muere con error, el lanzador espera 30 s y solo lo vuelve a
+lanzar si su `.vbs` sigue existiendo. Como el `.vbs` se borra un instante después
+de cerrar, el lanzador termina sin relanzar nada.
+
+Desde la lista de procesos no se distingue con seguridad cuáles lanzó el
+autoarranque, así que también se cierran un daemon o un widget de este repo que
+hayas abierto a mano (un `npm start` no, porque usa una ruta relativa). La salida
+dice qué cerró (`cerrado   daemon (node.exe, PID …)`) o que no había nada. Si
+PowerShell falla, lo avisa y la desinstalación sigue; en ese caso, ciérralos como
+se explica abajo.
 
 ### Verificar
 
@@ -221,6 +250,9 @@ a `daemon-salida.log`, que solo recibe errores de antes de que arranque el log.
 
 ### Cerrar el daemon que quedó corriendo
 
+`npm run uninstall-autostart` ya lo cierra. Esto sirve para cerrarlo sin
+desinstalar, o si el comando avisó que no pudo.
+
 Con el autoarranque instalado, el lanzador vuelve a lanzar el daemon a los 30 s si
 lo matas. Primero corta el lanzador: con la tarea, `schtasks /End /TN claude-light-daemon`;
 con el método `startup`, el `wscript.exe` que corre `claude-light-daemon.vbs`:
@@ -236,6 +268,10 @@ powershell "Get-NetTCPConnection -LocalPort 7777 -State Listen | % { Stop-Proces
 ```
 
 ### Desinstalar a mano (si el comando falla)
+
+Primero cierra el daemon y el widget como en la sección anterior. Estos comandos
+son para `cmd.exe`: en PowerShell o en Git Bash, `%LOCALAPPDATA%` y `%APPDATA%` no
+se expanden.
 
 ```
 schtasks /Delete /TN claude-light-daemon /F
@@ -297,6 +333,7 @@ Lo que no se puede probar con los tests porque necesita el sistema real.
    repo con espacios y acentos funciona.
 9. Probar `--method startup`: las tareas desaparecen, los `.vbs` aparecen en
    `shell:startup` y al volver a iniciar sesión arranca igual.
-10. `npm run uninstall-autostart`: no quedan tareas ni `.vbs`. Correrlo de
-    nuevo dice «Nada que hacer». Cerrar el daemon con el comando de arriba o
-    cerrando sesión.
+10. `npm run uninstall-autostart`: dice `cerrado` para el daemon y el widget, la
+    luz se apaga, `curl http://127.0.0.1:7777/health` ya no responde y no quedan
+    tareas ni `.vbs`. Pasado un minuto siguen cerrados. Correrlo de nuevo dice
+    «Nada que hacer». Repetirlo instalado con `--method startup`.

@@ -86,6 +86,11 @@ It means: "the port 7777 is already in use. Is another daemon running? Change
   powershell "Get-NetTCPConnection -LocalPort 7777 -State Listen | % { Stop-Process -Id $_.OwningProcess }"
   ```
 
+  If it is the one from start at login and you want to remove it,
+  `npm run uninstall-autostart` closes it along with the widget, on Windows just
+  like on macOS. Without uninstalling, the launcher starts it again after 30 s:
+  see "Close a daemon that is still running" in [Start at login](autostart.md).
+
   On macOS, if you started the daemon by hand in a terminal, stop it with Ctrl+C
   there. If you installed start at login, the daemon is already running: the one
   you started by hand finds the port busy.
@@ -451,5 +456,7 @@ installed first with `npm run widget:install`. Hammerspoon and AutoHotkey are no
 started by `install-autostart`: each has its own mechanism (see
 [Start at login](autostart.md)).
 
-If the command itself fails, the "Uninstall by hand" section of
-[Start at login](autostart.md) shows how to remove everything.
+`npm run uninstall-autostart` removes start at login and closes the daemon and the
+widget if they are running, on Windows too (there it closes this repo's ones even
+if you started them by hand). If the command itself fails, the "Uninstall by hand"
+section of [Start at login](autostart.md) shows how to remove everything.

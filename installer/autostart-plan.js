@@ -12,7 +12,11 @@
 //     quiet: si falla y se ignora, no lo informa (fallas esperables, como descargar
 //     algo que no estaba cargado).
 //   { kind: 'spawn', cmd, args, why? }       proceso suelto, sin esperar
-// onlyIf: { exists: <ruta> } o { cmd, args } (el paso corre solo si sale con 0).
+//   { kind: 'stop', repoDir, list: { cmd, args }, why?, onlyIf? }
+//     cierra el daemon y el widget de repoDir que estén corriendo (solo Windows):
+//     `list` los enumera y processesToStop() elige cuáles; si algo falla, avisa y sigue.
+// onlyIf: { exists: <ruta> }, { anyExists: [<ruta>, …] } o { cmd, args } (el paso
+// corre solo si sale con 0).
 
 import path from 'node:path';
 
@@ -380,10 +384,13 @@ function macUninstall({ repoDir, home, uid }) {
 
 const taskExists = (c) => ({ cmd: 'schtasks', args: ['/Query', '/TN', TASK_NAMES[c]] });
 
+const winEndTask = (c) => ({ kind: 'run', cmd: 'schtasks', args: ['/End', '/TN', TASK_NAMES[c]], onlyIf: taskExists(c), ignoreFailure: true });
+const winDeleteTask = (c) => ({ kind: 'run', cmd: 'schtasks', args: ['/Delete', '/TN', TASK_NAMES[c], '/F'], onlyIf: taskExists(c) });
+
 function winRemoveTask(c, paths) {
   return [
-    { kind: 'run', cmd: 'schtasks', args: ['/End', '/TN', TASK_NAMES[c]], onlyIf: taskExists(c), ignoreFailure: true },
-    { kind: 'run', cmd: 'schtasks', args: ['/Delete', '/TN', TASK_NAMES[c], '/F'], onlyIf: taskExists(c) },
+    winEndTask(c),
+    winDeleteTask(c),
     { kind: 'remove', path: paths.launcher(c) },
     { kind: 'remove', path: paths.taskXml(c) },
   ];
@@ -443,12 +450,102 @@ function winInstall({ components, method, repoDir, nodePath, home, env }) {
 
 function winUninstall({ repoDir, home, env }) {
   const paths = winPaths({ home, repoDir, env });
-  const steps = [];
-  for (const c of COMPONENTS) {
-    steps.push(...winRemoveTask(c, paths), { kind: 'remove', path: paths.startupLauncher(c) });
+  const launchers = COMPONENTS.flatMap((c) => [paths.launcher(c), paths.startupLauncher(c)]);
+  return [
+    // schtasks /End mata el wscript de la tarea; el del método startup sigue vivo y,
+    // si el programa muere con error, duerme THROTTLE_SECONDS y lo relanza solo si
+    // su .vbs sigue ahí. Por eso: cerrar y enseguida borrar los .vbs, antes de
+    // schtasks /Delete, que puede fallar y cortar el plan.
+    ...COMPONENTS.map(winEndTask),
+    {
+      kind: 'stop',
+      repoDir,
+      list: { cmd: POWERSHELL, args: [...POWERSHELL_ARGS, LIST_PROCESSES_SCRIPT] },
+      why: 'antes de borrar los .vbs, para que el lanzador no los vuelva a lanzar',
+      onlyIf: { anyExists: launchers },
+    },
+    ...launchers.map((p) => ({ kind: 'remove', path: p })),
+    ...COMPONENTS.flatMap((c) => [winDeleteTask(c), { kind: 'remove', path: paths.taskXml(c) }]),
+    ...winRemoveOwnDirs(paths),
+  ];
+}
+
+// ---------------------------------------------------------------------------
+// Windows: cerrar el daemon y el widget que estén corriendo
+
+export const POWERSHELL = 'powershell.exe';
+const POWERSHELL_ARGS = ['-NoProfile', '-NonInteractive', '-Command'];
+
+/**
+ * Lista los node.exe y electron.exe con su línea de comandos. La salida es el
+ * JSON en base64: así una ruta con acentos llega entera aunque la consola use
+ * otra página de códigos. Sin comillas dobles, para que pase sin cambios como
+ * un solo argumento. El filtro se hace en processesToStop().
+ */
+export const LIST_PROCESSES_SCRIPT = [
+  "$ErrorActionPreference = 'Stop'",
+  "$p = @(Get-CimInstance -ClassName Win32_Process | Where-Object { $_.Name -in @('node.exe', 'electron.exe') } | Select-Object ProcessId, Name, CommandLine)",
+  '[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes((ConvertTo-Json -InputObject $p -Compress)))',
+].join('; ');
+
+/** Comando que cierra los procesos dados (solo números: nada que escapar). */
+export function stopProcessesCommand(pids) {
+  const ids = pids.map((id) => {
+    if (!Number.isSafeInteger(id) || id <= 0) throw new Error(`PID inválido: ${id}`);
+    return String(id);
+  });
+  return { cmd: POWERSHELL, args: [...POWERSHELL_ARGS, `Stop-Process -Force -Id ${ids.join(',')}`] };
+}
+
+/** Lee la salida de LIST_PROCESSES_SCRIPT: [{ Name, ProcessId, CommandLine }]. */
+export function parseProcessList(stdout) {
+  const text = Buffer.from(String(stdout).trim(), 'base64').toString('utf8').replace(/^\uFEFF/, '');
+  if (!text) return [];
+  const data = JSON.parse(text);
+  return data === null ? [] : Array.isArray(data) ? data : [data];
+}
+
+const PROGRAMS = Object.freeze({
+  daemon: { name: 'node.exe', target: ['daemon', 'index.js'] },
+  widget: { name: 'electron.exe', target: ['widget-electron'] },
+});
+
+const normalizeWinPath = (s) => s.replaceAll('/', '\\').toLowerCase();
+
+/** `needle` aparece en `text` como ruta completa, no como prefijo de otra (…\claude-light-otro). */
+function containsPath(text, needle) {
+  for (let i = text.indexOf(needle); i !== -1; i = text.indexOf(needle, i + 1)) {
+    const next = text[i + needle.length];
+    if (next === undefined || /[\s"'\\]/.test(next)) return true;
   }
-  steps.push(...winRemoveOwnDirs(paths));
-  return steps;
+  return false;
+}
+
+/**
+ * De una lista de procesos ({ Name, ProcessId, CommandLine }), los que hay que
+ * cerrar: node.exe con <repo>\daemon\index.js y electron.exe con
+ * <repo>\widget-electron en la línea de comandos, sin importar mayúsculas ni el
+ * tipo de barra. No distingue si lo lanzó el autoarranque: también entra uno
+ * abierto a mano con esas rutas (el widget siempre las tiene, en la ruta de
+ * electron.exe). Los subprocesos de Electron (--type=…) se cierran solos con el
+ * principal.
+ * Devuelve [{ component, pid, name }].
+ */
+export function processesToStop(processes, repoDir) {
+  const repo = normalizeWinPath(repoDir).replace(/\\+$/, '');
+  const found = [];
+  for (const proc of processes) {
+    const name = String(proc?.Name ?? '').toLowerCase();
+    const cmdLine = normalizeWinPath(String(proc?.CommandLine ?? ''));
+    const pid = Number(proc?.ProcessId);
+    if (!cmdLine || !Number.isSafeInteger(pid) || pid <= 0) continue;
+    for (const [component, program] of Object.entries(PROGRAMS)) {
+      if (name !== program.name) continue;
+      if (component === 'widget' && cmdLine.includes('--type=')) continue;
+      if (containsPath(cmdLine, [repo, ...program.target].join('\\'))) found.push({ component, pid, name: proc.Name });
+    }
+  }
+  return found;
 }
 
 /**
@@ -480,6 +577,7 @@ export function formatCommand(cmd, args = []) {
 function formatCondition(onlyIf) {
   if (!onlyIf) return '';
   if (onlyIf.exists) return ` (solo si existe ${onlyIf.exists})`;
+  if (onlyIf.anyExists) return ' (solo si existe alguno de los lanzadores .vbs)';
   return ` (solo si «${formatCommand(onlyIf.cmd, onlyIf.args)}» sale bien)`;
 }
 
@@ -509,6 +607,16 @@ export function describePlan(steps, { showContent = true } = {}) {
         const tail = [s.why, s.ignoreFailure ? 'si falla, sigue' : ''].filter(Boolean).join('; ');
         out.push(`${s.kind === 'run' ? 'ejecutar' : 'lanzar  '}        ${formatCommand(s.cmd, s.args)}${formatCondition(s.onlyIf)}${tail ? `   # ${tail}` : ''}`);
         if (s.fallback) out.push(`    si falla:     ${formatCommand(s.fallback.cmd, s.fallback.args)}${formatCondition(s.fallback.onlyIf)}`);
+        break;
+      }
+      case 'stop': {
+        const p = path.win32;
+        out.push(
+          `cerrar          daemon y widget de este repo que estén corriendo${formatCondition(s.onlyIf)}${s.why ? `   # ${s.why}; si falla, sigue` : ''}`,
+          `    buscar:       ${formatCommand(s.list.cmd, s.list.args)}`,
+          `    cuáles:       node.exe con ${p.join(s.repoDir, 'daemon', 'index.js')} y electron.exe con ${p.join(s.repoDir, 'widget-electron')} en su línea de comandos`,
+          `    cerrar con:   ${formatCommand(POWERSHELL, stopProcessesCommand([1234]).args).replace('1234', '<PID>,…')}`,
+        );
         break;
       }
       default:

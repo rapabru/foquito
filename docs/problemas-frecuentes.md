@@ -82,6 +82,11 @@ Cambia "port" en <archivo de configuración> o usa la variable CLAUDE_LIGHT_PORT
   powershell "Get-NetTCPConnection -LocalPort 7777 -State Listen | % { Stop-Process -Id $_.OwningProcess }"
   ```
 
+  Si es el del arranque automático y quieres quitarlo, `npm run uninstall-autostart`
+  lo cierra junto con el widget, en Windows igual que en macOS. Sin desinstalar,
+  el lanzador lo vuelve a lanzar a los 30 s: mira «Cerrar el daemon que quedó
+  corriendo» en [Arranque automático](autostart.md).
+
   En macOS, si arrancaste el daemon a mano en una terminal, deténlo con Ctrl+C en
   esa terminal. Si instalaste el arranque automático, el daemon ya está andando:
   el que arrancas a mano encuentra el puerto ocupado.
@@ -441,5 +446,7 @@ estar instalado antes con `npm run widget:install`. Hammerspoon y AutoHotkey no 
 arranca `install-autostart`: cada uno tiene su propio mecanismo (mira
 [Arranque automático](autostart.md)).
 
-Si el propio comando falla, la sección «Desinstalar a mano» de
-[Arranque automático](autostart.md) explica cómo quitar todo.
+`npm run uninstall-autostart` quita el arranque automático y cierra el daemon y el
+widget que estén corriendo, también en Windows (ahí cierra los de este repo aunque
+los hayas abierto a mano). Si el propio comando falla, la sección «Desinstalar a
+mano» de [Arranque automático](autostart.md) explica cómo quitar todo.
