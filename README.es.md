@@ -336,9 +336,10 @@ npm test     # node:test, sin dependencias extra
 ```
 
 La hoja de ruta está en [PLAN.md](PLAN.md) y los cambios en
-[CHANGELOG.md](CHANGELOG.md). Probado a mano en macOS y, en Windows 11, los widgets Electron y AutoHotkey y el
-arranque automático con el widget Electron. Falta probar a mano en Windows el
-menú de la bandeja, un clic real y un inicio de sesión real.
+[CHANGELOG.md](CHANGELOG.md). Probado a mano en macOS y, en Windows 11, los
+widgets Electron y AutoHotkey y el arranque automático con el widget Electron.
+Falta probar a mano en Windows el menú de la bandeja, un clic real y un inicio
+de sesión real.
 
 ## Versiones
 
