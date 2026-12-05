@@ -178,10 +178,10 @@ cd widget-electron
 CLAUDE_LIGHT_PORT=7790 npx electron . --user-data-dir=/tmp/claude-light-prueba
 ```
 
-Qué falta verificar en Windows: transparencia, que no aparezca en la barra de
-tareas ni en Alt+Tab, que quede encima de un video en pantalla completa, que los
-clics la atraviesen, el menú de la bandeja, el submenú Pantalla con dos monitores
-y el atenuado al apagar el daemon.
+En Windows 11 (2026-12-04) se verificó que anda bien, incluido el arranque
+automático con este widget. Falta probar a mano el menú de la bandeja, un clic
+real y un inicio de sesión real, además del submenú Pantalla con dos monitores y
+que quede encima de un video en pantalla completa.
 
 ## Widgets nativos (Hammerspoon / AutoHotkey)
 
@@ -336,8 +336,9 @@ npm test     # node:test, sin dependencias extra
 ```
 
 La hoja de ruta está en [PLAN.md](PLAN.md) y los cambios en
-[CHANGELOG.md](CHANGELOG.md). Probado a mano en macOS. Lo de Windows está
-escrito y cubierto por tests, y falta probarlo en una máquina real.
+[CHANGELOG.md](CHANGELOG.md). Probado a mano en macOS y, en Windows 11, los widgets Electron y AutoHotkey y el
+arranque automático con el widget Electron. Falta probar a mano en Windows el
+menú de la bandeja, un clic real y un inicio de sesión real.
 
 ## Versiones
 
