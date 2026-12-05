@@ -33,7 +33,7 @@ Hoja de ruta por fases. Los cambios de cada versión están en
 - [x] Bandeja: esquina, tamaño, mostrar/ocultar, salir; preferencias persistentes
 - [x] Multi-monitor básico (submenú Pantalla; si se desconecta, vuelve a la principal)
 - [x] Elegir «Todas las sesiones» o un proyecto activo, desde el menú de la bandeja (usa `?project=`)
-- [x] Tests con `node:test` (77 en total); probado en macOS. Falta verificar en Windows (lista en el README)
+- [x] Tests con `node:test` (77 en total); probado en macOS (Windows: ver la línea siguiente)
 - [x] Verificado también en Windows 11 (2026-12-04), con el autoarranque `--widget electron`: anduvo bien. Siguen a mano el menú de la bandeja, un clic real y un inicio de sesión real
 - [x] Verificado en pantalla en macOS con capturas (2026-12-02): 4 esquinas, transparencia, 5 tamaños, filtro por proyecto, atenuado y reconexión, colores y pulso
 
