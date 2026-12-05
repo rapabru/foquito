@@ -333,8 +333,9 @@ npm test     # node:test, no extra dependencies
 ```
 
 The roadmap is in [PLAN.md](PLAN.md) and the changes in
-[CHANGELOG.md](CHANGELOG.md). Tested by hand on macOS. The Windows parts are
-written and covered by tests, and still need a check on a real machine.
+[CHANGELOG.md](CHANGELOG.md). Tested by hand on macOS and, on Windows 11, the
+Electron and AutoHotkey widgets and autostart with the Electron widget. Still to
+check by hand on Windows: the tray menu, a real click and a real session start.
 
 ## Releases
 

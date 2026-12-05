@@ -211,7 +211,10 @@ command):
    curl.exe "http://127.0.0.1:7777/state?project=mi%20proyecto"   # lo mismo que mira la luz
    ```
 
-5. Check by hand:
+5. Check by hand (on Windows 11, 2026-12-04, the script was already confirmed to
+   run for real, with all four colours, the dimming, the reconnection and clicks
+   going through the window; still pending are the tray menu, a real click and a
+   real session start):
    - the window is a circle (no box around it) and clicks go through it;
    - it does not appear in the taskbar or in Alt+Tab, and it does not take focus;
    - it stays on top of the other windows;
@@ -243,7 +246,8 @@ one. AutoHotkey is uninstalled from Settings → Apps.
   `claudeLight.status()` gives the same information. On Windows it is in the tray
   icon.
 - On Windows the circle is a cut-out of the window: it has no halo and the edge
-  is not smoothed.
+  is not smoothed. On light backgrounds the edge of the circle looks stepped,
+  because `WinSetRegion` clips without antialiasing.
 - Main screen only.
 
 ## Tests
