@@ -12,6 +12,15 @@ All notable changes to this project are listed here. The format follows
   saved in the widget's preferences and change only the widget's light and tray
   icon; the daemon and the hardware keep the colours in `config.json`.
 
+### Fixed
+- `install-autostart --method startup` on Windows run twice in a row no longer
+  leaves two launchers. Before starting the `.vbs`, it checks whether a
+  `wscript.exe` is already running that same file (full path, any case or slash)
+  and, if so, writes the new `.vbs` but does not start another one, as the
+  scheduled task does with `IgnoreNew`. The output says it was already running
+  and that the new one takes effect at the next login. If PowerShell fails, it
+  warns and starts it anyway.
+
 ## [0.3.1] - 2026-12-06
 
 ### Fixed

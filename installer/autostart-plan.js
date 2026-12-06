@@ -11,7 +11,10 @@
 //   { kind: 'run', cmd, args, why?, onlyIf?, ignoreFailure?, quiet?, retries?, fallback?, hint? }
 //     quiet: si falla y se ignora, no lo informa (fallas esperables, como descargar
 //     algo que no estaba cargado).
-//   { kind: 'spawn', cmd, args, why? }       proceso suelto, sin esperar
+//   { kind: 'spawn', cmd, args, why?, unlessRunning? }   proceso suelto, sin esperar
+//     unlessRunning: { component, launcher, list: { cmd, args } } (solo Windows): no lo
+//     lanza si `list` muestra un wscript o cscript con ese .vbs (ver runningLaunchers()); si
+//     no se puede saber, avisa y lo lanza igual.
 //   { kind: 'stop', repoDir, list: { cmd, args }, why?, onlyIf? }
 //     cierra el daemon y el widget de repoDir que estén corriendo (solo Windows):
 //     `list` los enumera y processesToStop() elige cuáles; si algo falla, avisa y sigue.
@@ -437,7 +440,15 @@ function winInstall({ components, method, repoDir, nodePath, home, env }) {
     if (wanted && method === 'startup') {
       steps.push(
         { kind: 'write', path: paths.startupLauncher(c), content: BOM + launcher, encoding: 'utf16le' },
-        { kind: 'spawn', cmd: 'wscript.exe', args: wscriptArgs(paths.startupLauncher(c)), why: 'lo arranca ahora' },
+        {
+          kind: 'spawn',
+          cmd: 'wscript.exe',
+          args: wscriptArgs(paths.startupLauncher(c)),
+          why: 'lo arranca ahora',
+          // La carpeta Inicio no tiene el IgnoreNew de la tarea: sin esto, instalar dos
+          // veces deja dos lanzadores y el segundo choca con el primero.
+          unlessRunning: { component: c, launcher: paths.startupLauncher(c), list: LIST_PROCESSES },
+        },
       );
     } else {
       steps.push({ kind: 'remove', path: paths.startupLauncher(c) });
@@ -460,7 +471,7 @@ function winUninstall({ repoDir, home, env }) {
     {
       kind: 'stop',
       repoDir,
-      list: { cmd: POWERSHELL, args: [...POWERSHELL_ARGS, LIST_PROCESSES_SCRIPT] },
+      list: LIST_PROCESSES,
       why: 'antes de borrar los .vbs, para que el lanzador no los vuelva a lanzar',
       onlyIf: { anyExists: launchers },
     },
@@ -477,16 +488,19 @@ export const POWERSHELL = 'powershell.exe';
 const POWERSHELL_ARGS = ['-NoProfile', '-NonInteractive', '-Command'];
 
 /**
- * Lista los node.exe y electron.exe con su línea de comandos. La salida es el
- * JSON en base64: así una ruta con acentos llega entera aunque la consola use
- * otra página de códigos. Sin comillas dobles, para que pase sin cambios como
- * un solo argumento. El filtro se hace en processesToStop().
+ * Lista los node.exe, electron.exe, wscript.exe y cscript.exe con su línea de
+ * comandos. La salida es el JSON en base64: así una ruta con acentos llega
+ * entera aunque la consola use otra página de códigos. Sin comillas dobles,
+ * para que pase sin cambios como un solo argumento. El filtro se hace en
+ * processesToStop() y runningLaunchers().
  */
 export const LIST_PROCESSES_SCRIPT = [
   "$ErrorActionPreference = 'Stop'",
-  "$p = @(Get-CimInstance -ClassName Win32_Process | Where-Object { $_.Name -in @('node.exe', 'electron.exe') } | Select-Object ProcessId, Name, CommandLine)",
+  "$p = @(Get-CimInstance -ClassName Win32_Process | Where-Object { $_.Name -in @('node.exe', 'electron.exe', 'wscript.exe', 'cscript.exe') } | Select-Object ProcessId, Name, CommandLine)",
   '[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes((ConvertTo-Json -InputObject $p -Compress)))',
 ].join('; ');
+
+const LIST_PROCESSES = Object.freeze({ cmd: POWERSHELL, args: [...POWERSHELL_ARGS, LIST_PROCESSES_SCRIPT] });
 
 /** Comando que cierra los procesos dados (solo números: nada que escapar). */
 export function stopProcessesCommand(pids) {
@@ -548,6 +562,40 @@ export function processesToStop(processes, repoDir) {
   return found;
 }
 
+const SCRIPT_HOSTS = Object.freeze(['wscript.exe', 'cscript.exe']);
+
+/**
+ * De una lista de procesos ({ Name, ProcessId, CommandLine }), los lanzadores
+ * que ya corren `launcherPath`: wscript.exe o cscript.exe (los dos hosts de
+ * VBScript; cscript si alguien cambió con qué se abren los .vbs) con esa ruta
+ * completa en la línea de comandos, sin importar mayúsculas ni el tipo de barra.
+ * La ruta tiene que estar entera y suelta (entre comillas, espacios o en los
+ * bordes): no vale un sufijo, ni …\claude-light-daemon.vbs.bak. Otros programas
+ * con la ruta en su línea (un editor que tiene abierto el .vbs) no cuentan.
+ * Devuelve [{ pid, name }].
+ */
+export function runningLaunchers(processes, launcherPath) {
+  const launcher = normalizeWinPath(launcherPath);
+  const found = [];
+  for (const proc of processes) {
+    const name = String(proc?.Name ?? '').toLowerCase();
+    const cmdLine = normalizeWinPath(String(proc?.CommandLine ?? ''));
+    const pid = Number(proc?.ProcessId);
+    if (!SCRIPT_HOSTS.includes(name) || !Number.isSafeInteger(pid) || pid <= 0) continue;
+    if (containsWholeFile(cmdLine, launcher)) found.push({ pid, name: proc.Name });
+  }
+  return found;
+}
+
+function containsWholeFile(text, needle) {
+  if (!needle) return false;
+  const edge = (ch) => ch === undefined || /[\s"']/.test(ch);
+  for (let i = text.indexOf(needle); i !== -1; i = text.indexOf(needle, i + 1)) {
+    if (edge(text[i - 1]) && edge(text[i + needle.length])) return true;
+  }
+  return false;
+}
+
 /**
  * opts: { platform: 'darwin'|'win32', widget: 'electron'|'none', method: 'task'|'startup',
  *         repoDir, nodePath, home, uid, env }
@@ -604,7 +652,15 @@ export function describePlan(steps, { showContent = true } = {}) {
         break;
       case 'run':
       case 'spawn': {
-        const tail = [s.why, s.ignoreFailure ? 'si falla, sigue' : ''].filter(Boolean).join('; ');
+        if (s.unlessRunning) {
+          const u = s.unlessRunning;
+          out.push(
+            `comprobar       si ya corre el lanzador del ${u.component}   # si ya corre, no se lanza otro (lo nuevo vale desde el próximo inicio de sesión); si no se puede ver, se lanza igual`,
+            `    buscar:       ${formatCommand(u.list.cmd, u.list.args)}`,
+            `    cuáles:       wscript.exe o cscript.exe con ${u.launcher} en su línea de comandos`,
+          );
+        }
+        const tail = [s.why, s.unlessRunning ? 'si no corría ya' : '', s.ignoreFailure ? 'si falla, sigue' : ''].filter(Boolean).join('; ');
         out.push(`${s.kind === 'run' ? 'ejecutar' : 'lanzar  '}        ${formatCommand(s.cmd, s.args)}${formatCondition(s.onlyIf)}${tail ? `   # ${tail}` : ''}`);
         if (s.fallback) out.push(`    si falla:     ${formatCommand(s.fallback.cmd, s.fallback.args)}${formatCondition(s.fallback.onlyIf)}`);
         break;
