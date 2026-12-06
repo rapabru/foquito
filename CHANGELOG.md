@@ -6,6 +6,8 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-06
+
 ### Fixed
 - `uninstall-autostart` on Windows now closes the daemon and the Electron widget
   that are running, as `launchctl bootout` does on macOS. Before, they kept
@@ -15,6 +17,10 @@ All notable changes to this project are listed here. The format follows
   deletes the `.vbs` launchers right away so they do not start them again. The
   output says what it closed; if PowerShell fails, it warns and the uninstall
   goes on.
+- Troubleshooting docs: the Startup folder method does retry when the process
+  dies with an error (it said it did not), and the "no such file or directory"
+  from `npm run …` outside the repo folder is explained, along with why the
+  "Uninstall by hand" commands do not work in Git Bash.
 
 ## [0.3.0] - 2026-12-04
 
@@ -100,7 +106,8 @@ All notable changes to this project are listed here. The format follows
   desktop, with a tray menu for corner, size, display and watched project, saved
   preferences and automatic reconnection.
 
-[Unreleased]: https://github.com/rapabru/claude-light/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/rapabru/claude-light/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/rapabru/claude-light/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/rapabru/claude-light/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/rapabru/claude-light/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/rapabru/claude-light/releases/tag/v0.1.0
