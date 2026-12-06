@@ -1,8 +1,9 @@
 // Menú de la bandeja como plantilla pura (se prueba sin Electron).
 
 import { CORNERS, SIZES } from './prefs.js';
+import { PALETTE, STATES } from './colors.js';
 
-const STATE_LABELS = { idle: 'en reposo', working: 'trabajando', waiting: 'esperando', done: 'terminó' };
+export const STATE_LABELS = { idle: 'en reposo', working: 'trabajando', waiting: 'esperando', done: 'terminó' };
 const CORNER_LABELS = {
   'top-left': 'Arriba a la izquierda',
   'top-right': 'Arriba a la derecha',
@@ -30,9 +31,70 @@ export function statusLine({ online, view, prefs }) {
   return `${who}: ${label} · ${n === 1 ? '1 sesión' : `${n} sesiones`}`;
 }
 
+const capitalize = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
 /**
- * `ctx`: { online, snapshot (sin filtrar), view (filtrado), prefs, displays: [{id, label}], version }.
- * `act`: { set(patch), quit() }.
+ * Submenú «Colores»: por estado, el de config.json, la paleta u «Otro…».
+ * `configColors`: los de config.json; `swatch(hex)`: ícono opcional de muestra.
+ */
+export function colorsSubmenu({ prefs, configColors = {}, swatch }, act) {
+  const overrides = prefs.colors ?? {};
+  const icon = (hex) => (swatch && hex ? { icon: swatch(hex) } : {});
+  const setState = (state, hex) => {
+    const next = { ...overrides };
+    if (hex) next[state] = hex;
+    else delete next[state];
+    act.set({ colors: next });
+  };
+  const items = STATES.map((state) => {
+    const current = overrides[state] ?? null;
+    const custom = current !== null && !PALETTE.some((p) => p.hex === current);
+    const base = configColors[state];
+    return {
+      label: capitalize(STATE_LABELS[state]),
+      ...icon(current ?? base),
+      submenu: [
+        {
+          label: base ? `Como en config.json (${base})` : 'Como en config.json',
+          type: 'radio',
+          checked: current === null,
+          ...icon(base),
+          click: () => setState(state, null),
+        },
+        { type: 'separator' },
+        ...PALETTE.map((p) => ({
+          label: p.name,
+          type: 'radio',
+          checked: current === p.hex,
+          ...icon(p.hex),
+          click: () => setState(state, p.hex),
+        })),
+        { type: 'separator' },
+        {
+          label: custom ? `Otro… (${current})` : 'Otro…',
+          type: 'radio',
+          checked: custom,
+          ...(custom ? icon(current) : {}),
+          click: () => act.pickColor?.(state),
+        },
+      ],
+    };
+  });
+  items.push(
+    { type: 'separator' },
+    {
+      label: 'Volver a los de config.json',
+      enabled: Object.keys(overrides).length > 0,
+      click: () => act.set({ colors: {} }),
+    },
+  );
+  return items;
+}
+
+/**
+ * `ctx`: { online, snapshot (sin filtrar), view (filtrado), prefs, displays: [{id, label}], version,
+ *          configColors, swatch? }.
+ * `act`: { set(patch), quit(), pickColor?(state) }.
  */
 export function buildMenuTemplate(ctx, act) {
   const { prefs, displays = [] } = ctx;
@@ -83,6 +145,7 @@ export function buildMenuTemplate(ctx, act) {
         click: () => act.set({ size: s }),
       })),
     },
+    { label: 'Colores', submenu: colorsSubmenu(ctx, act) },
   ];
   if (displays.length > 1) {
     template.push({

@@ -155,6 +155,10 @@ Everything is set from its menu bar (macOS) or tray (Windows) icon:
 - **Show the light**;
 - **Watch**: all sessions or one active project;
 - **Corner** (4 positions) and **Size**;
+- **Colours**: the one for each state (idle, working, waiting and done), from a
+  palette or with **Other…**, which opens a free colour picker. They change only
+  the widget's light and its icon; the hardware keeps the ones in `config.json`.
+  **Back to config.json** removes your own;
 - **Display**, with more than one monitor (if that monitor goes away, the light
   moves back to the main one);
 - **Quit**.

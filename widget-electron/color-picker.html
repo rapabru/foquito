@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Claude Light: elegir color</title>
+<style>
+  :root { color-scheme: light dark; font: 13px system-ui, sans-serif; }
+  body { margin: 0; padding: 16px; display: grid; gap: 12px; }
+  h1 { font-size: 14px; font-weight: 600; margin: 0; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  input[type=color] { width: 48px; height: 32px; padding: 0; border: none; background: none; }
+  input[type=text] { width: 7em; font: 13px ui-monospace, monospace; padding: 4px 6px; }
+  input[type=text]:invalid { outline: 2px solid #ef4444; }
+  .buttons { justify-content: flex-end; }
+  button { min-width: 6em; padding: 4px 10px; }
+</style>
+</head>
+<body>
+<h1 id="title">Color</h1>
+<div class="row">
+  <input id="picker" type="color" aria-label="Color">
+  <input id="hex" type="text" pattern="#[0-9a-fA-F]{6}" maxlength="7" spellcheck="false" aria-label="Color en hexadecimal (#rrggbb)">
+</div>
+<div class="row buttons">
+  <button id="cancel" type="button">Cancelar</button>
+  <button id="save" type="button">Guardar</button>
+</div>
+<script>
+(() => {
+  const params = new URLSearchParams(location.search);
+  const picker = document.getElementById('picker');
+  const hex = document.getElementById('hex');
+  const valid = (v) => /^#[0-9a-f]{6}$/i.test(v);
+  const start = valid(params.get('hex') || '') ? params.get('hex').toLowerCase() : '#3a3a3a';
+  document.getElementById('title').textContent = 'Color para «' + (params.get('label') || '') + '»';
+  picker.value = start;
+  hex.value = start;
+  picker.addEventListener('input', () => { hex.value = picker.value; });
+  hex.addEventListener('input', () => { if (valid(hex.value)) picker.value = hex.value.toLowerCase(); });
+  const save = () => { if (valid(hex.value)) window.colorPicker.done(hex.value.toLowerCase()); };
+  const cancel = () => window.colorPicker.done(null);
+  document.getElementById('save').addEventListener('click', save);
+  document.getElementById('cancel').addEventListener('click', cancel);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') save();
+    if (e.key === 'Escape') cancel();
+  });
+  document.getElementById('save').focus();
+})();
+</script>
+</body>
+</html>
