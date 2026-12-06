@@ -18,6 +18,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const OFFLINE_PAGE = path.join(HERE, 'offline.html');
 const PICKER_PAGE = path.join(HERE, 'color-picker.html');
 const PICKER_PRELOAD = path.join(HERE, 'color-picker-preload.cjs');
+const WIDGET_PRELOAD = path.join(HERE, 'widget-preload.cjs');
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -37,8 +38,6 @@ if (!app.requestSingleInstanceLock()) {
   let win = null;
   let tray = null;
   let showingWidget = false;
-  let colorCssKey = null;
-  let colorCssSeq = 0;
   let picker = null;
   const swatches = new Map();
   const client = new DaemonClient({ port: config.port });
@@ -70,21 +69,8 @@ if (!app.requestSingleInstanceLock()) {
     }
   }
 
-  async function applyColorCss() {
-    if (!win) return;
-    const seq = ++colorCssSeq;
-    const contents = win.webContents;
-    if (colorCssKey) {
-      const key = colorCssKey;
-      colorCssKey = null;
-      await contents.removeInsertedCSS(key).catch(() => {});
-    }
-    const css = overrideCss(prefs.colors);
-    if (!css || !showingWidget) return;
-    const key = await contents.insertCSS(css).catch(() => null);
-    // Si mientras tanto cambiaron los colores o la página, esta inserción ya quedó vieja.
-    if (key && seq !== colorCssSeq) contents.removeInsertedCSS(key).catch(() => {});
-    else colorCssKey = key;
+  function pushColorCss() {
+    win?.webContents.send('widget:color-css', overrideCss(prefs.colors));
   }
 
   function createWindow() {
@@ -104,7 +90,13 @@ if (!app.requestSingleInstanceLock()) {
       skipTaskbar: true,
       alwaysOnTop: true,
       show: false,
-      webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false },
+      webPreferences: {
+        sandbox: true,
+        contextIsolation: true,
+        nodeIntegration: false,
+        backgroundThrottling: false,
+        preload: WIDGET_PRELOAD,
+      },
     });
     win.setAlwaysOnTop(true, 'screen-saver');
     win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
@@ -117,10 +109,6 @@ if (!app.requestSingleInstanceLock()) {
         showingWidget = false;
         win.loadFile(OFFLINE_PAGE).catch(() => {});
       }
-    });
-    win.webContents.on('dom-ready', () => {
-      colorCssKey = null; // el CSS insertado no sobrevive a una carga nueva
-      applyColorCss();
     });
     win.once('ready-to-show', () => {
       if (prefs.visible) win.showInactive();
@@ -224,7 +212,7 @@ if (!app.requestSingleInstanceLock()) {
       placeWindow();
     }
     if (prefs.size !== before.size || prefs.project !== before.project) loadContent();
-    else if (JSON.stringify(prefs.colors) !== JSON.stringify(before.colors)) applyColorCss();
+    else if (JSON.stringify(prefs.colors) !== JSON.stringify(before.colors)) pushColorCss();
     if (prefs.visible !== before.visible && win) {
       if (prefs.visible) win.showInactive();
       else win.hide();
@@ -242,6 +230,10 @@ if (!app.requestSingleInstanceLock()) {
       if (!url.startsWith(`${origin}/widget`)) e.preventDefault();
     });
     contents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  });
+
+  ipcMain.on('widget:color-css', (e) => {
+    e.returnValue = win && e.sender === win.webContents ? overrideCss(prefs.colors) : '';
   });
 
   ipcMain.on('color-picker:done', (e, value) => {
