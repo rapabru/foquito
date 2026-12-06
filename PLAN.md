@@ -36,6 +36,8 @@ Hoja de ruta por fases. Los cambios de cada versión están en
 - [x] Tests con `node:test` (77 en total); probado en macOS (Windows: ver la línea siguiente)
 - [x] Verificado también en Windows 11 (2026-12-04), con el autoarranque `--widget electron`: anduvo bien. Siguen a mano el menú de la bandeja, un clic real y un inicio de sesión real
 - [x] Verificado en pantalla en macOS con capturas (2026-12-02): 4 esquinas, transparencia, 5 tamaños, filtro por proyecto, atenuado y reconexión, colores y pulso
+- [x] Colores por estado desde el menú (solo el widget), 2026-12-06
+- [ ] Probar a mano el menú Colores en macOS y Windows
 
 ## Fase 4: Widgets nativos (Opción B)
 - [x] Hammerspoon `init.lua` (Mac): lienzo circular, `hs.http.asyncGet`, pulso, atenuado y reconexión, click-through, todos los escritorios

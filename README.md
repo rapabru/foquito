@@ -277,7 +277,7 @@ tracked by git, because it may hold IP addresses or tokens from your network.
 | `sessionTimeoutMs` | `1800000` | forget a session that has been silent this long |
 | `staleWorkingMs` | `600000` | drop a `working` that never finished |
 | `idlePromptIsWaiting` | `false` | treat the idle-prompt reminder as `waiting` |
-| `colors` | as in the pictures | one colour per state |
+| `colors` | as in the pictures | one colour per state (the Electron widget can override them from its **Colours** menu, only in that widget and its icon) |
 | `adapters` | none | hardware lights |
 | `logFile` | `null` (console) | write the log to this file, rotated by size; relative to `config.json`. `--log-file <path>` wins |
 | `logMaxBytes` | `1048576` | rotate the log file past this size (1 MB) |
