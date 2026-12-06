@@ -10,7 +10,8 @@ import { electronBinary, LABELS, TASK_NAMES, LIST_PROCESSES_SCRIPT } from '../au
 // Sistema simulado: archivos en memoria, launchd y el Programador de tareas de
 // juguete. Nada de esto toca el disco ni corre comandos de verdad.
 // processes: [{ ProcessId, Name, CommandLine }] que ve PowerShell; Stop-Process los saca.
-function fakeSystem({ files = [], failCommands = [], processes = [] } = {}) {
+// launchersRun: lanzar wscript.exe deja ese proceso en la lista, como en Windows.
+function fakeSystem({ files = [], failCommands = [], processes = [], launchersRun = false } = {}) {
   const fs = new Map(files.map((f) => [f, { content: '' }]));
   const procs = new Map(processes.map((p) => [p.ProcessId, p]));
   const dirs = new Set();
@@ -93,7 +94,13 @@ function fakeSystem({ files = [], failCommands = [], processes = [] } = {}) {
       const status = cmd === 'launchctl' ? launchctl(args) : cmd === 'schtasks' ? schtasks(args) : 1;
       return { status, stdout: '', stderr: status ? `error simulado (${status})` : '' };
     },
-    spawnDetached: (cmd, args) => calls.push(['spawn', cmd, ...args]),
+    spawnDetached: (cmd, args) => {
+      calls.push(['spawn', cmd, ...args]);
+      if (launchersRun && cmd === 'wscript.exe') {
+        const pid = 9000 + procs.size;
+        procs.set(pid, { ProcessId: pid, Name: 'wscript.exe', CommandLine: `"C:\\WINDOWS\\System32\\WScript.exe" ${args.map((a) => (a.includes(' ') ? `"${a}"` : a)).join(' ')}` });
+      }
+    },
   };
   const io = { log: (m) => out.push(m), error: (m) => out.push(`ERR ${m}`) };
   return { fs, dirs, loaded, tasks, procs, calls, out, effects, io };
@@ -413,7 +420,7 @@ for (const method of ['task', 'startup']) {
   test(`Windows (${method}): desinstalar cierra el daemon y el widget de este repo antes de borrar los .vbs`, () => {
     const sys = fakeSystem({ files: [ELECTRON], processes: RUNNING });
     assert.equal(run('install', ['--widget', 'electron', '--method', method], deps(WIN, sys)), 0);
-    assert.ok(!sys.calls.some((c) => c[1] === 'powershell.exe'), 'instalar no cierra nada');
+    assert.ok(!sys.calls.some(isStop), 'instalar no cierra nada');
     sys.calls.length = 0;
     sys.out.length = 0;
 
@@ -497,4 +504,92 @@ test('--dry-run de desinstalar en Windows muestra el cierre antes de borrar los 
   const firstVbs = lines.findIndex((l) => /^ +borrar +.*\.vbs \(si existe\)$/.test(l));
   assert.ok(stop !== -1 && stop < firstVbs);
   assert.equal(sys.procs.size, RUNNING.length);
+});
+
+// ---------------------------------------------------------------------------
+// Windows (startup): instalar de nuevo no lanza un segundo lanzador
+
+const isSpawn = (c) => c[0] === 'spawn';
+const STARTUP_VBS = (c) => `${STARTUP}\\claude-light-${c}.vbs`;
+const wscriptProc = (ProcessId, vbs) => ({ ProcessId, Name: 'wscript.exe', CommandLine: `"C:\\WINDOWS\\System32\\WScript.exe" "${vbs}"` });
+
+test('Windows (startup): instalar dos veces seguidas no deja dos lanzadores', () => {
+  const sys = fakeSystem({ files: [ELECTRON], launchersRun: true });
+  assert.equal(run('install', ['--widget', 'electron', '--method', 'startup'], deps(WIN, sys)), 0);
+  assert.deepEqual(sys.calls.filter(isSpawn).map((c) => c.at(-1)), [STARTUP_VBS('daemon'), STARTUP_VBS('widget')]);
+  assert.equal(sys.calls.filter(isList).length, 2, 'mira antes de cada lanzamiento');
+  assert.match(sys.out.join('\n'), /Se lanzó ahora y arranca solo/);
+  assert.equal(sys.procs.size, 2);
+
+  sys.calls.length = 0;
+  sys.out.length = 0;
+  assert.equal(run('install', ['--widget', 'electron', '--method', 'startup'], deps(WIN, sys)), 0);
+  assert.deepEqual(sys.calls.filter(isSpawn), [], 'no lanza otro');
+  assert.equal(sys.procs.size, 2);
+  const writes = sys.calls.filter((c) => c[0] === 'write').map((c) => c[1]);
+  assert.deepEqual(writes, [STARTUP_VBS('daemon'), STARTUP_VBS('widget')], 'el .vbs nuevo se escribe igual');
+  const out = sys.out.join('\n');
+  assert.match(out, /sin lanzar wscript\.exe .*claude-light-daemon\.vbs.*: el lanzador del daemon ya estaba corriendo \(wscript\.exe, PID 9000\); lo nuevo vale desde el próximo inicio de sesión/);
+  assert.match(out, /el lanzador del widget ya estaba corriendo \(wscript\.exe, PID 9001\)/);
+  assert.match(out, /El lanzador del daemon y del widget ya estaba corriendo: no se lanzó otro/);
+  assert.doesNotMatch(out, /Se lanzó ahora/);
+});
+
+test('Windows (startup): solo deja de lanzar el componente cuyo lanzador ya corre', () => {
+  const sys = fakeSystem({ files: [ELECTRON], processes: [wscriptProc(700, STARTUP_VBS('daemon').toUpperCase().replaceAll('\\', '/'))] });
+  assert.equal(run('install', ['--widget', 'electron', '--method', 'startup'], deps(WIN, sys)), 0);
+  assert.deepEqual(sys.calls.filter(isSpawn).map((c) => c.at(-1)), [STARTUP_VBS('widget')]);
+  const out = sys.out.join('\n');
+  assert.match(out, /el lanzador del daemon ya estaba corriendo \(wscript\.exe, PID 700\)/);
+  assert.match(out, /El lanzador del daemon ya estaba corriendo: no se lanzó otro/);
+  assert.match(out, /lanzado +wscript\.exe .*claude-light-widget\.vbs/);
+});
+
+test('Windows (startup): otros wscript corriendo no frenan el lanzamiento', () => {
+  const others = [
+    wscriptProc(801, STARTUP_VBS('daemon').replace('Ana Pérez', 'otra')),
+    wscriptProc(802, `${STARTUP}\\claude-light-daemon.vbs.bak`),
+    wscriptProc(803, `${STARTUP}\\Hermes_Gateway.vbs`),
+    { ProcessId: 804, Name: 'notepad.exe', CommandLine: `notepad.exe "${STARTUP_VBS('daemon')}"` },
+    wscriptProc(805, `C:\\Users\\Ana Pérez\\AppData\\Local\\claude-light\\autostart\\daemon.vbs`),
+  ];
+  const sys = fakeSystem({ processes: [...RUNNING, ...others] });
+  assert.equal(run('install', ['--method', 'startup'], deps(WIN, sys)), 0);
+  assert.deepEqual(sys.calls.filter(isSpawn).map((c) => c.at(-1)), [STARTUP_VBS('daemon')]);
+  assert.doesNotMatch(sys.out.join('\n'), /ya estaba corriendo/);
+  assert.match(sys.out.join('\n'), /Se lanzó ahora y arranca solo/);
+});
+
+test('Windows (startup): si PowerShell falla o su salida no se entiende, avisa y lanza igual', () => {
+  const failing = fakeSystem({ processes: [wscriptProc(700, STARTUP_VBS('daemon'))], failCommands: [(cmd) => cmd === 'powershell.exe'] });
+  assert.equal(run('install', ['--method', 'startup'], deps(WIN, failing)), 0);
+  assert.deepEqual(failing.calls.filter(isSpawn).map((c) => c.at(-1)), [STARTUP_VBS('daemon')]);
+  assert.match(failing.out.join('\n'), /aviso +no se pudo ver si el lanzador del daemon ya corría \(error simulado \(1\)\); se lanza igual/);
+
+  const garbled = fakeSystem();
+  const run0 = garbled.effects.run;
+  garbled.effects.run = (cmd, args) => (cmd === 'powershell.exe' ? { status: 0, stdout: 'esto no es base64 de JSON', stderr: '' } : run0(cmd, args));
+  assert.equal(run('install', ['--method', 'startup'], deps(WIN, garbled)), 0);
+  assert.equal(garbled.calls.filter(isSpawn).length, 1);
+  assert.match(garbled.out.join('\n'), /aviso +no se pudo ver si el lanzador del daemon ya corría \(.+\); se lanza igual/);
+
+  const throwing = fakeSystem();
+  throwing.effects.run = (cmd, args) => {
+    if (cmd === 'powershell.exe') throw new Error('spawnSync powershell.exe ENOENT');
+    return { status: 1, stdout: '', stderr: '' };
+  };
+  assert.equal(run('install', ['--method', 'startup'], deps(WIN, throwing)), 0);
+  assert.equal(throwing.calls.filter(isSpawn).length, 1);
+  assert.match(throwing.out.join('\n'), /no se pudo ver si el lanzador del daemon ya corría \(spawnSync powershell\.exe ENOENT\)/);
+});
+
+test('--dry-run con --method startup muestra el chequeo antes de lanzar, sin correrlo', () => {
+  const sys = fakeSystem({ processes: [wscriptProc(700, STARTUP_VBS('daemon'))] });
+  assert.equal(run('install', ['--dry-run', '--method', 'startup'], deps(WIN, sys)), 0);
+  assert.deepEqual(sys.calls, []);
+  const check = sys.out.findIndex((l) => /^ +comprobar +si ya corre el lanzador del daemon/.test(l));
+  const launch = sys.out.findIndex((l) => /^ +lanzar +wscript\.exe /.test(l));
+  assert.ok(check !== -1 && check < launch, sys.out.join('\n'));
+  assert.ok(sys.out.slice(check, launch).some((l) => l.includes(`wscript.exe o cscript.exe con ${STARTUP_VBS('daemon')}`)));
+  assert.match(sys.out[launch], /si no corría ya/);
 });

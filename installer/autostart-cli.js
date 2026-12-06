@@ -14,6 +14,7 @@ import {
   formatCommand,
   parseProcessList,
   processesToStop,
+  runningLaunchers,
   stopProcessesCommand,
   LABELS,
   TASK_NAMES,
@@ -124,7 +125,34 @@ function stopProcesses(s, effects, log, stats) {
   return true;
 }
 
-/** Ejecuta el plan. Devuelve cuántos pasos cambiaron algo; `stats` junta lo que hizo el paso 'stop'. */
+/**
+ * Para un 'spawn' con unlessRunning: si el lanzador ya corre, lo dice y devuelve
+ * true (no hay que lanzarlo). Si no se puede saber, avisa y devuelve false: se
+ * lanza igual, como antes de existir este chequeo.
+ */
+function launcherAlreadyRunning(s, effects, log, stats) {
+  const u = s.unlessRunning;
+  let running;
+  try {
+    const listed = effects.run(u.list.cmd, u.list.args);
+    if (listed.status !== 0) throw new Error(firstLine(listed));
+    running = runningLaunchers(parseProcessList(listed.stdout), u.launcher);
+  } catch (err) {
+    log(`  aviso     no se pudo ver si el lanzador del ${u.component} ya corría (${err.message}); se lanza igual`);
+    return false;
+  }
+  if (running.length === 0) return false;
+  const pids = running.map((r) => `${r.name}, PID ${r.pid}`).join('; ');
+  log(`  sin lanzar ${formatCommand(s.cmd, s.args)}: el lanzador del ${u.component} ya estaba corriendo (${pids}); lo nuevo vale desde el próximo inicio de sesión`);
+  (stats.alreadyRunning ??= []).push(u.component);
+  return true;
+}
+
+/**
+ * Ejecuta el plan. Devuelve cuántos pasos cambiaron algo; `stats` junta lo que
+ * hizo el paso 'stop' y qué lanzadores no se lanzaron porque ya corrían
+ * (alreadyRunning).
+ */
 export function executePlan(steps, effects, log, stats = {}) {
   let changed = 0;
   const holds = (onlyIf) => {
@@ -181,6 +209,7 @@ export function executePlan(steps, effects, log, stats = {}) {
         if (effects.exists(s.path) && effects.rmdirIfEmpty(s.path)) log(`  borrado   ${s.path}`);
         break;
       case 'spawn':
+        if (s.unlessRunning && launcherAlreadyRunning(s, effects, log, stats)) break;
         effects.spawnDetached(s.cmd, s.args);
         log(`  lanzado   ${formatCommand(s.cmd, s.args)}`);
         changed++;
@@ -268,8 +297,15 @@ function summary(mode, { platform, opts, repoDir, uid, stats = {} }) {
     );
   } else {
     const how = (opts.method ?? 'task') === 'task' ? `tarea programada «${TASK_NAMES.daemon}»` : 'lanzador en la carpeta Inicio';
+    const already = stats.alreadyRunning ?? [];
+    const when = already.length === 0 ? 'Se lanzó ahora y arranca' : 'Arranca';
+    lines.push(`Autoarranque instalado (${how}): ${comps}. ${when} solo en cada inicio de sesión.`);
+    if (already.length) {
+      lines.push(
+        `El lanzador del ${already.join(' y del ')} ya estaba corriendo: no se lanzó otro y sigue con lo de antes; lo nuevo vale desde el próximo inicio de sesión.`,
+      );
+    }
     lines.push(
-      `Autoarranque instalado (${how}): ${comps}. Se lanzó ahora y arranca solo en cada inicio de sesión.`,
       `Logs:    ${path.win32.join(repoDir, 'logs')}\\daemon.log (rota solo)${opts.widget === 'electron' ? ' y widget.log' : ''}; lo que falle antes de abrir el log, en ${DAEMON_OUTPUT_LOG}`,
     );
   }

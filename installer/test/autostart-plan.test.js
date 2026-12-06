@@ -24,6 +24,7 @@ import {
   POWERSHELL,
   parseProcessList,
   processesToStop,
+  runningLaunchers,
   stopProcessesCommand,
 } from '../autostart-plan.js';
 
@@ -345,6 +346,93 @@ test('describePlan muestra el cierre: qué busca, cuáles cierra y con qué', ()
   assert.ok(text.indexOf('cerrar ') < text.indexOf('daemon.vbs (si existe)'));
 });
 
+// ---------------------------------------------------------------------------
+// Método startup: no lanzar un segundo lanzador si ya corre
+
+const ANA_STARTUP = 'C:\\Users\\ana\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Startup';
+const ANA_VBS = `${ANA_STARTUP}\\claude-light-daemon.vbs`;
+const launcherPids = (list, vbs = ANA_VBS) => runningLaunchers(list, vbs).map((t) => t.pid);
+
+test('runningLaunchers agarra el wscript con la ruta completa del .vbs, con cualquier mayúscula y barra', () => {
+  const list = [
+    proc(1, 'wscript.exe', `"C:\\WINDOWS\\System32\\WScript.exe" "${ANA_VBS}"`),
+    proc(2, 'WScript.exe', `wscript.exe //B //Nologo "${ANA_VBS.toUpperCase()}"`),
+    proc(3, 'wscript.exe', `wscript.exe //B //Nologo "${ANA_VBS.replaceAll('\\', '/').toLowerCase()}"`),
+    proc(4, 'wscript.exe', `wscript.exe //B //Nologo '${ANA_VBS}' extra`),
+    proc(5, 'cscript.exe', `cscript.exe //Nologo "${ANA_VBS}"`),
+  ];
+  assert.deepEqual(runningLaunchers(list, ANA_VBS), [
+    { pid: 1, name: 'wscript.exe' },
+    { pid: 2, name: 'WScript.exe' },
+    { pid: 3, name: 'wscript.exe' },
+    { pid: 4, name: 'wscript.exe' },
+    { pid: 5, name: 'cscript.exe' },
+  ]);
+  assert.deepEqual(launcherPids(list, ANA_VBS.replaceAll('\\', '/').toUpperCase()), [1, 2, 3, 4, 5], 'la ruta buscada también se normaliza');
+  // sin comillas (una ruta sin espacios) y como último argumento
+  assert.deepEqual(launcherPids([proc(6, 'wscript.exe', 'wscript.exe C:\\x\\Startup\\claude-light-daemon.vbs')], 'C:\\x\\Startup\\claude-light-daemon.vbs'), [6]);
+});
+
+test('runningLaunchers no agarra otros usuarios, rutas parecidas, el otro componente ni otros programas', () => {
+  const list = [
+    proc(1, 'wscript.exe', `wscript.exe "${ANA_VBS.replace('\\ana\\', '\\otra\\')}"`),
+    proc(2, 'wscript.exe', `wscript.exe "${ANA_VBS.replace('\\Startup\\', '\\Startup2\\')}"`),
+    proc(3, 'wscript.exe', `wscript.exe "${ANA_VBS}.bak"`),
+    proc(4, 'wscript.exe', `wscript.exe "${ANA_STARTUP}\\claude-light-widget.vbs"`),
+    proc(5, 'wscript.exe', `wscript.exe "${ANA_STARTUP}\\Hermes_Gateway.vbs"`),
+    proc(6, 'wscript.exe', `wscript.exe "${ANA_STARTUP}\\viejo-claude-light-daemon.vbs"`),
+    // la ruta buscada como sufijo de otra más larga
+    proc(7, 'wscript.exe', `wscript.exe "D:\\copia${ANA_VBS}"`),
+    proc(8, 'wscript.exe', `wscript.exe "${ANA_VBS}\\otra.vbs"`),
+    // el lanzador del método tarea es otro archivo
+    proc(9, 'wscript.exe', 'wscript.exe //B //Nologo "C:\\Users\\ana\\AppData\\Local\\claude-light\\autostart\\daemon.vbs"'),
+    // otros programas con el .vbs en su línea de comandos
+    proc(10, 'notepad.exe', `notepad.exe "${ANA_VBS}"`),
+    proc(11, 'Code.exe', `"C:\\Users\\ana\\AppData\\Local\\Programs\\Microsoft VS Code\\Code.exe" "${ANA_VBS}"`),
+    proc(12, 'wscript.exe.bak', `wscript.exe "${ANA_VBS}"`),
+    proc(13, 'node.exe', `node "${ANA_VBS}"`),
+    // datos rotos
+    proc(14, 'wscript.exe', null),
+    proc(15, 'wscript.exe', ''),
+    proc(undefined, 'wscript.exe', `wscript.exe "${ANA_VBS}"`),
+    proc(0, 'wscript.exe', `wscript.exe "${ANA_VBS}"`),
+    proc(16, undefined, `wscript.exe "${ANA_VBS}"`),
+  ];
+  assert.deepEqual(launcherPids(list), []);
+  assert.deepEqual(launcherPids(list, ''), [], 'sin ruta no agarra nada');
+  assert.deepEqual(launcherPids(list, `${ANA_STARTUP}\\claude-light-widget.vbs`), [4], 'el del widget, con su ruta');
+});
+
+test('instalar con el método startup mira si el lanzador ya corre antes de lanzarlo', () => {
+  const steps = buildInstallPlan({ ...WIN_PLAN, method: 'startup', widget: 'electron' });
+  const spawns = steps.filter((s) => s.kind === 'spawn');
+  assert.equal(spawns.length, 2);
+  const startup = 'C:\\Users\\Ana Pérez\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Startup';
+  for (const [s, c] of spawns.map((s, i) => [s, ['daemon', 'widget'][i]])) {
+    const vbs = `${startup}\\claude-light-${c}.vbs`;
+    assert.deepEqual(s.args, ['//B', '//Nologo', vbs]);
+    assert.deepEqual(s.unlessRunning, {
+      component: c,
+      launcher: vbs,
+      list: { cmd: POWERSHELL, args: ['-NoProfile', '-NonInteractive', '-Command', LIST_PROCESSES_SCRIPT] },
+    });
+    const write = steps.findIndex((x) => x.kind === 'write' && x.path === vbs);
+    assert.ok(write !== -1 && write < steps.indexOf(s), 'el .vbs nuevo se escribe antes, se lance o no');
+  }
+  assert.ok(!buildInstallPlan({ ...WIN_PLAN, method: 'task', widget: 'electron' }).some((s) => s.kind === 'spawn'));
+});
+
+test('la lista de procesos incluye los hosts de VBScript y describePlan muestra el chequeo antes de lanzar', () => {
+  assert.match(LIST_PROCESSES_SCRIPT, /'wscript\.exe', 'cscript\.exe'/);
+  const lines = describePlan(buildInstallPlan({ ...WIN_PLAN, method: 'startup', widget: 'none' }));
+  const check = lines.findIndex((l) => /^comprobar +si ya corre el lanzador del daemon +# si ya corre, no se lanza otro \(lo nuevo vale desde el próximo inicio de sesión\); si no se puede ver, se lanza igual$/.test(l));
+  const launch = lines.findIndex((l) => l.startsWith('lanzar '));
+  assert.ok(check !== -1 && check < launch, lines.join('\n'));
+  assert.match(lines[check + 1], /^ +buscar: +powershell\.exe -NoProfile -NonInteractive -Command "\$ErrorActionPreference/);
+  assert.match(lines[check + 2], /^ +cuáles: +wscript\.exe o cscript\.exe con C:\\Users\\Ana Pérez\\.*\\Startup\\claude-light-daemon\.vbs en su línea de comandos$/);
+  assert.match(lines[launch], /# lo arranca ahora; si no corría ya$/);
+});
+
 // Con PowerShell de verdad (solo Windows): un node que imita al daemon desde un
 // repo temporal con espacios, apóstrofe y corchetes. Solo cierra ese proceso.
 test('Windows real: la lista de PowerShell encuentra el daemon de un repo de prueba y lo cierra', { skip: process.platform === 'win32' ? false : 'solo Windows', timeout: 60_000 }, async () => {
@@ -371,6 +459,36 @@ test('Windows real: la lista de PowerShell encuentra el daemon de un repo de pru
     await exited;
   } finally {
     if (child.exitCode === null && child.signalCode === null) child.kill();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// Con PowerShell de verdad (solo Windows): un wscript que corre un .vbs de prueba
+// desde una carpeta con espacios, apóstrofe y corchetes.
+test('Windows real: la lista de PowerShell encuentra el wscript que corre un .vbs', { skip: process.platform === 'win32' ? false : 'solo Windows', timeout: 60_000 }, async () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'claude-light-launcher-'));
+  const dir = path.join(root, "Start Menu [v2] l'luz", 'Startup');
+  mkdirSync(dir, { recursive: true });
+  const vbs = path.join(dir, 'claude-light-daemon.vbs');
+  writeFileSync(vbs, 'WScript.Sleep 60000\r\n');
+  const child = spawn('wscript.exe', ['//B', '//Nologo', vbs], { stdio: 'ignore', windowsHide: true });
+  const exited = new Promise((resolve) => child.once('exit', resolve));
+  try {
+    await new Promise((resolve, reject) => {
+      child.once('spawn', resolve);
+      child.once('error', reject);
+    });
+    const listed = spawnSync(POWERSHELL, ['-NoProfile', '-NonInteractive', '-Command', LIST_PROCESSES_SCRIPT], { encoding: 'utf8', windowsHide: true, timeout: 30_000 });
+    assert.equal(listed.status, 0, listed.stderr);
+    const all = parseProcessList(listed.stdout);
+    assert.deepEqual(runningLaunchers(all, vbs).map((p) => p.pid), [child.pid]);
+    assert.deepEqual(runningLaunchers(all, path.join(dir, 'claude-light-widget.vbs')), []);
+    assert.deepEqual(processesToStop(all, root), [], 'el cierre al desinstalar no toca los wscript');
+  } finally {
+    if (child.pid && child.exitCode === null && child.signalCode === null) {
+      child.kill();
+      await exited;
+    }
     rmSync(root, { recursive: true, force: true });
   }
 });
