@@ -2,7 +2,7 @@
 // deja pasar los clics, que carga /widget del daemon; y un ícono en la bandeja
 // para configurarla.
 
-import { app, BrowserWindow, Tray, Menu, nativeImage, screen, session } from 'electron';
+import { app, BrowserWindow, Tray, Menu, ipcMain, nativeImage, screen, session } from 'electron';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadConfig, normalizeConfig, readVersion } from '../daemon/config.js';
@@ -10,11 +10,14 @@ import { filterSnapshot } from '../daemon/state.js';
 import { DaemonClient } from './lib/daemon-client.js';
 import { loadPrefs, savePrefs, normalizePrefs } from './lib/prefs.js';
 import { computeBounds, pickDisplay } from './lib/geometry.js';
-import { buildMenuTemplate, statusLine } from './lib/menu.js';
+import { buildMenuTemplate, statusLine, STATE_LABELS } from './lib/menu.js';
+import { effectiveColors, overrideCss, normalizeHex } from './lib/colors.js';
 import { circleBitmap } from './lib/tray-icon.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const OFFLINE_PAGE = path.join(HERE, 'offline.html');
+const PICKER_PAGE = path.join(HERE, 'color-picker.html');
+const PICKER_PRELOAD = path.join(HERE, 'color-picker-preload.cjs');
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -34,6 +37,10 @@ if (!app.requestSingleInstanceLock()) {
   let win = null;
   let tray = null;
   let showingWidget = false;
+  let colorCssKey = null;
+  let colorCssSeq = 0;
+  let picker = null;
+  const swatches = new Map();
   const client = new DaemonClient({ port: config.port });
 
   function widgetUrl() {
@@ -61,6 +68,23 @@ if (!app.requestSingleInstanceLock()) {
       showingWidget = false;
       win.loadFile(OFFLINE_PAGE).catch(() => {});
     }
+  }
+
+  async function applyColorCss() {
+    if (!win) return;
+    const seq = ++colorCssSeq;
+    const contents = win.webContents;
+    if (colorCssKey) {
+      const key = colorCssKey;
+      colorCssKey = null;
+      await contents.removeInsertedCSS(key).catch(() => {});
+    }
+    const css = overrideCss(prefs.colors);
+    if (!css || !showingWidget) return;
+    const key = await contents.insertCSS(css).catch(() => null);
+    // Si mientras tanto cambiaron los colores o la página, esta inserción ya quedó vieja.
+    if (key && seq !== colorCssSeq) contents.removeInsertedCSS(key).catch(() => {});
+    else colorCssKey = key;
   }
 
   function createWindow() {
@@ -94,6 +118,10 @@ if (!app.requestSingleInstanceLock()) {
         win.loadFile(OFFLINE_PAGE).catch(() => {});
       }
     });
+    win.webContents.on('dom-ready', () => {
+      colorCssKey = null; // el CSS insertado no sobrevive a una carga nueva
+      applyColorCss();
+    });
     win.once('ready-to-show', () => {
       if (prefs.visible) win.showInactive();
     });
@@ -103,8 +131,22 @@ if (!app.requestSingleInstanceLock()) {
     loadContent();
   }
 
+  function colors() {
+    return effectiveColors(config.colors, prefs?.colors);
+  }
+
+  function swatch(hex) {
+    if (!swatches.has(hex)) {
+      const img = nativeImage.createFromBitmap(circleBitmap(16, hex), { width: 16, height: 16, scaleFactor: 1 });
+      img.addRepresentation({ buffer: circleBitmap(32, hex), width: 32, height: 32, scaleFactor: 2 });
+      swatches.set(hex, img);
+    }
+    return swatches.get(hex);
+  }
+
   function trayImage(view) {
-    const color = config.colors[view?.state] ?? config.colors.idle;
+    const c = colors();
+    const color = c[view?.state] ?? c.idle;
     const dim = !client.online;
     const img = nativeImage.createFromBitmap(circleBitmap(16, color, { dim }), { width: 16, height: 16, scaleFactor: 1 });
     img.addRepresentation({ buffer: circleBitmap(32, color, { dim }), width: 32, height: 32, scaleFactor: 2 });
@@ -121,10 +163,53 @@ if (!app.requestSingleInstanceLock()) {
   function refreshTray() {
     if (!tray) return;
     const view = client.snapshot ? filterSnapshot(client.snapshot, prefs.project) : null;
-    const ctx = { online: client.online, snapshot: client.snapshot, view, prefs, displays: displaysForMenu(), version };
+    const ctx = {
+      online: client.online,
+      snapshot: client.snapshot,
+      view,
+      prefs,
+      displays: displaysForMenu(),
+      version,
+      configColors: config.colors,
+      swatch,
+    };
     tray.setImage(trayImage(view));
     tray.setToolTip(statusLine(ctx));
-    tray.setContextMenu(Menu.buildFromTemplate(buildMenuTemplate(ctx, { set: updatePrefs, quit: () => app.quit() })));
+    const act = { set: updatePrefs, quit: () => app.quit(), pickColor: openColorPicker };
+    tray.setContextMenu(Menu.buildFromTemplate(buildMenuTemplate(ctx, act)));
+  }
+
+  function openColorPicker(state) {
+    if (picker) {
+      picker.window.close();
+      picker = null;
+    }
+    const pickerWin = new BrowserWindow({
+      width: 320,
+      height: 140,
+      useContentSize: true,
+      title: 'Claude Light: elegir color',
+      resizable: false,
+      minimizable: false,
+      maximizable: false,
+      fullscreenable: false,
+      alwaysOnTop: true,
+      show: false,
+      webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, preload: PICKER_PRELOAD },
+    });
+    pickerWin.setMenu(null);
+    picker = { window: pickerWin, state };
+    pickerWin.once('ready-to-show', () => {
+      pickerWin.show();
+      app.focus({ steal: true }); // sin ícono en el dock, macOS no la trae al frente sola
+    });
+    pickerWin.on('closed', () => {
+      if (picker?.window === pickerWin) picker = null;
+      refreshTray(); // si se cerró sin elegir, el menú no tiene que quedar con «Otro…» marcado
+    });
+    pickerWin
+      .loadFile(PICKER_PAGE, { query: { hex: colors()[state] ?? '', label: STATE_LABELS[state] ?? state } })
+      .catch(() => {});
   }
 
   function updatePrefs(patch) {
@@ -139,6 +224,7 @@ if (!app.requestSingleInstanceLock()) {
       placeWindow();
     }
     if (prefs.size !== before.size || prefs.project !== before.project) loadContent();
+    else if (JSON.stringify(prefs.colors) !== JSON.stringify(before.colors)) applyColorCss();
     if (prefs.visible !== before.visible && win) {
       if (prefs.visible) win.showInactive();
       else win.hide();
@@ -156,6 +242,14 @@ if (!app.requestSingleInstanceLock()) {
       if (!url.startsWith(`${origin}/widget`)) e.preventDefault();
     });
     contents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  });
+
+  ipcMain.on('color-picker:done', (e, value) => {
+    if (!picker || e.sender !== picker.window.webContents) return;
+    const { window: pickerWin, state } = picker;
+    const hex = normalizeHex(value);
+    if (hex) updatePrefs({ colors: { ...prefs.colors, [state]: hex } });
+    pickerWin.close();
   });
 
   app.on('window-all-closed', () => {}); // vive en la bandeja

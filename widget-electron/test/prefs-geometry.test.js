@@ -9,11 +9,11 @@ import { computeBounds, pickDisplay, windowSizeFor } from '../lib/geometry.js';
 test('normalizePrefs: valores válidos pasan, el resto vuelve al defecto', () => {
   assert.deepEqual(normalizePrefs(null), DEFAULT_PREFS);
   assert.deepEqual(
-    normalizePrefs({ visible: false, corner: 'bottom-left', size: 64, project: ' app ', displayId: 7 }),
-    { visible: false, corner: 'bottom-left', size: 64, project: 'app', displayId: 7 },
+    normalizePrefs({ visible: false, corner: 'bottom-left', size: 64, project: ' app ', displayId: 7, colors: { idle: '#FF0000' } }),
+    { visible: false, corner: 'bottom-left', size: 64, project: 'app', displayId: 7, colors: { idle: '#ff0000' } },
   );
   assert.deepEqual(
-    normalizePrefs({ visible: 'no', corner: 'centro', size: 33, project: '', displayId: 1.5 }),
+    normalizePrefs({ visible: 'no', corner: 'centro', size: 33, project: '', displayId: 1.5, colors: 'rojo' }),
     DEFAULT_PREFS,
   );
 });
@@ -23,8 +23,8 @@ test('loadPrefs / savePrefs: ida y vuelta, y archivo roto o ausente → defecto'
   try {
     const file = path.join(dir, 'sub', 'prefs.json');
     assert.deepEqual(loadPrefs(file), DEFAULT_PREFS);
-    savePrefs(file, { corner: 'bottom-right', size: 48 });
-    assert.deepEqual(loadPrefs(file), { ...DEFAULT_PREFS, corner: 'bottom-right', size: 48 });
+    savePrefs(file, { corner: 'bottom-right', size: 48, colors: { done: '#00ff00' } });
+    assert.deepEqual(loadPrefs(file), { ...DEFAULT_PREFS, corner: 'bottom-right', size: 48, colors: { done: '#00ff00' } });
     assert.match(readFileSync(file, 'utf8'), /\n$/);
     writeFileSync(file, '{ roto');
     assert.deepEqual(loadPrefs(file), DEFAULT_PREFS);

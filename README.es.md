@@ -156,6 +156,10 @@ Todo se configura desde su ícono en la barra de menú (macOS) o en la bandeja (
 - **Mostrar la luz**;
 - **Mirar**: todas las sesiones o un proyecto activo;
 - **Esquina** (4 posiciones) y **Tamaño**;
+- **Colores**: el de cada estado (en reposo, trabajando, esperando y terminó), de
+  una paleta o con **Otro…**, que abre un selector libre. Cambian solo la luz del
+  widget y su ícono; el hardware sigue con los de `config.json`. **Volver a los de
+  config.json** quita los propios;
 - **Pantalla**, si hay más de un monitor (si ese monitor se desconecta, la luz
   vuelve a la principal);
 - **Salir**.

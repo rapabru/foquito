@@ -6,6 +6,12 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Colours menu in the Electron widget: pick the colour of each state (idle,
+  working, waiting, done) from a palette or with a free colour picker. They are
+  saved in the widget's preferences and change only the widget's light and tray
+  icon; the daemon and the hardware keep the colours in `config.json`.
+
 ## [0.3.1] - 2026-12-06
 
 ### Fixed
