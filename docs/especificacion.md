@@ -1,8 +1,8 @@
 # Especificación original del proyecto
 
 El encargo tal como se definió al empezar (2026-11-20). Las decisiones que se
-tomaron después (contrato HTTP, eventos, nombres) están en `http-contract.md` y
-en la base Decisiones de Notion; si algo choca, gana lo decidido después.
+tomaron después (contrato HTTP, eventos, nombres) están en `http-contract.md`; si
+algo choca, gana lo decidido después.
 
 ## Objetivo
 
