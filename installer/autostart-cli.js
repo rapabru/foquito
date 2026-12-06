@@ -6,7 +6,19 @@
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildInstallPlan, buildUninstallPlan, describePlan, electronBinary, formatCommand, LABELS, TASK_NAMES, DAEMON_OUTPUT_LOG } from './autostart-plan.js';
+import {
+  buildInstallPlan,
+  buildUninstallPlan,
+  describePlan,
+  electronBinary,
+  formatCommand,
+  parseProcessList,
+  processesToStop,
+  stopProcessesCommand,
+  LABELS,
+  TASK_NAMES,
+  DAEMON_OUTPUT_LOG,
+} from './autostart-plan.js';
 import { realEffects } from './autostart-effects.js';
 import { recoverNpmArgs } from './npm-args.js';
 
@@ -33,7 +45,9 @@ AutoHotkey) se arrancan con su propio mecanismo: ver docs/autostart.md.`,
   uninstall: `Uso: npm run uninstall-autostart -- [--dry-run] [--platform darwin|win32]
 
 Quita todo el autoarranque de claude-light (daemon y widget, y en Windows los dos
-métodos). No toca nada más y no falla si no había nada instalado.`,
+métodos). En Windows, además, cierra el daemon y el widget de este repo que estén
+corriendo, como hace launchd en macOS. No toca nada más y no falla si no había
+nada instalado.`,
 };
 
 export function parseArgs(mode, argv) {
@@ -75,12 +89,48 @@ const PREVIEW = {
   },
 };
 
-/** Ejecuta el plan. Devuelve cuántos pasos cambiaron algo. */
-export function executePlan(steps, effects, log) {
+const firstLine = (r) => (r.stderr || r.stdout || `código ${r.status}`).trim().split('\n')[0];
+
+/**
+ * Paso 'stop': lista los procesos, elige los de este repo y los cierra. Nunca
+ * corta la desinstalación: si algo falla, lo avisa. Anota en `stats` cuántos
+ * cerró (stopped) y si no pudo ver o cerrar alguno (stopFailed).
+ */
+function stopProcesses(s, effects, log, stats) {
+  let targets;
+  try {
+    const listed = effects.run(s.list.cmd, s.list.args);
+    if (listed.status !== 0) throw new Error(firstLine(listed));
+    targets = processesToStop(parseProcessList(listed.stdout), s.repoDir);
+  } catch (err) {
+    log(`  aviso     no se pudo ver si el daemon o el widget siguen abiertos (${err.message})`);
+    stats.stopFailed = true;
+    return false;
+  }
+  if (targets.length === 0) {
+    log('  cerrar    no había daemon ni widget de este repo corriendo');
+    return false;
+  }
+  const kill = stopProcessesCommand(targets.map((t) => t.pid));
+  const r = effects.run(kill.cmd, kill.args);
+  const shown = targets.map((t) => `${t.component} (${t.name}, PID ${t.pid})`);
+  if (r.status === 0) {
+    for (const t of shown) log(`  cerrado   ${t}`);
+  } else {
+    log(`  aviso     no se pudo cerrar alguno de: ${shown.join(', ')} (${firstLine(r)})`);
+    stats.stopFailed = true;
+  }
+  stats.stopped = (stats.stopped ?? 0) + targets.length;
+  return true;
+}
+
+/** Ejecuta el plan. Devuelve cuántos pasos cambiaron algo; `stats` junta lo que hizo el paso 'stop'. */
+export function executePlan(steps, effects, log, stats = {}) {
   let changed = 0;
   const holds = (onlyIf) => {
     if (!onlyIf) return true;
     if (onlyIf.exists) return effects.exists(onlyIf.exists);
+    if (onlyIf.anyExists) return onlyIf.anyExists.some((p) => effects.exists(p));
     return effects.run(onlyIf.cmd, onlyIf.args).status === 0;
   };
   const runStep = (s) => {
@@ -98,7 +148,7 @@ export function executePlan(steps, effects, log) {
       changed++;
       return { ok: true };
     }
-    const why = (r.stderr || r.stdout || `código ${r.status}`).trim().split('\n')[0];
+    const why = firstLine(r);
     if (s.fallback) {
       const f = runStep(s.fallback);
       if (f.ok) return f;
@@ -137,6 +187,9 @@ export function executePlan(steps, effects, log) {
         break;
       case 'run':
         runStep(s);
+        break;
+      case 'stop':
+        if (holds(s.onlyIf) && stopProcesses(s, effects, log, stats)) changed++;
         break;
       default:
         throw new Error(`paso desconocido: ${s.kind}`);
@@ -194,13 +247,16 @@ export function nodeWarning(nodePath, { platform, env, exists, suggest = true })
   return lines;
 }
 
-function summary(mode, { platform, opts, repoDir, uid }) {
+function summary(mode, { platform, opts, repoDir, uid, stats = {} }) {
   const lines = [];
   const comps = opts.widget === 'electron' ? 'daemon y widget Electron' : 'daemon';
   if (mode === 'uninstall') {
     lines.push('Autoarranque de claude-light quitado.');
-    if (platform === 'win32') {
-      lines.push('Si el daemon o el widget siguen abiertos, se cierran al cerrar sesión (ver docs/autostart.md para cerrarlos ya).');
+    if (platform === 'win32' && stats.stopped) {
+      lines.push('Se cerró el daemon o widget de este repo que estaba corriendo (arriba, «cerrado»), aunque lo hubieras abierto a mano.');
+    }
+    if (platform === 'win32' && stats.stopFailed) {
+      lines.push('No se pudo comprobar que el daemon y el widget quedaran cerrados: ver «Cerrar el daemon que quedó corriendo» en docs/autostart.md.');
     }
     return lines;
   }
@@ -293,7 +349,8 @@ export function run(mode, argv, deps = {}) {
     const steps = mode === 'install' ? buildInstallPlan(planOpts) : buildUninstallPlan(planOpts);
 
     if (opts.dryRun) {
-      const sys = platform === 'darwin' ? 'macOS (launchd)' : `Windows (${(opts.method ?? 'task') === 'task' ? 'tarea programada' : 'carpeta Inicio'})`;
+      const winHow = mode === 'uninstall' ? 'tarea programada y carpeta Inicio' : (opts.method ?? 'task') === 'task' ? 'tarea programada' : 'carpeta Inicio';
+      const sys = platform === 'darwin' ? 'macOS (launchd)' : `Windows (${winHow})`;
       log(`${mode === 'install' ? 'Instalaría' : 'Desinstalaría'} el autoarranque en ${sys}${mode === 'install' ? `, widget: ${opts.widget}` : ''}.`);
       if (preview) log('Vista previa para otro sistema: las rutas, el usuario y node son de ejemplo.');
       for (const line of describePlan(steps)) log(`  ${line}`);
@@ -302,12 +359,13 @@ export function run(mode, argv, deps = {}) {
       return 0;
     }
 
-    const changed = executePlan(steps, effects, log);
+    const stats = {};
+    const changed = executePlan(steps, effects, log, stats);
     if (mode === 'uninstall' && changed === 0) {
       log('No había autoarranque de claude-light instalado. Nada que hacer.');
       return 0;
     }
-    for (const line of summary(mode, { platform, opts, repoDir: ctx.repoDir, uid: ctx.uid })) log(line);
+    for (const line of summary(mode, { platform, opts, repoDir: ctx.repoDir, uid: ctx.uid, stats })) log(line);
     for (const line of warning) log(line);
     return 0;
   } catch (err) {

@@ -194,7 +194,10 @@ comando):
    curl.exe "http://127.0.0.1:7777/state?project=mi%20proyecto"   # lo mismo que mira la luz
    ```
 
-5. Verificá a mano:
+5. Verificá a mano (en Windows 11, 2026-12-04, ya se comprobó que el script corre
+   de verdad, los cuatro colores, el atenuado, la reconexión y que los clics
+   atraviesan la ventana; siguen pendientes el menú de la bandeja, un clic real y
+   un inicio de sesión real):
    - la ventana es un círculo (sin recuadro alrededor) y los clics la atraviesan;
    - no aparece en la barra de tareas ni en Alt+Tab, y no toma el foco;
    - queda encima de las demás ventanas;
@@ -224,7 +227,8 @@ lo creaste. AutoHotkey se desinstala desde Configuración → Aplicaciones.
 - En Mac no hay tooltip (la luz no recibe el ratón); `claudeLight.status()` da
   la misma información. En Windows está en el ícono de la bandeja.
 - En Windows el círculo es un recorte de la ventana: no tiene halo y el borde no
-  tiene suavizado.
+  tiene suavizado. Sobre fondos claros el borde del círculo se ve escalonado,
+  porque `WinSetRegion` recorta sin antialiasing.
 - Solo la pantalla principal.
 
 ## Tests

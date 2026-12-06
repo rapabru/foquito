@@ -5,12 +5,14 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { run, volatileNode } from '../autostart-cli.js';
 import { realEffects } from '../autostart-effects.js';
-import { electronBinary, LABELS, TASK_NAMES } from '../autostart-plan.js';
+import { electronBinary, LABELS, TASK_NAMES, LIST_PROCESSES_SCRIPT } from '../autostart-plan.js';
 
 // Sistema simulado: archivos en memoria, launchd y el Programador de tareas de
 // juguete. Nada de esto toca el disco ni corre comandos de verdad.
-function fakeSystem({ files = [], failCommands = [] } = {}) {
+// processes: [{ ProcessId, Name, CommandLine }] que ve PowerShell; Stop-Process los saca.
+function fakeSystem({ files = [], failCommands = [], processes = [] } = {}) {
   const fs = new Map(files.map((f) => [f, { content: '' }]));
+  const procs = new Map(processes.map((p) => [p.ProcessId, p]));
   const dirs = new Set();
   const loaded = new Set(); // launchd: labels cargados
   const tasks = new Map(); // schtasks: nombre → xml
@@ -51,6 +53,17 @@ function fakeSystem({ files = [], failCommands = [] } = {}) {
     }
   }
 
+  function powershell(args) {
+    const script = args.at(-1);
+    if (script === LIST_PROCESSES_SCRIPT) return { status: 0, stdout: `${Buffer.from(JSON.stringify([...procs.values()])).toString('base64')}\r\n` };
+    const stop = /^Stop-Process -Force -Id ([\d,]+)$/.exec(script);
+    if (!stop) return { status: 1 };
+    const ids = stop[1].split(',').map(Number);
+    const missing = ids.filter((id) => !procs.has(id));
+    for (const id of ids) procs.delete(id);
+    return missing.length ? { status: 1, stderr: `Stop-Process : no hay proceso con el id ${missing[0]}` } : { status: 0 };
+  }
+
   const effects = {
     exists: (p) => fs.has(p) || dirs.has(p),
     mkdir: (p) => {
@@ -75,13 +88,15 @@ function fakeSystem({ files = [], failCommands = [] } = {}) {
     sleep: () => {},
     run: (cmd, args) => {
       calls.push(['run', cmd, ...args]);
-      let status = fails(cmd, args) ? 1 : cmd === 'launchctl' ? launchctl(args) : cmd === 'schtasks' ? schtasks(args) : 1;
+      if (fails(cmd, args)) return { status: 1, stdout: '', stderr: 'error simulado (1)' };
+      if (cmd === 'powershell.exe') return { stdout: '', stderr: '', ...powershell(args) };
+      const status = cmd === 'launchctl' ? launchctl(args) : cmd === 'schtasks' ? schtasks(args) : 1;
       return { status, stdout: '', stderr: status ? `error simulado (${status})` : '' };
     },
     spawnDetached: (cmd, args) => calls.push(['spawn', cmd, ...args]),
   };
   const io = { log: (m) => out.push(m), error: (m) => out.push(`ERR ${m}`) };
-  return { fs, dirs, loaded, tasks, calls, out, effects, io };
+  return { fs, dirs, loaded, tasks, procs, calls, out, effects, io };
 }
 
 const MAC = { platform: 'darwin', home: '/Users/ana', uid: 501, repoDir: '/Users/ana/mis proyectos/claude-light', nodePath: '/usr/local/bin/node', env: {} };
@@ -333,7 +348,18 @@ test('efectos reales en un home temporal: escribe, es idempotente y borra solo l
     const repoDir = path.join(root, 'repo & <luz>'.replace(host === 'win32' ? /[<>]/g : /$^/, ''));
     mkdirSync(home, { recursive: true });
     const sim = fakeSystem();
-    const effects = { ...realEffects, run: sim.effects.run, spawnDetached: sim.effects.spawnDetached, sleep: () => {} };
+    function powershell(args) {
+    const script = args.at(-1);
+    if (script === LIST_PROCESSES_SCRIPT) return { status: 0, stdout: `${Buffer.from(JSON.stringify([...procs.values()])).toString('base64')}\r\n` };
+    const stop = /^Stop-Process -Force -Id ([\d,]+)$/.exec(script);
+    if (!stop) return { status: 1 };
+    const ids = stop[1].split(',').map(Number);
+    const missing = ids.filter((id) => !procs.has(id));
+    for (const id of ids) procs.delete(id);
+    return missing.length ? { status: 1, stderr: `Stop-Process : no hay proceso con el id ${missing[0]}` } : { status: 0 };
+  }
+
+  const effects = { ...realEffects, run: sim.effects.run, spawnDetached: sim.effects.spawnDetached, sleep: () => {} };
     const env = { USERNAME: 'ana', USERDOMAIN: 'PC', LOCALAPPDATA: path.join(home, 'AppData', 'Local'), APPDATA: path.join(home, 'AppData', 'Roaming') };
     const base = { platform: host, home, uid: 501, repoDir, nodePath: process.execPath, env, effects, ...sim.io };
     // en el simulador, bootstrap y /Create leen del mapa en memoria: lo reflejamos
@@ -363,4 +389,112 @@ test('efectos reales en un home temporal: escribe, es idempotente y borra solo l
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+// ---------------------------------------------------------------------------
+// Windows: desinstalar cierra el daemon y el widget que están corriendo
+
+const W = WIN.repoDir;
+const NODE = WIN.nodePath;
+const ELECTRON = electronBinary(W, 'win32');
+const RUNNING = [
+  { ProcessId: 4120, Name: 'node.exe', CommandLine: `"${NODE}" "${W}\\daemon\\index.js" --log-file "${W}\\logs\\daemon.log"` },
+  { ProcessId: 5012, Name: 'electron.exe', CommandLine: `"${ELECTRON}" "${W}\\widget-electron"` },
+  { ProcessId: 5013, Name: 'electron.exe', CommandLine: `"${ELECTRON}" --type=gpu-process` },
+  { ProcessId: 6000, Name: 'node.exe', CommandLine: `"${NODE}" "C:\\Users\\Ana Pérez\\mis proyectos\\claude-light-otro\\daemon\\index.js"` },
+  { ProcessId: 6001, Name: 'node.exe', CommandLine: `"${NODE}" "${W}\\installer\\uninstall-autostart.js"` },
+  { ProcessId: 6002, Name: 'node.exe', CommandLine: 'node C:\\Users\\Ana Pérez\\otra-app\\server.js' },
+];
+const isVbsRemoval = (c) => c[0] === 'remove' && c[1].endsWith('.vbs');
+const isStop = (c) => c[1] === 'powershell.exe' && c.at(-1).startsWith('Stop-Process');
+const isList = (c) => c[1] === 'powershell.exe' && c.at(-1) === LIST_PROCESSES_SCRIPT;
+
+for (const method of ['task', 'startup']) {
+  test(`Windows (${method}): desinstalar cierra el daemon y el widget de este repo antes de borrar los .vbs`, () => {
+    const sys = fakeSystem({ files: [ELECTRON], processes: RUNNING });
+    assert.equal(run('install', ['--widget', 'electron', '--method', method], deps(WIN, sys)), 0);
+    assert.ok(!sys.calls.some((c) => c[1] === 'powershell.exe'), 'instalar no cierra nada');
+    sys.calls.length = 0;
+    sys.out.length = 0;
+
+    assert.equal(run('uninstall', [], deps(WIN, sys)), 0);
+    assert.deepEqual([...sys.procs.keys()].sort(), [5013, 6000, 6001, 6002], 'solo se cerraron el daemon y el widget principal');
+    const stops = sys.calls.filter(isStop);
+    assert.deepEqual(stops.map((c) => c.at(-1)), ['Stop-Process -Force -Id 4120,5012']);
+
+    const list = sys.calls.findIndex(isList);
+    const stop = sys.calls.findIndex(isStop);
+    const removals = sys.calls.map((c, i) => [c, i]).filter(([c]) => isVbsRemoval(c));
+    assert.equal(removals.length, 2);
+    assert.ok(list !== -1 && list < stop);
+    for (const [, i] of removals) assert.ok(stop < i, 'se cierra antes de borrar el .vbs');
+    if (method === 'task') {
+      const end = sys.calls.findLastIndex((c) => c[2] === '/End');
+      assert.ok(end !== -1 && end < list, 'schtasks /End va primero');
+    }
+
+    const out = sys.out.join('\n');
+    assert.match(out, /cerrado +daemon \(node\.exe, PID 4120\)/);
+    assert.match(out, /cerrado +widget \(electron\.exe, PID 5012\)/);
+    assert.match(out, /aunque lo hubieras abierto a mano/);
+    assert.doesNotMatch(out, /cerrar sesión/);
+    assert.deepEqual(snapshot(sys).files, { [ELECTRON]: '' });
+    assert.deepEqual(snapshot(sys).tasks, {});
+  });
+}
+
+test('Windows: desinstalar sin nada corriendo lo dice y no corre Stop-Process', () => {
+  const sys = fakeSystem({ processes: [RUNNING[3], RUNNING[5]] });
+  assert.equal(run('install', [], deps(WIN, sys)), 0);
+  assert.equal(run('uninstall', [], deps(WIN, sys)), 0);
+  assert.ok(!sys.calls.some(isStop));
+  assert.equal(sys.procs.size, 2);
+  const out = sys.out.join('\n');
+  assert.match(out, /no había daemon ni widget de este repo corriendo/);
+  assert.match(sys.out.at(-1), /quitado/);
+});
+
+test('Windows: si PowerShell falla, avisa y la desinstalación sigue', () => {
+  const sys = fakeSystem({ processes: RUNNING, failCommands: [(cmd) => cmd === 'powershell.exe'] });
+  assert.equal(run('install', ['--method', 'startup'], deps(WIN, sys)), 0);
+  assert.equal(run('uninstall', [], deps(WIN, sys)), 0);
+  assert.deepEqual(snapshot(sys).files, {});
+  assert.equal(sys.procs.size, RUNNING.length);
+  const out = sys.out.join('\n');
+  assert.match(out, /aviso +no se pudo ver si el daemon o el widget siguen abiertos \(error simulado/);
+  assert.match(out, /Autoarranque de claude-light quitado/);
+  assert.match(sys.out.at(-1), /docs\/autostart\.md/);
+
+  const broken = fakeSystem({ processes: RUNNING, failCommands: [(cmd, args) => cmd === 'powershell.exe' && args.at(-1).startsWith('Stop-Process')] });
+  assert.equal(run('install', [], deps(WIN, broken)), 0);
+  assert.equal(run('uninstall', [], deps(WIN, broken)), 0);
+  assert.deepEqual(snapshot(broken).files, {});
+  assert.match(broken.out.join('\n'), /aviso +no se pudo cerrar alguno de: daemon \(node\.exe, PID 4120\), widget \(electron\.exe, PID 5012\)/);
+});
+
+test('Windows: sin autoarranque instalado no cierra nada, aunque el daemon esté abierto', () => {
+  const sys = fakeSystem({ processes: RUNNING });
+  assert.equal(run('uninstall', [], deps(WIN, sys)), 0);
+  assert.ok(!sys.calls.some((c) => c[1] === 'powershell.exe'));
+  assert.equal(sys.procs.size, RUNNING.length);
+  assert.match(sys.out.at(-1), /Nada que hacer/);
+});
+
+test('macOS: desinstalar no usa PowerShell', () => {
+  const sys = fakeSystem({ processes: RUNNING });
+  assert.equal(run('install', [], deps(MAC, sys)), 0);
+  assert.equal(run('uninstall', [], deps(MAC, sys)), 0);
+  assert.ok(!sys.calls.some((c) => c[1] === 'powershell.exe'));
+});
+
+test('--dry-run de desinstalar en Windows muestra el cierre antes de borrar los .vbs, sin correrlo', () => {
+  const sys = fakeSystem({ processes: RUNNING });
+  assert.equal(run('uninstall', ['--dry-run'], deps(WIN, sys)), 0);
+  assert.deepEqual(sys.calls, []);
+  const lines = sys.out;
+  assert.match(lines[0], /Windows \(tarea programada y carpeta Inicio\)/);
+  const stop = lines.findIndex((l) => /^ +cerrar +daemon y widget/.test(l));
+  const firstVbs = lines.findIndex((l) => /^ +borrar +.*\.vbs \(si existe\)$/.test(l));
+  assert.ok(stop !== -1 && stop < firstVbs);
+  assert.equal(sys.procs.size, RUNNING.length);
 });

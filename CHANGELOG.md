@@ -6,6 +6,16 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- `uninstall-autostart` on Windows now closes the daemon and the Electron widget
+  that are running, as `launchctl bootout` does on macOS. Before, they kept
+  running (each with its `cmd.exe`) until you logged out. It ends the tasks,
+  closes the `node.exe` and `electron.exe` processes whose command line has this
+  repo's `daemon\index.js` or `widget-electron` (also ones started by hand), and
+  deletes the `.vbs` launchers right away so they do not start them again. The
+  output says what it closed; if PowerShell fails, it warns and the uninstall
+  goes on.
+
 ## [0.3.0] - 2026-12-04
 
 ### Added

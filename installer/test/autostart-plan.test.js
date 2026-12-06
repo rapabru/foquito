@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import {
@@ -20,6 +20,11 @@ import {
   DAEMON_OUTPUT_LOG,
   LABELS,
   THROTTLE_SECONDS,
+  LIST_PROCESSES_SCRIPT,
+  POWERSHELL,
+  parseProcessList,
+  processesToStop,
+  stopProcessesCommand,
 } from '../autostart-plan.js';
 
 const MAC_REPO = '/Users/ana/mis proyectos/R&D <luz>/claude-light';
@@ -202,4 +207,170 @@ test('sistemas no soportados', () => {
 test('los nombres de los archivos del plan no dependen del sistema donde corren los tests', () => {
   const steps = buildUninstallPlan({ platform: 'win32', repoDir: WIN_REPO, home: 'C:\\Users\\Ana Pérez', env: {} });
   for (const s of steps.filter((x) => x.kind === 'remove')) assert.ok(s.path.startsWith('C:\\Users\\Ana Pérez\\AppData\\'), s.path);
+});
+
+// ---------------------------------------------------------------------------
+// Cierre del daemon y el widget al desinstalar en Windows
+
+const ANA_REPO = 'C:\\Users\\ana\\claude-light';
+const proc = (ProcessId, Name, CommandLine) => ({ ProcessId, Name, CommandLine });
+const pids = (list, repo = ANA_REPO) => processesToStop(list, repo).map((t) => t.pid);
+
+test('processesToStop agarra el daemon y el widget de este repo, con cualquier forma de ruta', () => {
+  const list = [
+    proc(11, 'node.exe', `"C:\\Program Files\\nodejs\\node.exe" "${ANA_REPO}\\daemon\\index.js" --log-file "${ANA_REPO}\\logs\\daemon.log"`),
+    proc(12, 'node.exe', 'node c:/users/ana/claude-light/daemon/index.js'),
+    proc(13, 'Node.exe', 'node.exe C:\\USERS\\ANA\\CLAUDE-LIGHT\\DAEMON\\INDEX.JS --dry-run'),
+    proc(21, 'electron.exe', `"${ANA_REPO}\\widget-electron\\node_modules\\electron\\dist\\electron.exe" "${ANA_REPO}\\widget-electron"`),
+    // npm run widget: electron .
+    proc(22, 'electron.exe', 'c:/Users/ana/claude-light/widget-electron/node_modules/electron/dist/electron.exe .'),
+  ];
+  assert.deepEqual(processesToStop(list, ANA_REPO), [
+    { component: 'daemon', pid: 11, name: 'node.exe' },
+    { component: 'daemon', pid: 12, name: 'node.exe' },
+    { component: 'daemon', pid: 13, name: 'Node.exe' },
+    { component: 'widget', pid: 21, name: 'electron.exe' },
+    { component: 'widget', pid: 22, name: 'electron.exe' },
+  ]);
+  assert.deepEqual(pids(list, `${ANA_REPO}\\`), [11, 12, 13, 21, 22], 'la ruta del repo con barra final');
+  assert.deepEqual(pids(list, 'c:/users/ana/claude-light'), [11, 12, 13, 21, 22], 'la ruta del repo con barras normales');
+});
+
+test('processesToStop no agarra otros repos, otros node ni otros procesos del mismo repo', () => {
+  const other = 'C:\\Users\\ana\\claude-light-otro';
+  const list = [
+    proc(1, 'node.exe', `"C:\\Program Files\\nodejs\\node.exe" "${other}\\daemon\\index.js" --log-file "${other}\\logs\\daemon.log"`),
+    proc(2, 'electron.exe', `"${other}\\widget-electron\\node_modules\\electron\\dist\\electron.exe" "${other}\\widget-electron"`),
+    proc(3, 'node.exe', 'C:\\Users\\ana\\claude-light2\\daemon\\index.js'),
+    proc(4, 'node.exe', 'D:\\Users\\ana\\claude-light\\daemon\\index.js'),
+    proc(5, 'node.exe', 'node C:\\Users\\ana\\otra-app\\server.js'),
+    proc(6, 'node.exe', '"C:\\Program Files\\nodejs\\node.exe" "C:\\Program Files\\nodejs\\node_modules\\npm\\bin\\npm-cli.js" run uninstall-autostart'),
+    proc(7, 'node.exe', `node "${ANA_REPO}\\installer\\install-hooks.js"`),
+    proc(8, 'node.exe', `node "${ANA_REPO}\\installer\\uninstall-autostart.js"`),
+    proc(9, 'node.exe', `node "${ANA_REPO}\\daemon\\test\\server.test.js"`),
+    proc(10, 'node.exe', `node "${ANA_REPO}\\daemon\\index.js.bak"`),
+    // npm run widget: el node que corre el cli.js de Electron, y npm instalando en widget-electron
+    proc(14, 'node.exe', `node "${ANA_REPO}\\widget-electron\\node_modules\\electron\\cli.js" .`),
+    proc(15, 'node.exe', `node npm-cli.js --prefix "${ANA_REPO}\\widget-electron" install`),
+    // nombre cruzado: electron con el daemon, node con el widget
+    proc(16, 'electron.exe', `electron.exe "${ANA_REPO}\\daemon\\index.js"`),
+    // subprocesos de Electron: se cierran con el principal
+    proc(17, 'electron.exe', `"${ANA_REPO}\\widget-electron\\node_modules\\electron\\dist\\electron.exe" --type=renderer --user-data-dir="C:\\x"`),
+    proc(18, 'electron.exe', '"C:\\Program Files\\Otra App\\electron.exe" C:\\Users\\ana\\claude-light-widget-electron'),
+    // un node relativo del mismo repo (npm start) no lleva la ruta del repo
+    proc(19, 'node.exe', 'node daemon/index.js'),
+    proc(20, 'node.exe', null),
+    proc(23, 'node.exe', ''),
+    proc(undefined, 'node.exe', `node "${ANA_REPO}\\daemon\\index.js"`),
+    proc(24, 'cmd.exe', `cmd.exe /d /s /c ""node.exe" "${ANA_REPO}\\daemon\\index.js" >> "${ANA_REPO}\\logs\\daemon-salida.log" 2>&1"`),
+    proc(25, 'wscript.exe', 'wscript.exe //B //Nologo "C:\\Users\\ana\\AppData\\Local\\claude-light\\autostart\\daemon.vbs"'),
+  ];
+  assert.deepEqual(pids(list), []);
+  assert.deepEqual(pids(list, other), [1, 2], 'y los del otro repo sí, con su ruta');
+});
+
+test('processesToStop compara la ruta como texto: espacios, apóstrofes, corchetes y asteriscos no son comodines', () => {
+  const repo = "C:\\Users\\Ana Pérez\\mis proyectos [v2]\\l'luz * 2\\claude-light";
+  const daemon = proc(1, 'node.exe', `"C:\\Program Files\\nodejs\\node.exe" "${repo}\\daemon\\index.js"`);
+  const lookalike = proc(2, 'node.exe', '"C:\\Program Files\\nodejs\\node.exe" "C:\\Users\\Ana Pérez\\mis proyectos v\\l\'luz x 2\\claude-light\\daemon\\index.js"');
+  assert.deepEqual(pids([daemon, lookalike], repo), [1]);
+  assert.deepEqual(pids([daemon], 'C:\\Users\\Ana Pérez\\mis proyectos [v2]\\l\'luz ? 2\\claude-light'), []);
+});
+
+test('parseProcessList lee el JSON en base64 (lista, un solo objeto, vacío, con BOM)', () => {
+  const b64 = (v) => Buffer.from(v, 'utf8').toString('base64');
+  const one = { ProcessId: 7, Name: 'node.exe', CommandLine: 'C:\\Users\\José\\x.js' };
+  assert.deepEqual(parseProcessList(`${b64(JSON.stringify([one]))}\r\n`), [one]);
+  assert.deepEqual(parseProcessList(b64(JSON.stringify(one))), [one]);
+  assert.deepEqual(parseProcessList(b64('[]')), []);
+  assert.deepEqual(parseProcessList(b64('null')), []);
+  assert.deepEqual(parseProcessList(''), []);
+  assert.deepEqual(parseProcessList(b64(`\uFEFF${JSON.stringify([one])}`)), [one]);
+  assert.throws(() => parseProcessList(b64('no es json')));
+});
+
+test('comandos de PowerShell: sin shell, un solo argumento sin comillas dobles y solo PIDs numéricos', () => {
+  assert.ok(!LIST_PROCESSES_SCRIPT.includes('"'), 'pasa intacto como un argumento');
+  assert.match(LIST_PROCESSES_SCRIPT, /Get-CimInstance -ClassName Win32_Process/);
+  assert.match(LIST_PROCESSES_SCRIPT, /ToBase64String/);
+  assert.deepEqual(stopProcessesCommand([11, 21]), {
+    cmd: POWERSHELL,
+    args: ['-NoProfile', '-NonInteractive', '-Command', 'Stop-Process -Force -Id 11,21'],
+  });
+  for (const bad of [0, -1, 1.5, NaN, '12; Remove-Item x']) assert.throws(() => stopProcessesCommand([bad]), /PID inválido/);
+});
+
+const WIN_PLAN = { platform: 'win32', repoDir: WIN_REPO, nodePath: WIN_NODE, home: 'C:\\Users\\Ana Pérez', env: WIN_ENV };
+
+test('desinstalar en Windows: cierra después de schtasks /End y antes de borrar los .vbs de los dos métodos', () => {
+  const steps = buildUninstallPlan(WIN_PLAN);
+  const stops = steps.filter((s) => s.kind === 'stop');
+  assert.equal(stops.length, 1);
+  const stop = steps.indexOf(stops[0]);
+  assert.equal(stops[0].repoDir, WIN_REPO);
+  assert.deepEqual(stops[0].list, { cmd: POWERSHELL, args: ['-NoProfile', '-NonInteractive', '-Command', LIST_PROCESSES_SCRIPT] });
+
+  const vbs = steps.map((s, i) => [s, i]).filter(([s]) => s.kind === 'remove' && s.path.endsWith('.vbs'));
+  const vbsPaths = vbs.map(([s]) => s.path);
+  for (const c of ['daemon', 'widget']) {
+    assert.ok(vbsPaths.includes(`C:\\Users\\Ana Pérez\\AppData\\Local\\claude-light\\autostart\\${c}.vbs`), `método task: ${c}`);
+    assert.ok(vbsPaths.some((p) => p.endsWith(`\\Startup\\claude-light-${c}.vbs`)), `método startup: ${c}`);
+  }
+  for (const [, i] of vbs) assert.ok(stop < i, 'el cierre va antes de borrar cada .vbs');
+
+  const at = (verb) => steps.map((s, i) => [s, i]).filter(([s]) => s.kind === 'run' && s.args[0] === verb).map(([, i]) => i);
+  assert.equal(at('/End').length, 2);
+  for (const i of at('/End')) assert.ok(i < stop, 'schtasks /End va antes');
+  for (const i of at('/Delete')) assert.ok(i > Math.max(...vbs.map(([, j]) => j)), 'los .vbs se borran antes de schtasks /Delete');
+  assert.deepEqual(stops[0].onlyIf, { anyExists: vbsPaths });
+});
+
+test('el cierre de procesos no está al instalar ni en macOS', () => {
+  for (const method of ['task', 'startup']) {
+    for (const widget of ['none', 'electron']) {
+      assert.ok(!buildInstallPlan({ ...WIN_PLAN, method, widget }).some((s) => s.kind === 'stop'), `install ${method} ${widget}`);
+    }
+  }
+  const mac = { platform: 'darwin', repoDir: MAC_REPO, nodePath: MAC_NODE, home: '/Users/ana', uid: 501 };
+  assert.ok(!buildInstallPlan({ ...mac, widget: 'electron' }).some((s) => s.kind === 'stop'));
+  assert.ok(!buildUninstallPlan(mac).some((s) => s.kind === 'stop'));
+});
+
+test('describePlan muestra el cierre: qué busca, cuáles cierra y con qué', () => {
+  const text = describePlan(buildUninstallPlan(WIN_PLAN)).join('\n');
+  assert.match(text, /^cerrar +daemon y widget de este repo que estén corriendo \(solo si existe alguno de los lanzadores \.vbs\)/m);
+  assert.ok(text.includes(`node.exe con ${WIN_REPO}\\daemon\\index.js y electron.exe con ${WIN_REPO}\\widget-electron`));
+  assert.match(text, /buscar: +powershell\.exe -NoProfile -NonInteractive -Command "\$ErrorActionPreference/);
+  assert.match(text, /cerrar con: +powershell\.exe -NoProfile -NonInteractive -Command "Stop-Process -Force -Id <PID>,…"/);
+  assert.ok(text.indexOf('cerrar ') < text.indexOf('daemon.vbs (si existe)'));
+});
+
+// Con PowerShell de verdad (solo Windows): un node que imita al daemon desde un
+// repo temporal con espacios, apóstrofe y corchetes. Solo cierra ese proceso.
+test('Windows real: la lista de PowerShell encuentra el daemon de un repo de prueba y lo cierra', { skip: process.platform === 'win32' ? false : 'solo Windows', timeout: 60_000 }, async () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'claude-light-stop-'));
+  const repo = path.join(root, "mis proyectos [v2] l'luz", 'claude-light');
+  mkdirSync(path.join(repo, 'daemon'), { recursive: true });
+  writeFileSync(path.join(repo, 'daemon', 'index.js'), 'setInterval(() => {}, 1000);\n');
+  const child = spawn(process.execPath, [path.join(repo, 'daemon', 'index.js')], { stdio: 'ignore', windowsHide: true });
+  const exited = new Promise((resolve) => child.once('exit', resolve));
+  try {
+    await new Promise((resolve, reject) => {
+      child.once('spawn', resolve);
+      child.once('error', reject);
+    });
+    const listed = spawnSync(POWERSHELL, ['-NoProfile', '-NonInteractive', '-Command', LIST_PROCESSES_SCRIPT], { encoding: 'utf8', windowsHide: true, timeout: 30_000 });
+    assert.equal(listed.status, 0, listed.stderr);
+    const all = parseProcessList(listed.stdout);
+    assert.ok(all.some((p) => p.ProcessId === process.pid), 'el propio proceso de los tests aparece en la lista');
+    assert.deepEqual(processesToStop(all, repo), [{ component: 'daemon', pid: child.pid, name: 'node.exe' }]);
+
+    const kill = stopProcessesCommand([child.pid]);
+    const stopped = spawnSync(kill.cmd, kill.args, { encoding: 'utf8', windowsHide: true, timeout: 30_000 });
+    assert.equal(stopped.status, 0, stopped.stderr);
+    await exited;
+  } finally {
+    if (child.exitCode === null && child.signalCode === null) child.kill();
+    rmSync(root, { recursive: true, force: true });
+  }
 });

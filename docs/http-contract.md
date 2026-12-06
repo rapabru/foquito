@@ -144,4 +144,4 @@ Cualquier otra ruta → `404` JSON `{ "error": "not_found" }`.
 - Una sesión en `working` sin eventos durante `staleWorkingMs` (10 min) pasa a
   `idle`. Hace falta porque **`Stop` no se dispara si interrumpes con Esc**, y
   sin esto la luz se quedaría azul para siempre. Los `PostToolUse` hacen de latido
-  mientras Claude trabaja de verdad.
+  mientras la sesión trabaja de verdad.
