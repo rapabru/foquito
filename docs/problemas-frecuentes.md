@@ -435,7 +435,8 @@ daemon o no hay widget.
    ```
 
    Con este método, mira `shell:startup` y **Administrador de tareas → Inicio**.
-   No reintenta si el proceso muere.
+   Reintenta igual que la tarea: si el proceso muere con error, lo vuelve a lanzar
+   a los 30 s, y se rinde tras 5 fallos rápidos seguidos.
 4. Una ruta del repo o de node con `%` o comillas no se admite: el comando se
    detiene con un mensaje claro.
 5. El lanzador usa `wscript.exe` (VBScript). Si tu Windows no lo tiene, ninguno de
@@ -450,3 +451,10 @@ arranca `install-autostart`: cada uno tiene su propio mecanismo (mira
 widget que estén corriendo, también en Windows (ahí cierra los de este repo aunque
 los hayas abierto a mano). Si el propio comando falla, la sección «Desinstalar a
 mano» de [Arranque automático](autostart.md) explica cómo quitar todo.
+
+Si `npm run install-autostart` o `npm run uninstall-autostart` termina con
+`ENOENT: no such file or directory, open '…\package.json'`, lo corriste fuera de
+la carpeta del repo: el error es de npm, que no encuentra el `package.json`. Entra
+con `cd` a la carpeta del repo y repítelo. Los comandos de «Desinstalar a mano»
+tampoco sirven en Git Bash: convierte `/Delete` en una ruta (`schtasks` responde
+«Argumento u opción no válido») y `del` no existe. Córrelos en `cmd.exe`.

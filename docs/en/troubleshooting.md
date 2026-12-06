@@ -444,8 +444,9 @@ daemon or no widget.
    npm run install-autostart -- --method startup
    ```
 
-   With this method, check `shell:startup` and **Task Manager → Startup**. It does
-   not retry if the process dies.
+   With this method, check `shell:startup` and **Task Manager → Startup**. It
+   retries like the task: if the process dies with an error, it starts it again
+   after 30 s, and gives up after 5 quick failures in a row.
 4. A repo or node path with `%` or quotes is not supported: the command stops
    with a clear message.
 5. The launcher uses `wscript.exe` (VBScript). If your Windows does not have it,
@@ -460,3 +461,10 @@ started by `install-autostart`: each has its own mechanism (see
 widget if they are running, on Windows too (there it closes this repo's ones even
 if you started them by hand). If the command itself fails, the "Uninstall by hand"
 section of [Start at login](autostart.md) shows how to remove everything.
+
+If `npm run install-autostart` or `npm run uninstall-autostart` ends with
+`ENOENT: no such file or directory, open '…\package.json'`, you ran it outside
+the repo folder: the error comes from npm, which cannot find `package.json`. `cd`
+into the repo folder and run it again. The "Uninstall by hand" commands do not
+work in Git Bash either: it turns `/Delete` into a path (`schtasks` answers
+"Invalid argument/option") and `del` does not exist. Run them in `cmd.exe`.
