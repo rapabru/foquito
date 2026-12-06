@@ -73,7 +73,9 @@ A `config.json` with broken JSON still stops the daemon from starting, as before
 
 Colours are resolved like this: those in `config.colors` (global), overridden by
 the adapter's own `colors`. `#rgb` and `#rrggbb` are accepted (and with alpha,
-which is ignored).
+which is ignored). The Electron widget can override these colours from its
+**Colours** menu, but only in that widget and its icon: the hardware keeps the
+ones in `config.json`.
 
 ### `--dry-run` and `--config`
 

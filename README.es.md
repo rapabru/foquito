@@ -282,7 +282,7 @@ versiona, porque puede contener IPs o tokens de tu red.
 | `sessionTimeoutMs` | `1800000` | se olvida una sesión que lleva este tiempo sin dar señales |
 | `staleWorkingMs` | `600000` | descarta un `working` que nunca terminó |
 | `idlePromptIsWaiting` | `false` | tomar el recordatorio de inactividad como `waiting` |
-| `colors` | los de las imágenes | un color por estado |
+| `colors` | los de las imágenes | un color por estado (el widget Electron puede pisarlos desde su menú **Colores**, solo en ese widget y su ícono) |
 | `adapters` | ninguno | luces de hardware |
 | `logFile` | `null` (consola) | escribe el log en este archivo, con rotación por tamaño; relativo a `config.json`. `--log-file <ruta>` gana |
 | `logMaxBytes` | `1048576` | rota el archivo de log al pasar este tamaño (1 MB) |

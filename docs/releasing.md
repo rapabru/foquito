@@ -14,6 +14,14 @@
    con `package.json` y crea el release de GitHub con las notas de esa sección
    del changelog. GitHub adjunta solo el código fuente (zip y tar.gz).
 
+Para correr el CI en una rama que todavía no tiene PR, el workflow admite
+disparo manual:
+
+```
+gh workflow run ci.yml --ref <rama>
+gh run watch
+```
+
 Antes de etiquetar, revisar que no entre nada privado: `config.json` y `logs/`
 están ignorados; los archivos locales del editor o de herramientas van en
 `.git/info/exclude`, no en `.gitignore`.
