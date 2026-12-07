@@ -66,7 +66,7 @@ widget-native/mac/   opción B: Hammerspoon
 widget-native/win/   opción B: AutoHotkey v2
 installer/           instaladores de los hooks y del arranque automático
 scripts/             hardware falso para probar
-docs/                contrato HTTP, hooks, hardware, arranque automático
+docs/                contrato HTTP, hooks, hardware, arranque automático (en inglés, en docs/en/)
 ```
 
 ## Requisitos
@@ -305,7 +305,8 @@ El daemon escucha solo en `127.0.0.1`.
 | `GET /widget` | la luz como página HTML (`?size=`, `?project=`) |
 | `GET /health` | para saber si está vivo |
 
-Contrato completo: [docs/http-contract.md](docs/http-contract.md).
+Contrato completo: [docs/http-contract.md](docs/http-contract.md). Cómo se traducen
+los hooks en estados: [docs/hooks-reference.md](docs/hooks-reference.md).
 
 ## Seguridad y privacidad
 
