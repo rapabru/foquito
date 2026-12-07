@@ -67,7 +67,7 @@ widget-native/mac/   option B: Hammerspoon
 widget-native/win/   option B: AutoHotkey v2
 installer/           hooks and start-at-login installers
 scripts/             fake hardware for testing
-docs/                HTTP contract, hooks, hardware, start at login (in Spanish)
+docs/                HTTP contract, hooks, hardware, start at login (English in docs/en/)
 ```
 
 ## Requirements
@@ -180,6 +180,11 @@ CLAUDE_LIGHT_PORT=7790 node daemon/index.js
 cd widget-electron
 CLAUDE_LIGHT_PORT=7790 npx electron . --user-data-dir=/tmp/claude-light-test
 ```
+
+On Windows 11 (2026-12-04) it was checked and works, including start at login
+with this widget. Still to check by hand: the tray menu, a real click and a real
+session start, plus the Display submenu with two monitors and that it stays on
+top of a full-screen video.
 
 ## Native widgets (Hammerspoon / AutoHotkey)
 

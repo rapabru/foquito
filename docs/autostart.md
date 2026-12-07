@@ -194,9 +194,9 @@ imita: antes de lanzar el `.vbs` se fija con PowerShell si ya hay un
 Si lo hay, escribe el `.vbs` nuevo pero no lanza otro, y la salida dice «ya
 estaba corriendo; lo nuevo vale desde el próximo inicio de sesión». El que corre
 sigue con la línea de comandos que leyó al arrancar: para usar ya lo nuevo (otro
-`--node`, por ejemplo), cerrá sesión y volvé a entrar, o desinstalá, esperá medio
+`--node`, por ejemplo), cierra sesión y vuelve a entrar, o desinstala, espera medio
 minuto (lo que tarda el lanzador viejo en ver que su `.vbs` ya no está y
-terminar) y volvé a instalar. Si PowerShell falla, avisa y lo lanza igual. Sin
+terminar) y vuelve a instalar. Si PowerShell falla, avisa y lo lanza igual. Sin
 este chequeo, instalar dos veces seguidas dejaba dos lanzadores: el segundo no
 arrancaba nada útil y se rendía solo a los dos minutos y medio.
 
