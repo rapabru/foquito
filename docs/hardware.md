@@ -69,6 +69,8 @@ igual. Un `config.json` con JSON roto sigue impidiendo el arranque, como antes.
 
 Los colores se resuelven así: los de `config.colors` (globales), pisados por los
 `colors` del adaptador. Se aceptan `#rgb`, `#rrggbb` (y con alfa, que se ignora).
+El widget Electron puede pisar estos colores desde su menú **Colores**, pero solo
+en ese widget y en su ícono: el hardware sigue con los de `config.json`.
 
 ### `--dry-run` y `--config`
 

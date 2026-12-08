@@ -188,6 +188,18 @@ Windows los ejecuta con `wscript` al iniciar sesión. No usa el Programador de
 tareas, así que no necesita permisos de ningún tipo. Si el proceso muere con
 error, lo vuelve a lanzar el mismo `.vbs`, igual que con la tarea. Al instalar, el lanzador se ejecuta enseguida.
 
+La carpeta Inicio no tiene el `IgnoreNew` de la tarea, así que el instalador lo
+imita: antes de lanzar el `.vbs` se fija con PowerShell si ya hay un
+`wscript.exe` (o `cscript.exe`) corriendo ese mismo archivo, con su ruta completa.
+Si lo hay, escribe el `.vbs` nuevo pero no lanza otro, y la salida dice «ya
+estaba corriendo; lo nuevo vale desde el próximo inicio de sesión». El que corre
+sigue con la línea de comandos que leyó al arrancar: para usar ya lo nuevo (otro
+`--node`, por ejemplo), cierra sesión y vuelve a entrar, o desinstala, espera medio
+minuto (lo que tarda el lanzador viejo en ver que su `.vbs` ya no está y
+terminar) y vuelve a instalar. Si PowerShell falla, avisa y lo lanza igual. Sin
+este chequeo, instalar dos veces seguidas dejaba dos lanzadores: el segundo no
+arrancaba nada útil y se rendía solo a los dos minutos y medio.
+
 ### Limitaciones conocidas
 
 - Una ruta del repo o de node con `%` o comillas no se admite. `cmd.exe` no

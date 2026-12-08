@@ -67,7 +67,7 @@ widget-native/mac/   option B: Hammerspoon
 widget-native/win/   option B: AutoHotkey v2
 installer/           hooks and start-at-login installers
 scripts/             fake hardware for testing
-docs/                HTTP contract, hooks, hardware, start at login (in Spanish)
+docs/                HTTP contract, hooks, hardware, start at login (English in docs/en/)
 ```
 
 ## Requirements
@@ -181,6 +181,11 @@ cd widget-electron
 CLAUDE_LIGHT_PORT=7790 npx electron . --user-data-dir=/tmp/claude-light-test
 ```
 
+On Windows 11 (2026-12-04) it was checked and works, including start at login
+with this widget. Still to check by hand: the tray menu, a real click and a real
+session start, plus the Display submenu with two monitors and that it stays on
+top of a full-screen video.
+
 ## Native widgets (Hammerspoon / AutoHotkey)
 
 Lightweight alternatives that do not need Electron: a Hammerspoon script for
@@ -277,7 +282,7 @@ tracked by git, because it may hold IP addresses or tokens from your network.
 | `sessionTimeoutMs` | `1800000` | forget a session that has been silent this long |
 | `staleWorkingMs` | `600000` | drop a `working` that never finished |
 | `idlePromptIsWaiting` | `false` | treat the idle-prompt reminder as `waiting` |
-| `colors` | as in the pictures | one colour per state |
+| `colors` | as in the pictures | one colour per state (the Electron widget can override them from its **Colours** menu, only in that widget and its icon) |
 | `adapters` | none | hardware lights |
 | `logFile` | `null` (console) | write the log to this file, rotated by size; relative to `config.json`. `--log-file <path>` wins |
 | `logMaxBytes` | `1048576` | rotate the log file past this size (1 MB) |

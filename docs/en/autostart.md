@@ -202,6 +202,20 @@ the user's Startup folder
 use the Task Scheduler, so it needs no permissions of any kind. If the process
 dies with an error, the same `.vbs` starts it again, just as with the task. On install, the launcher runs right away.
 
+The Startup folder has no equivalent of the task's `IgnoreNew`, so the installer
+imitates it: before starting the `.vbs` it checks with PowerShell whether a
+`wscript.exe` (or `cscript.exe`) is already running that same file, by its full
+path. If one is, it writes the new `.vbs` but does not start another, and the
+output says "ya estaba corriendo; lo nuevo vale desde el próximo inicio de
+sesión" (it was already running; the new one takes effect at the next login).
+The running one keeps the command line it read when it started: to use the new
+one right away (another `--node`, for example), log out and back in, or
+uninstall, wait half a minute (the time the old launcher takes to notice its
+`.vbs` is gone and end) and install again. If PowerShell fails, it warns and
+starts it anyway. Without this check, installing twice in a row left two
+launchers: the second one started nothing useful and gave up on its own after
+about two and a half minutes.
+
 ### Known limitations
 
 - A repo or node path with `%` or quotes is not supported. `cmd.exe` does not let
