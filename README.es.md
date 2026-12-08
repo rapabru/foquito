@@ -261,7 +261,8 @@ En macOS usa agentes de `launchd` (`~/Library/LaunchAgents/local.claude-light.*.
 En Windows, una tarea programada al iniciar sesión, sin ventana de consola, o con
 `--method startup` un lanzador en la carpeta Inicio. Opciones: `--dry-run`
 (muestra archivos y comandos sin tocar nada), `--widget electron|none` (por
-defecto `none`) y `--node <ruta>`. El daemon escribe `logs/daemon.log` y lo
+defecto `none`), `--node <ruta>` y, en Windows, `--restart` (cierra lo que está
+corriendo y lanza lo nuevo ya, sin cerrar sesión). El daemon escribe `logs/daemon.log` y lo
 rota por tamaño (`--log-file`), errores incluidos; lo que falle antes de abrir
 ese log (node que no arranca, una opción mal escrita) va a
 `logs/daemon-salida.log`. El widget anota en `logs/widget.log`. Instálalo desde la carpeta donde va a quedar el repo, y
