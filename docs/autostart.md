@@ -19,6 +19,7 @@ npm run uninstall-autostart                        # quita todo lo instalado
 | `--widget electron\|none` | Arranca también el widget Electron. Por defecto `none`: qué widget usa cada uno lo decide el usuario. |
 | `--method task\|startup` | Solo Windows: tarea programada (por defecto) o lanzador en la carpeta Inicio. |
 | `--node <ruta>` | El `node` que se usa para el daemon. Por defecto, el que corre el comando. |
+| `--restart` | Solo Windows: cierra lo que está corriendo de cada componente pedido (primero el lanzador, después el daemon o el widget) y lanza lo nuevo, sin cerrar sesión. Mira [Aplicar un cambio sin cerrar sesión](#aplicar-un-cambio-sin-cerrar-sesión). En macOS no hace falta. |
 | `--dry-run` | Muestra cada archivo con su contenido y cada comando, sin escribir ni ejecutar nada. |
 | `--platform darwin\|win32` | Junto con `--dry-run`: vista previa para el otro sistema (con rutas de ejemplo). |
 | `-h`, `--help` | Ayuda. |
@@ -27,7 +28,8 @@ Reglas comunes:
 
 - **Instalar deja exactamente lo pedido.** Correrlo dos veces deja lo mismo. Si
   antes instalaste con `--widget electron` y ahora sin esa opción, quita el
-  arranque del widget. En Windows, cambiar de `--method` quita el del otro método.
+  arranque del widget. En Windows, cambiar de `--method` quita el del otro método
+  y, antes de lanzar el nuevo, cierra lo que corría con él.
 - **Desinstalar quita todo lo propio** (daemon y widget, y en Windows los dos
   métodos) y cierra el daemon y el widget que estén corriendo: en macOS lo hace
   `launchctl bootout`, y en Windows el propio comando (mira
@@ -86,7 +88,9 @@ Carga y descarga: `launchctl bootstrap gui/<uid> <plist>` y
 intentos, porque `bootout` termina de descargar el agente un instante después de
 volver. Si `bootstrap` sigue fallando, prueba con `launchctl load -w`, la interfaz
 anterior, que todavía funciona y resuelve el caso de un agente cargado a mano con
-`load`. Al desinstalar pasa lo mismo con `bootout` y `unload`.
+`load`. Al desinstalar pasa lo mismo con `bootout` y `unload`. Como reinstalar ya
+detiene y vuelve a arrancar el agente, el cambio vale en el momento: `--restart`
+se acepta, pero en macOS no cambia nada (la salida lo dice).
 
 Desde macOS 13 aparece la notificación «Se añadió un ítem en segundo plano» y el
 ítem queda en **Ajustes del Sistema → General → Ítems de inicio** (puede figurar
@@ -172,6 +176,8 @@ Por qué así:
 - `ExecutionTimeLimit = PT0S`: sin límite. Por defecto Windows detiene las tareas
   a las 72 horas.
 - `MultipleInstancesPolicy = IgnoreNew`: si ya está corriendo, no arranca otra.
+  Por eso, para aplicar un cambio ya, se reinstala con `--restart` (mira
+  [Aplicar un cambio sin cerrar sesión](#aplicar-un-cambio-sin-cerrar-sesión)).
 - No se detiene con la batería ni al salir de inactividad.
 - El `.vbs` y el `.xml` se escriben en UTF-16 con BOM, así funcionan rutas con
   acentos (`C:\Users\José\…`). Es además el formato en que el Programador de
@@ -192,13 +198,77 @@ La carpeta Inicio no tiene el `IgnoreNew` de la tarea, así que el instalador lo
 imita: antes de lanzar el `.vbs` se fija con PowerShell si ya hay un
 `wscript.exe` (o `cscript.exe`) corriendo ese mismo archivo, con su ruta completa.
 Si lo hay, escribe el `.vbs` nuevo pero no lanza otro, y la salida dice «ya
-estaba corriendo; lo nuevo vale desde el próximo inicio de sesión». El que corre
-sigue con la línea de comandos que leyó al arrancar: para usar ya lo nuevo (otro
-`--node`, por ejemplo), cierra sesión y vuelve a entrar, o desinstala, espera medio
-minuto (lo que tarda el lanzador viejo en ver que su `.vbs` ya no está y
-terminar) y vuelve a instalar. Si PowerShell falla, avisa y lo lanza igual. Sin
+estaba corriendo; lo nuevo vale desde el próximo inicio de sesión. Usá --restart
+para relanzarlo ahora». El que corre sigue con la línea de comandos que leyó al
+arrancar: para usar ya lo nuevo (otro `--node`, por ejemplo), vuelve a instalar
+con `--restart` (mira [Aplicar un cambio sin cerrar sesión](#aplicar-un-cambio-sin-cerrar-sesión)),
+o cierra sesión y vuelve a entrar. Si PowerShell falla, avisa y lo lanza igual. Sin
 este chequeo, instalar dos veces seguidas dejaba dos lanzadores: el segundo no
 arrancaba nada útil y se rendía solo a los dos minutos y medio.
+
+### Aplicar un cambio sin cerrar sesión
+
+Con los dos métodos, un lanzador que ya corre sigue con lo que leyó al arrancar:
+la tarea tiene `IgnoreNew` y el método `startup` lo imita. Para que un cambio
+(otro `--node`, `--widget electron`, una versión nueva del repo) valga ya, sin
+cerrar sesión, agrega `--restart`:
+
+```
+npm run install-autostart -- --restart
+npm run install-autostart -- --method startup --widget electron --restart
+```
+
+Para cada componente pedido, después de escribir los archivos nuevos y antes de
+lanzarlo:
+
+- **Método `startup`**: busca con PowerShell el `wscript.exe` (o `cscript.exe`)
+  que corre su `.vbs` y lo cierra; **después** cierra el `node.exe` del daemon (o
+  el `electron.exe` del widget) de este repo, y recién ahí lanza el `.vbs` nuevo.
+  El orden importa: si se cerrara primero el programa, el lanzador lo vería morir
+  con error y lo volvería a lanzar a los 30 s, con la línea de comandos vieja.
+- **Método `task`**: `schtasks /End` de la tarea (corta su `wscript.exe`), cierra
+  el programa de ese componente, que `/End` deja corriendo, y `schtasks /Run`.
+
+Si cerró algo, espera un segundo antes de lanzar: `Stop-Process` vuelve antes de
+que el proceso termine de morir, y un widget nuevo que todavía encuentra al viejo
+cede y sale sin que su lanzador lo reintente.
+
+La salida dice qué cerró y que lanzó lo nuevo. Con el método `startup`:
+
+```
+  cerrado   lanzador del daemon (wscript.exe, PID 3816)
+  cerrado   daemon (node.exe, PID 4120)
+  lanzado   wscript.exe //B //Nologo "C:\Users\ana\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup\claude-light-daemon.vbs"
+Autoarranque instalado (lanzador en la carpeta Inicio): daemon. Se lanzó ahora y arranca solo en cada inicio de sesión.
+Con --restart: se cerró lo que corría (arriba, «cerrado») y se lanzó lo nuevo.
+```
+
+Con el método `task`:
+
+```
+  ok        schtasks /End /TN claude-light-daemon
+  cerrado   daemon (node.exe, PID 4120)
+  ok        schtasks /Run /TN claude-light-daemon
+```
+
+Si no había nada corriendo, dice `no había lanzador ni daemon de este repo
+corriendo` y lanza igual. Si PowerShell no puede listar los procesos o no puede
+cerrar el daemon o el widget, lo avisa y lanza igual. Si no puede cerrar el
+lanzador, no cierra el programa (el lanzador lo volvería a lanzar) ni lanza otro:
+queda lo de antes y la salida termina con «No se pudo cerrar: ver el aviso de
+arriba». Como al desinstalar, se cierra el daemon o el widget de este repo aunque
+lo hayas abierto a mano.
+
+Sin `--restart` no se cierra lo que corre con el mismo método: si el lanzador ya
+corría, la salida termina con «Usá --restart para relanzarlo ahora». Con
+`--dry-run --restart`, el plan muestra los pasos de cierre antes de «lanzar» (o
+de `schtasks /Run`). En macOS `--restart` se acepta pero no cambia nada:
+reinstalar ya reinicia siempre (`bootout` + `bootstrap`), y la salida lo dice.
+
+**Cambiar de método** (`--method task` a `startup`, o al revés) hace lo mismo
+con el método que dejas, con o sin `--restart`: primero corta su lanzador y
+cierra su daemon o widget, después borra la tarea o el `.vbs` de Inicio, y recién
+entonces lanza el nuevo, así no conviven dos lanzadores.
 
 ### Limitaciones conocidas
 
@@ -209,7 +279,8 @@ arrancaba nada útil y se rendía solo a los dos minutos y medio.
   `wscript.exe` no está, ninguno de los dos métodos arranca. Habría que cambiar
   el lanzador por otro.
 - Al desinstalar se cierran el daemon y el widget de este repo aunque los hayas
-  abierto a mano (mira [Al desinstalar](#al-desinstalar)).
+  abierto a mano (mira [Al desinstalar](#al-desinstalar)). Lo mismo al instalar
+  con `--restart` o al cambiar de método, con los componentes que se lanzan.
 
 ### Al desinstalar
 

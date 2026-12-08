@@ -261,7 +261,8 @@ On macOS it uses `launchd` agents (`~/Library/LaunchAgents/local.claude-light.*.
 On Windows it uses a scheduled task at logon with no console window, or with
 `--method startup` a launcher in the Startup folder. Options: `--dry-run` (print
 files and commands, change nothing), `--widget electron|none` (default `none`),
-`--node <path>`. The daemon writes `logs/daemon.log` and rotates it by size
+`--node <path>`, and on Windows `--restart` (close what is running and start the
+new one now, without logging out). The daemon writes `logs/daemon.log` and rotates it by size
 (`--log-file`), errors included; anything that fails before that log opens
 (node not starting, a mistyped option) goes to `logs/daemon-salida.log`. The
 widget logs to `logs/widget.log`. Install it

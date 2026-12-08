@@ -6,6 +6,26 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+- `install-autostart --restart` applies a change on Windows right away, without
+  logging out. For each requested component it closes what is running and then
+  starts the new one: with the `startup` method, first the `wscript.exe` running
+  its `.vbs` and then this repo's `node.exe` or `electron.exe` (the other way
+  round, the launcher would start the program again); with the `task` method,
+  `schtasks /End`, the program that `/End` leaves running, and `schtasks /Run`.
+  The output lists what it closed and that it started the new one, and
+  `--dry-run` shows the closing steps before the start. If PowerShell fails to
+  list or close, it warns and starts anyway. On macOS the flag is accepted and
+  changes nothing, since reinstalling already restarts (`bootout` +
+  `bootstrap`). Without `--restart`, the "already running" message now suggests
+  it.
+
+### Fixed
+- Switching `install-autostart` between `--method task` and `--method startup`
+  on Windows no longer leaves two launchers running for a while. It now stops
+  the old method's launcher and program and removes its task or Startup `.vbs`
+  before starting the new one; before, it started the new one first.
+
 ## [0.4.0] - 2026-12-08
 
 ### Added
