@@ -355,18 +355,7 @@ test('efectos reales en un home temporal: escribe, es idempotente y borra solo l
     const repoDir = path.join(root, 'repo & <luz>'.replace(host === 'win32' ? /[<>]/g : /$^/, ''));
     mkdirSync(home, { recursive: true });
     const sim = fakeSystem();
-    function powershell(args) {
-    const script = args.at(-1);
-    if (script === LIST_PROCESSES_SCRIPT) return { status: 0, stdout: `${Buffer.from(JSON.stringify([...procs.values()])).toString('base64')}\r\n` };
-    const stop = /^Stop-Process -Force -Id ([\d,]+)$/.exec(script);
-    if (!stop) return { status: 1 };
-    const ids = stop[1].split(',').map(Number);
-    const missing = ids.filter((id) => !procs.has(id));
-    for (const id of ids) procs.delete(id);
-    return missing.length ? { status: 1, stderr: `Stop-Process : no hay proceso con el id ${missing[0]}` } : { status: 0 };
-  }
-
-  const effects = { ...realEffects, run: sim.effects.run, spawnDetached: sim.effects.spawnDetached, sleep: () => {} };
+    const effects = { ...realEffects, run: sim.effects.run, spawnDetached: sim.effects.spawnDetached, sleep: () => {} };
     const env = { USERNAME: 'ana', USERDOMAIN: 'PC', LOCALAPPDATA: path.join(home, 'AppData', 'Local'), APPDATA: path.join(home, 'AppData', 'Roaming') };
     const base = { platform: host, home, uid: 501, repoDir, nodePath: process.execPath, env, effects, ...sim.io };
     // en el simulador, bootstrap y /Create leen del mapa en memoria: lo reflejamos
