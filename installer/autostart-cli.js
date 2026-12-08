@@ -36,6 +36,9 @@ Opciones:
   --widget electron|none   arrancar también el widget Electron (por defecto: none)
   --method task|startup    solo Windows: tarea programada (por defecto) o carpeta Inicio
   --node <ruta>            node a usar (por defecto el que corre este comando)
+  --restart                solo Windows: cierra lo que corre (primero el lanzador,
+                           después el daemon o el widget) y lanza lo nuevo ahora,
+                           sin cerrar sesión. En macOS reinstalar ya reinicia siempre.
   --dry-run                muestra archivos y comandos, sin escribir ni ejecutar nada
   --platform darwin|win32  con --dry-run: vista previa para el otro sistema
   -h, --help               esta ayuda
@@ -52,7 +55,7 @@ nada instalado.`,
 };
 
 export function parseArgs(mode, argv) {
-  const opts = { widget: 'none', method: undefined, node: undefined, platform: undefined, dryRun: false, help: false };
+  const opts = { widget: 'none', method: undefined, node: undefined, platform: undefined, dryRun: false, restart: false, help: false };
   const value = (i, name) => {
     const v = argv[i + 1];
     if (v === undefined || v.startsWith('--')) throw new Error(`${name} necesita un valor`);
@@ -66,6 +69,7 @@ export function parseArgs(mode, argv) {
     else if (mode === 'install' && a === '--widget') opts.widget = value(i++, a);
     else if (mode === 'install' && a === '--method') opts.method = value(i++, a);
     else if (mode === 'install' && a === '--node') opts.node = value(i++, a);
+    else if (mode === 'install' && a === '--restart') opts.restart = true;
     else throw new Error(`opción desconocida: ${a}`);
   }
   if (!['electron', 'none'].includes(opts.widget)) throw new Error(`--widget acepta electron o none (no «${opts.widget}»)`);
@@ -93,35 +97,59 @@ const PREVIEW = {
 const firstLine = (r) => (r.stderr || r.stdout || `código ${r.status}`).trim().split('\n')[0];
 
 /**
- * Paso 'stop': lista los procesos, elige los de este repo y los cierra. Nunca
- * corta la desinstalación: si algo falla, lo avisa. Anota en `stats` cuántos
- * cerró (stopped) y si no pudo ver o cerrar alguno (stopFailed).
+ * Paso 'stop': lista los procesos, elige los de este repo (solo los de
+ * s.component, si viene) y los cierra; con s.launcher, primero los lanzadores que
+ * corren ese .vbs. Nunca corta el plan: si algo falla, lo avisa. Anota en `stats`
+ * cuántos intentó cerrar (stopped) y si no pudo ver o cerrar alguno (stopFailed).
+ * Devuelve true si intentó cerrar algo.
  */
 function stopProcesses(s, effects, log, stats) {
-  let targets;
+  const c = s.component;
+  let launchers;
+  let programs;
   try {
     const listed = effects.run(s.list.cmd, s.list.args);
     if (listed.status !== 0) throw new Error(firstLine(listed));
-    targets = processesToStop(parseProcessList(listed.stdout), s.repoDir);
+    const procs = parseProcessList(listed.stdout);
+    launchers = s.launcher ? runningLaunchers(procs, s.launcher) : [];
+    programs = processesToStop(procs, s.repoDir).filter((t) => !c || t.component === c);
   } catch (err) {
-    log(`  aviso     no se pudo ver si el daemon o el widget siguen abiertos (${err.message})`);
+    const what = !c ? 'el daemon o el widget siguen abiertos' : s.launcher ? `el lanzador o el ${c} siguen abiertos` : `el ${c} sigue abierto`;
+    log(`  aviso     no se pudo ver si ${what} (${err.message})`);
     stats.stopFailed = true;
     return false;
   }
-  if (targets.length === 0) {
-    log('  cerrar    no había daemon ni widget de este repo corriendo');
+  if (launchers.length === 0 && programs.length === 0) {
+    const what = !c ? 'daemon ni widget' : s.launcher ? `lanzador ni ${c}` : c;
+    log(`  cerrar    no había ${what} de este repo corriendo`);
     return false;
   }
-  const kill = stopProcessesCommand(targets.map((t) => t.pid));
-  const r = effects.run(kill.cmd, kill.args);
-  const shown = targets.map((t) => `${t.component} (${t.name}, PID ${t.pid})`);
-  if (r.status === 0) {
-    for (const t of shown) log(`  cerrado   ${t}`);
-  } else {
-    log(`  aviso     no se pudo cerrar alguno de: ${shown.join(', ')} (${firstLine(r)})`);
+  const stop = (targets) => {
+    const kill = stopProcessesCommand(targets.map((t) => t.pid));
+    const r = effects.run(kill.cmd, kill.args);
+    stats.stopped = (stats.stopped ?? 0) + targets.length;
+    if (r.status === 0) {
+      for (const t of targets) log(`  cerrado   ${t.label}`);
+      return true;
+    }
+    log(`  aviso     no se pudo cerrar alguno de: ${targets.map((t) => t.label).join(', ')} (${firstLine(r)})`);
     stats.stopFailed = true;
+    return false;
+  };
+  const label = (what, t) => `${what} (${t.name}, PID ${t.pid})`;
+  let closed = false;
+  if (launchers.length) {
+    if (!stop(launchers.map((t) => ({ ...t, label: label(`lanzador del ${c}`, t) })))) {
+      if (programs.length) log(`  aviso     el ${c} queda como estaba: si se cerrara, su lanzador lo volvería a lanzar`);
+      return true;
+    }
+    closed = true;
   }
-  stats.stopped = (stats.stopped ?? 0) + targets.length;
+  if (programs.length) closed = stop(programs.map((t) => ({ ...t, label: label(t.component, t) }))) || closed;
+  // Stop-Process vuelve antes de que el proceso termine de morir. Un widget nuevo
+  // que todavía encuentra el lock del viejo cede y sale con 0, y su lanzador no lo
+  // reintenta: se espera un momento antes del paso que lanza.
+  if (closed && c) effects.sleep(1000);
   return true;
 }
 
@@ -301,8 +329,17 @@ function summary(mode, { platform, opts, repoDir, uid, stats = {} }) {
     const when = already.length === 0 ? 'Se lanzó ahora y arranca' : 'Arranca';
     lines.push(`Autoarranque instalado (${how}): ${comps}. ${when} solo en cada inicio de sesión.`);
     if (already.length) {
+      const next = opts.restart ? 'No se pudo cerrar: ver el aviso de arriba.' : 'Usá --restart para relanzarlo ahora.';
       lines.push(
-        `El lanzador del ${already.join(' y del ')} ya estaba corriendo: no se lanzó otro y sigue con lo de antes; lo nuevo vale desde el próximo inicio de sesión.`,
+        `El lanzador del ${already.join(' y del ')} ya estaba corriendo: no se lanzó otro y sigue con lo de antes; lo nuevo vale desde el próximo inicio de sesión. ${next}`,
+      );
+    } else if (opts.restart) {
+      lines.push(
+        stats.stopFailed
+          ? 'Con --restart: no se pudo cerrar todo lo que corría (ver los avisos de arriba); lo nuevo se lanzó igual.'
+          : stats.stopped
+            ? 'Con --restart: se cerró lo que corría (arriba, «cerrado») y se lanzó lo nuevo.'
+            : 'Con --restart: no había nada de este repo corriendo; se lanzó lo nuevo.',
       );
     }
     lines.push(
@@ -323,7 +360,7 @@ export function run(mode, argv, deps = {}) {
   let opts;
   try {
     const npm = recoverNpmArgs(argv, deps.env ?? process.env, {
-      flags: ['dry-run'],
+      flags: mode === 'install' ? ['dry-run', 'restart'] : ['dry-run'],
       values: mode === 'install' ? ['widget', 'method', 'node', 'platform'] : ['platform'],
     });
     for (const note of npm.notes) log(note);
@@ -347,6 +384,10 @@ export function run(mode, argv, deps = {}) {
   if (opts.method && platform !== 'win32') {
     error('claude-light: --method solo se usa en Windows');
     return 2;
+  }
+
+  if (opts.restart && platform === 'darwin') {
+    log('--restart: en macOS no hace falta; reinstalar ya reinicia siempre (launchctl bootout + bootstrap).');
   }
 
   const effects = deps.effects ?? realEffects;
@@ -381,13 +422,14 @@ export function run(mode, argv, deps = {}) {
         ? nodeWarning(ctx.nodePath, { platform, env: ctx.env, exists: effects.exists, suggest: !preview })
         : [];
 
-    const planOpts = { platform, widget: opts.widget, method: opts.method, ...ctx };
+    const planOpts = { platform, widget: opts.widget, method: opts.method, restart: opts.restart, ...ctx };
     const steps = mode === 'install' ? buildInstallPlan(planOpts) : buildUninstallPlan(planOpts);
 
     if (opts.dryRun) {
       const winHow = mode === 'uninstall' ? 'tarea programada y carpeta Inicio' : (opts.method ?? 'task') === 'task' ? 'tarea programada' : 'carpeta Inicio';
       const sys = platform === 'darwin' ? 'macOS (launchd)' : `Windows (${winHow})`;
-      log(`${mode === 'install' ? 'Instalaría' : 'Desinstalaría'} el autoarranque en ${sys}${mode === 'install' ? `, widget: ${opts.widget}` : ''}.`);
+      const restart = opts.restart && platform === 'win32' ? ', cerrando lo que corre antes de lanzar (--restart)' : '';
+      log(`${mode === 'install' ? 'Instalaría' : 'Desinstalaría'} el autoarranque en ${sys}${mode === 'install' ? `, widget: ${opts.widget}` : ''}${restart}.`);
       if (preview) log('Vista previa para otro sistema: las rutas, el usuario y node son de ejemplo.');
       for (const line of describePlan(steps)) log(`  ${line}`);
       for (const line of warning) log(line);
