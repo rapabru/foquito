@@ -12,6 +12,7 @@ Contenido:
 - [El daemon no está andando, o el puerto está ocupado](#el-daemon-no-está-andando-o-el-puerto-está-ocupado)
 - [Los hooks no están instalados, o la sesión se abrió antes](#los-hooks-no-están-instalados-o-la-sesión-se-abrió-antes)
 - [Moví el repo](#moví-el-repo)
+- [Cambié algo y no se nota](#cambié-algo-y-no-se-nota)
 - [La luz queda azul después de interrumpir con Esc](#la-luz-queda-azul-después-de-interrumpir-con-esc)
 - [El widget está atenuado](#el-widget-está-atenuado)
 - [El widget Electron no arranca](#el-widget-electron-no-arranca)
@@ -158,6 +159,37 @@ npm run install-autostart       # solo si usas el arranque automático
 Lo mismo vale si cambias de versión de Node y la ruta de `node` cambia (nvm,
 Homebrew Cellar): vuelve a correr `npm run install-autostart`. Instálalo desde la
 copia del repo que vas a usar siempre.
+
+## Cambié algo y no se nota
+
+**Síntoma.** Cambiaste `config.json`, el `--node` del arranque automático, o
+actualizaste el repo (`git pull`), y la luz sigue igual que antes.
+
+**Causa probable.** El daemon y el widget que están corriendo leyeron la
+configuración y el código al arrancar, y no los vuelven a leer. Editar el archivo
+no los afecta hasta que se reinician.
+
+**Qué hacer.**
+
+- **Con arranque automático en Windows**: vuelve a instalarlo con `--restart`,
+  con las mismas opciones que usaste al instalar (por ejemplo `--method startup`
+  y `--widget electron`):
+
+  ```
+  npm run install-autostart -- --restart
+  npm run install-autostart -- --method startup --widget electron --restart
+  ```
+
+  Sin `--restart`, un lanzador que ya corre no se toca: el cambio vale recién en
+  el próximo inicio de sesión.
+- **Con arranque automático en macOS**: vuelve a instalarlo con las mismas
+  opciones (`npm run install-autostart`). Reinstalar ya reinicia siempre; `--restart`
+  se acepta pero no hace falta, y la salida lo dice:
+  `--restart: en macOS no hace falta; reinstalar ya reinicia siempre (launchctl bootout + bootstrap).`
+- **Sin arranque automático**: cierra el daemon (Ctrl+C) y vuelve a abrirlo con
+  `npm start`; cierra el widget y vuelve a abrirlo con `npm run widget`.
+
+Más detalles: [Aplicar un cambio sin cerrar sesión](autostart.md#aplicar-un-cambio-sin-cerrar-sesión).
 
 ## La luz queda azul después de interrumpir con Esc
 
