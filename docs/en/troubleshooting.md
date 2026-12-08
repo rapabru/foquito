@@ -12,6 +12,7 @@ Contents:
 - [The daemon is not running, or the port is taken](#the-daemon-is-not-running-or-the-port-is-taken)
 - [The hooks are not installed, or the session was opened before](#the-hooks-are-not-installed-or-the-session-was-opened-before)
 - [I moved the repo](#i-moved-the-repo)
+- [I changed something and nothing changed](#i-changed-something-and-nothing-changed)
 - [The light stays blue after I interrupted with Esc](#the-light-stays-blue-after-i-interrupted-with-esc)
 - [The widget is dimmed](#the-widget-is-dimmed)
 - [The Electron widget does not start](#the-electron-widget-does-not-start)
@@ -163,6 +164,39 @@ npm run install-autostart       # only if you use start at login
 The same applies if you change your Node version and the path to `node` changes
 (nvm, Homebrew Cellar): run `npm run install-autostart` again. Install it from the
 copy of the repo you will always use.
+
+## I changed something and nothing changed
+
+**Symptom.** You changed `config.json`, the `--node` of start at login, or you
+updated the repo (`git pull`), and the light is still the same as before.
+
+**Likely cause.** The daemon and the widget that are running read the
+configuration and the code when they started, and they do not read them again.
+Editing the file has no effect on them until they are restarted.
+
+**What to do.**
+
+- **With start at login on Windows**: install it again with `--restart`, with the
+  same options you used when you installed (for example `--method startup` and
+  `--widget electron`):
+
+  ```
+  npm run install-autostart -- --restart
+  npm run install-autostart -- --method startup --widget electron --restart
+  ```
+
+  Without `--restart`, a launcher that is already running is not touched: the
+  change takes effect only at the next login.
+- **With start at login on macOS**: install it again with the same options
+  (`npm run install-autostart`). Reinstalling always restarts; `--restart` is
+  accepted but not needed, and the output says so:
+  `--restart: en macOS no hace falta; reinstalar ya reinicia siempre (launchctl bootout + bootstrap).`
+  (The output is in Spanish: it says that on macOS it is not needed, because
+  reinstalling always restarts.)
+- **Without start at login**: close the daemon (Ctrl+C) and open it again with
+  `npm start`; close the widget and open it again with `npm run widget`.
+
+More: [Applying a change without logging out](autostart.md#applying-a-change-without-logging-out).
 
 ## The light stays blue after I interrupted with Esc
 
