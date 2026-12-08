@@ -15,7 +15,8 @@ All notable changes to this project are listed here. The format follows
   `schtasks /End`, the program that `/End` leaves running, and `schtasks /Run`.
   The output lists what it closed and that it started the new one, and
   `--dry-run` shows the closing steps before the start. If PowerShell fails to
-  list or close, it warns and starts anyway. On macOS the flag is accepted and
+  list the processes or to close the program, it warns and starts anyway; if it
+  cannot close the launcher, it leaves everything as it was. On macOS the flag is accepted and
   changes nothing, since reinstalling already restarts (`bootout` +
   `bootstrap`). Without `--restart`, the "already running" message now suggests
   it.
@@ -25,6 +26,10 @@ All notable changes to this project are listed here. The format follows
   on Windows no longer leaves two launchers running for a while. It now stops
   the old method's launcher and program and removes its task or Startup `.vbs`
   before starting the new one; before, it started the new one first.
+- The grey "no daemon" circle on the Electron widget's offline page now fades
+  in after a 400 ms delay, so it no longer flashes for a moment on a cold start
+  while the widget is still connecting to the daemon. With reduced motion it
+  appears after the same delay, without the fade.
 
 ## [0.4.0] - 2026-12-08
 
