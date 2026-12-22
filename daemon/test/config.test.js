@@ -50,6 +50,21 @@ test('loadConfig: sin archivo usa los valores por defecto; JSON roto falla', () 
   }
 });
 
+test('loadConfig con dataDir: lee su config.json y, sin logFile, el log va a logs/daemon.log', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'claude-light-'));
+  try {
+    const missing = loadConfig({ dataDir: dir, env: {} });
+    assert.equal(missing.port, 7777);
+    assert.equal(missing.logFile, path.join(dir, 'logs', 'daemon.log'));
+    writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ port: 7801, logFile: 'otro.log' }));
+    const own = loadConfig({ dataDir: dir, env: {} });
+    assert.equal(own.port, 7801);
+    assert.equal(own.logFile, path.join(dir, 'otro.log'));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('config.example.json es válido', async () => {
   const file = new URL('../../config.example.json', import.meta.url);
   const cfg = loadConfig({ file, env: {} });

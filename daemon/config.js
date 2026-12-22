@@ -174,13 +174,23 @@ export function normalizeConfig(user = {}, env = {}) {
 /**
  * Lee config.json (si existe) y aplica las variables de entorno. Con `required`
  * (un archivo pedido con --config) que no exista es un error.
+ *
+ * `dataDir` es la carpeta de datos de quien embebe el daemon: el archivo es su
+ * config.json y, si la config no pide otro, el log va a logs/daemon.log adentro.
  */
-export function loadConfig({ file = CONFIG_FILE, env = process.env, required = false } = {}) {
+export function loadConfig({
+  dataDir = null,
+  file = dataDir ? path.join(dataDir, 'config.json') : CONFIG_FILE,
+  env = process.env,
+  required = false,
+} = {}) {
   const cfg = normalizeConfig(readJsonFile(file, required), env);
   // Un logFile relativo se toma desde la carpeta del config.json.
   if (cfg.logFile) {
     const dir = path.dirname(file instanceof URL ? fileURLToPath(file) : String(file));
     cfg.logFile = path.resolve(dir, cfg.logFile);
+  } else if (dataDir) {
+    cfg.logFile = path.resolve(dataDir, 'logs', 'daemon.log');
   }
   return cfg;
 }
