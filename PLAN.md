@@ -71,3 +71,13 @@ Hoja de ruta por fases. Los cambios de cada versión están en
 - [x] Logs rotativos y manejo de errores
 - [x] README en inglés y en español, con imágenes (v0.2.0)
 - [x] Guía de problemas frecuentes ampliada y documentación en inglés
+
+## Fase 8: Ejecutables
+- [x] Daemon embebible: `startDaemon` en `daemon/run.js` y `loadConfig({ dataDir })`; `node daemon/index.js` se comporta igual
+- [x] Hook como ejecutable en Go (`hook/`), solo biblioteca estándar, con una prueba de paridad contra `claude-light-hook.mjs`
+- [x] App empaquetada, un solo proceso con el daemon adentro: conectar y desconectar desde la bandeja, primer arranque, «Abrir al iniciar sesión»
+- [x] `packaging/` con electron-builder: dmg y zip (arm64 y x64) en macOS, instalador NSIS y portable (x64) en Windows, sin certificado
+- [x] Probada en macOS arm64 la app empaquetada: `/health`, conectar, eventos por el ejecutable, puerto ocupado y cierre
+- [ ] Workflow Release con los ejecutables: correrlo de verdad con la primera etiqueta
+- [ ] Prueba en Windows real: `dist:win`, instalador, portable, SmartScreen y Defender
+- [ ] Probar a mano en macOS: abrir el dmg bajado (Gatekeeper), «Abrir al iniciar sesión», cerrar sesión con la app abierta, y la app x64 en una Intel
