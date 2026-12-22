@@ -27,7 +27,8 @@ without writing anything (it cuts itself off after 2 s). Why not the `http` hook
 
 Why synchronous and not `async: true`: background processes can arrive out of
 order (a late `PostToolUse` would overwrite the `Stop` and the light would stay
-blue). Synchronous costs about 60 ms per event and keeps the order.
+blue). Synchronous keeps the order and costs, per event, about 40 ms on an Apple
+Silicon Mac and 80 ms on Windows 11 (5 and 40 ms with the app's executable).
 
 Events installed: `SessionStart`, `UserPromptSubmit`, `PermissionRequest`,
 `Notification` (matcher `permission_prompt|idle_prompt|elicitation_dialog|elicitation_url_dialog|agent_needs_input`),

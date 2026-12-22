@@ -100,7 +100,7 @@ incluya.
 | Archivo | Para qué |
 |---------|----------|
 | `claude-light-<versión>-win-x64-setup.exe` | Windows, instalador: instala la app para tu usuario y la suma al menú Inicio |
-| `claude-light-<versión>-win-x64-portable.exe` | Windows, portable: se ejecuta tal cual, sin instalar |
+| `claude-light-<versión>-win-x64-portable.exe` | Windows, portable: se ejecuta tal cual, sin instalar. Se descomprime en cada arranque, así que tarda varios segundos en abrir |
 | `claude-light-<versión>-mac-arm64.dmg` | Mac con Apple Silicon (M1 o posterior): se abre y se arrastra la app a Aplicaciones |
 | `claude-light-<versión>-mac-x64.dmg` | Mac con procesador Intel: lo mismo |
 

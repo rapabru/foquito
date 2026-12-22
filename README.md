@@ -99,7 +99,7 @@ executables are there from the first version after 0.4.0 that includes them.
 | File | For |
 |------|-----|
 | `claude-light-<version>-win-x64-setup.exe` | Windows, installer: installs the app for your user and adds it to the Start menu |
-| `claude-light-<version>-win-x64-portable.exe` | Windows, portable: runs as it is, without installing |
+| `claude-light-<version>-win-x64-portable.exe` | Windows, portable: runs as it is, without installing. It unpacks on every start, so it takes several seconds to open |
 | `claude-light-<version>-mac-arm64.dmg` | Mac with Apple Silicon (M1 or later): open it and drag the app to Applications |
 | `claude-light-<version>-mac-x64.dmg` | Mac with an Intel processor: the same |
 

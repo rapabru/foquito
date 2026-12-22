@@ -6,9 +6,9 @@ This is the version for people who do not have Node. How to download and open it
 [README](../../README.md#download). If something fails:
 [Troubleshooting](troubleshooting.md#windows-protected-your-pc).
 
-It has not been tested yet on a real Windows machine, nor the x64 build on an
-Intel Mac, nor a download with macOS quarantine. What follows describes the
-intended behaviour.
+Tested on macOS with Apple Silicon and on Windows 11. Still to be tested: the x64
+build on an Intel Mac, the Gatekeeper and SmartScreen warnings with a download, and
+**Abrir al iniciar sesión** (Open at login).
 
 The app's menu is in Spanish.
 

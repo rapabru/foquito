@@ -27,7 +27,8 @@ escribir nada (corta solo a los 2 s). Por qué no el hook `http`:
 
 Por qué síncrono y no `async: true`: los procesos en segundo plano pueden llegar
 desordenados (un `PostToolUse` tardío pisaría el `Stop` y la luz quedaría
-azul). Síncrono cuesta unos 60 ms por evento y conserva el orden.
+azul). Síncrono conserva el orden y cuesta, por evento, unos 40 ms en una Mac con
+Apple Silicon y 80 ms en Windows 11 (5 y 40 ms con el ejecutable de la app).
 
 Eventos instalados: `SessionStart`, `UserPromptSubmit`, `PermissionRequest`,
 `Notification` (matcher `permission_prompt|idle_prompt|elicitation_dialog|elicitation_url_dialog|agent_needs_input`),

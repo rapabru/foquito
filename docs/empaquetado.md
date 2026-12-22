@@ -6,9 +6,9 @@ Es la versión para quien no tiene Node. Cómo bajarla y abrirla:
 [README](../README.es.md#descargar). Si algo falla:
 [Problemas frecuentes](problemas-frecuentes.md#windows-protegió-su-pc).
 
-Todavía no se probó en un Windows real, ni la versión x64 en una Mac Intel, ni
-una descarga con la cuarentena de macOS. Lo que sigue describe el comportamiento
-previsto.
+Probada en macOS con Apple Silicon y en Windows 11. Falta probar la versión x64 en
+una Mac Intel, los avisos de Gatekeeper y de SmartScreen con una descarga, y
+**Abrir al iniciar sesión**.
 
 ## Qué lleva adentro
 

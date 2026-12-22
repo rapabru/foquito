@@ -79,5 +79,6 @@ Hoja de ruta por fases. Los cambios de cada versión están en
 - [x] `packaging/` con electron-builder: dmg y zip (arm64 y x64) en macOS, instalador NSIS y portable (x64) en Windows, sin certificado
 - [x] Probada en macOS arm64 la app empaquetada: `/health`, conectar, eventos por el ejecutable, puerto ocupado y cierre
 - [ ] Workflow Release con los ejecutables: correrlo de verdad con la primera etiqueta
-- [ ] Prueba en Windows real: `dist:win`, instalador, portable, SmartScreen y Defender
+- [x] Prueba en Windows 11 (2026-12-22): `dist:win`, instalador, portable, puerto ocupado, desinstalar y Defender, sin fallas de la app
+- [ ] Probar a mano en Windows: SmartScreen, el menú de la bandeja, «Abrir al iniciar sesión» y una sesión real sin ventanas de consola
 - [ ] Probar a mano en macOS: abrir el dmg bajado (Gatekeeper), «Abrir al iniciar sesión», cerrar sesión con la app abierta, y la app x64 en una Intel
