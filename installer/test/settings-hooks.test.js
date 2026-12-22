@@ -17,6 +17,7 @@ const ORIGINAL = Object.freeze({
 });
 
 const opts = { script: '/repo/installer/claude-light-hook.mjs', port: 7777 };
+const exeOpts = { exe: 'C:\\Users\\ana\\Claude Light\\claude-light-hook.exe', port: 7777 };
 
 test('addHooks suma un grupo propio por evento sin tocar los ajenos', () => {
   const { settings, changes } = addHooks(ORIGINAL, opts);
@@ -42,6 +43,15 @@ test('el handler es un command con node y el script, sin shell', () => {
   });
 });
 
+test('con un ejecutable, el handler lo corre directo', () => {
+  assert.deepEqual(buildHandler(exeOpts), {
+    type: 'command',
+    command: 'C:\\Users\\ana\\Claude Light\\claude-light-hook.exe',
+    args: ['--port', '7777'],
+    timeout: 3,
+  });
+});
+
 test('addHooks es idempotente', () => {
   const once = addHooks(ORIGINAL, opts).settings;
   const twice = addHooks(once, opts);
@@ -56,6 +66,23 @@ test('si cambia el puerto o la ruta, reemplaza el grupo propio en vez de duplica
   assert.ok(moved.changes.every((c) => c.action === 'updated'));
   assert.equal(moved.settings.hooks.Stop.length, 2);
   assert.deepEqual(moved.settings.hooks.Stop[1].hooks[0].args, ['C:\\otra\\ruta\\claude-light-hook.mjs', '--port', '7800']);
+});
+
+test('instalar el ejecutable reemplaza los hooks del repo, y al revés: nunca quedan dos', () => {
+  for (const [from, to] of [[opts, exeOpts], [exeOpts, opts]]) {
+    const { settings, changes } = addHooks(addHooks(ORIGINAL, from).settings, to);
+    assert.deepEqual(settings, addHooks(ORIGINAL, to).settings);
+    assert.deepEqual(changes, EVENTS.map(({ event }) => ({ event, action: 'updated' })));
+    assert.equal(addHooks(settings, to).changes.length, 0);
+  }
+});
+
+test('removeHooks saca los dos tipos de hook', () => {
+  const both = { hooks: { Stop: [{ hooks: [foreign('x'), buildHandler(opts)] }, { hooks: [buildHandler(exeOpts)] }] } };
+  const { settings, changes } = removeHooks(both);
+  assert.deepEqual(settings, { hooks: { Stop: [{ hooks: [foreign('x')] }] } });
+  assert.deepEqual(changes, [{ event: 'Stop', action: 'removed', count: 2 }]);
+  assert.deepEqual(removeHooks(addHooks(ORIGINAL, exeOpts).settings).settings, ORIGINAL);
 });
 
 test('removeHooks deja el settings exactamente como estaba', () => {
@@ -92,6 +119,16 @@ test('isOurHandler reconoce el script en rutas de Mac y de Windows', () => {
   assert.ok(!isOurHandler({ type: 'http', url: 'http://127.0.0.1:7777/hook' }));
   assert.ok(!isOurHandler(foreign('x')));
   assert.ok(!isOurHandler(null));
+});
+
+test('isOurHandler reconoce el ejecutable en rutas de Mac y de Windows', () => {
+  const command = (file) => ({ type: 'command', command: file, args: ['--port', '7777'] });
+  assert.ok(isOurHandler(command('/Applications/Claude Light.app/Contents/Resources/claude-light-hook')));
+  assert.ok(isOurHandler(command('C:\\Users\\ana\\Claude Light\\claude-light-hook.exe')));
+  assert.ok(isOurHandler(command('C:/Users/ana/Claude Light/claude-light-hook.exe')));
+  assert.ok(!isOurHandler(command('/x/otro-claude-light-hook')));
+  assert.ok(!isOurHandler(command('/x/claude-light-hook/otro')));
+  assert.ok(!isOurHandler({ type: 'http', command: '/x/claude-light-hook' }));
 });
 
 test('formas inválidas dan error y no se toca nada', () => {
