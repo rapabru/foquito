@@ -76,7 +76,7 @@ How it is set up and why:
 - `RunAtLoad`: it starts at login and at the moment you install it.
 - `KeepAlive` with `SuccessfulExit = false`: launchd restarts it only if the
   process dies with an error or by a signal. If it exits with code 0, it does not
-  restart it. So **Quit** in the widget menu really closes it until the next login.
+  restart it. So **Salir** (Quit) in the widget menu really closes it until the next login.
   The same happens with a second instance of the widget, which gives way and exits
   with 0. A `KeepAlive = true` would always restart it, and there would be no way
   to close it from the menu.
@@ -180,7 +180,7 @@ Why it works this way:
   needs no installation. PowerShell with `-WindowStyle Hidden` shows a flicker,
   and `conhost --headless` is not documented.
 - **It starts it again if it dies with an error.** The `.vbs` waits for the
-  program to end. If it exits with 0 (Ctrl+C, **Quit** in the widget), it ends and
+  program to end. If it exits with 0 (Ctrl+C, **Salir** in the widget), it ends and
   does not come back. With any other code it starts it again after 30 s, like
   `KeepAlive` in launchd. After 5 failures in a row that lasted less than 1 minute
   (port in use, broken `config.json`) it gives up, so it does not retry forever,
@@ -419,7 +419,7 @@ What the tests cannot cover because it needs the real system.
 5. Run it again: it exits well and leaves everything the same.
 6. Kill the daemon with `kill -9 <pid>`: launchd restarts it (it can take up to
    30 s).
-7. **Quit** in the widget menu: it does not come back until the next login.
+7. **Salir** (Quit) in the widget menu: it does not come back until the next login.
 8. Log out and back in (or restart): the daemon and the light start by themselves.
    Open a coding session with the hooks installed and check that the light
    changes colour.
