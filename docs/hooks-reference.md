@@ -34,8 +34,21 @@ Eventos instalados: `SessionStart`, `UserPromptSubmit`, `PermissionRequest`,
 `PostToolUse`, `PostToolUseFailure`, `Stop`, `StopFailure` y `SessionEnd`.
 `SubagentStop` no se instala porque el daemon lo ignora.
 
+La [app empaquetada](empaquetado.md) no usa Node: ejecuta el mismo hook escrito
+en Go (`hook/`), con la ruta del ejecutable en `command`:
+
+```json
+{ "type": "command", "command": "<carpeta de datos>/bin/claude-light-hook",
+  "args": ["--port", "7777"],
+  "timeout": 3 }
+```
+
+En Windows el ejecutable es `claude-light-hook.exe`.
+
 El instalador reconoce lo suyo por el nombre del script (`claude-light-hook.mjs`)
-en `args[0]`, así que funciona aunque el repo cambie de carpeta.
+en `args[0]` o por el nombre base de `command` (`claude-light-hook` o
+`claude-light-hook.exe`), así que funciona aunque cambie de carpeta. Por eso
+instalar uno de los dos hooks reemplaza al otro.
 
 ## Formato en `~/.claude/settings.json`
 

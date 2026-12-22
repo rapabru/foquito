@@ -6,8 +6,15 @@ Cada problema tiene su síntoma, la causa probable y qué hacer. Empieza por los
 primeros: casi todo viene de que el daemon esté apagado o de que los hooks no
 estén instalados.
 
+Las cuatro primeras secciones del índice son de la
+[app para descargar](empaquetado.md). El resto es para quien usa el repo.
+
 Contenido:
 
+- [«Windows protegió su PC»](#windows-protegió-su-pc)
+- [macOS no deja abrir la app](#macos-no-deja-abrir-la-app)
+- [El antivirus puso en cuarentena el hook](#el-antivirus-puso-en-cuarentena-el-hook)
+- [La app dice que el puerto está en uso](#la-app-dice-que-el-puerto-está-en-uso)
 - [La luz queda gris](#la-luz-queda-gris)
 - [El daemon no está andando, o el puerto está ocupado](#el-daemon-no-está-andando-o-el-puerto-está-ocupado)
 - [Los hooks no están instalados, o la sesión se abrió antes](#los-hooks-no-están-instalados-o-la-sesión-se-abrió-antes)
@@ -22,6 +29,95 @@ Contenido:
 - [OpenRGB: el servidor SDK está apagado](#openrgb-el-servidor-sdk-está-apagado)
 - [OpenRGB: los colores del teclado se ven cambiados](#openrgb-los-colores-del-teclado-se-ven-cambiados)
 - [El arranque automático no levanta nada](#el-arranque-automático-no-levanta-nada)
+
+## «Windows protegió su PC»
+
+**Síntoma.** Al abrir el instalador o el portable aparece una pantalla azul que
+dice «Windows protegió su PC».
+
+**Causa probable.** Es SmartScreen. Los ejecutables no están firmados.
+
+**Qué hacer.** Comprueba que bajaste el archivo de la
+[página de releases](https://github.com/rapabru/claude-light/releases). Después
+pulsa **Más información → Ejecutar de todas formas**.
+
+## macOS no deja abrir la app
+
+**Síntoma.** Aparece «no se puede abrir porque es de un desarrollador no
+identificado», o un aviso de que Apple no pudo verificar la app. El texto cambia
+según la versión de macOS.
+
+**Causa probable.** Es Gatekeeper. La app lleva una firma local (ad-hoc), no la
+de un desarrollador registrado en Apple.
+
+**Qué hacer.** Comprueba que bajaste el archivo de la
+[página de releases](https://github.com/rapabru/claude-light/releases) y mueve la
+app a Aplicaciones.
+
+- **macOS 14 o anterior**: clic derecho (o Control-clic) sobre la app → **Abrir**,
+  y en el aviso, **Abrir**.
+- **macOS 15 o posterior**: ese atajo ya no existe. Intenta abrir la app y cierra
+  el aviso. Después ve a **Configuración del Sistema → Privacidad y seguridad**,
+  baja hasta la parte de seguridad y pulsa **Abrir igualmente** (Open Anyway).
+  Confirma con tu contraseña o Touch ID. Si el botón no está, intenta abrir la
+  app otra vez.
+
+No hace falta desactivar Gatekeeper.
+
+## El antivirus puso en cuarentena el hook
+
+**Síntoma.** En Windows, el antivirus avisa sobre `claude-light-hook.exe`. La luz
+deja de reaccionar a las sesiones, o el menú dice **Claude Code: conectado a
+medias**.
+
+**Causa probable.** Pasa con ejecutables de Go sin firmar: algunos antivirus los
+marcan sin que haya nada malo. El hook solo reenvía el evento a `127.0.0.1`; su
+código está en `hook/`.
+
+**Qué hacer.**
+
+1. Restaura el archivo desde la cuarentena. En Seguridad de Windows: **Protección
+   contra virus y amenazas → Historial de protección**, elige la detección y
+   **Restaurar**. Si el antivirus lo permite, marca solo ese archivo como
+   permitido.
+2. Si no puedes restaurarlo, elige **Conectar con Claude Code** en el menú de la
+   bandeja: vuelve a copiar el hook a `%APPDATA%\claude-light\bin\`.
+3. Si la app muestra «No pude cambiar la conexión con Claude Code», el antivirus
+   también pudo quitar la copia que trae la app. Restáurala o vuelve a instalar.
+
+No hace falta desactivar el antivirus.
+
+## La app dice que el puerto está en uso
+
+**Síntoma.** Arriba en el menú de la bandeja aparece uno de estos avisos.
+
+**«Usa el daemon que ya corre en el puerto 7777».** Ya hay un daemon de
+claude-light en ese puerto, por ejemplo el del repo. No es un error: la app usa
+ese, y el hardware y las notificaciones salen de la configuración de ese daemon.
+Si lo cierras, aparece «Se cerró el daemon que ya corría: volvé a abrir la app
+para usar el propio»: elige **Salir** y vuelve a abrirla. Si el daemon del repo
+arranca solo, se quita con `npm run uninstall-autostart`.
+
+**«El puerto 7777 lo usa otro programa»** y **«Cerralo o cambiá "port" en
+config.json, y volvé a abrir la app»**. La luz queda atenuada y **Conectar con
+Claude Code** está deshabilitado.
+
+1. Cierra el otro programa, o elige **Abrir la carpeta de configuración** y crea o
+   edita ahí `config.json`:
+
+   ```json
+   { "port": 7778 }
+   ```
+
+2. Elige **Salir** y vuelve a abrir la app. Si los hooks eran los de la app, se
+   actualizan solos al puerto nuevo.
+
+Ese `config.json` es el de la app. La CLI del repo y `npm run install-hooks` leen
+el del repo.
+
+**«config.json tiene un error: uso los valores por defecto (detalle en el log)».**
+El archivo no es válido. El detalle está en `logs/daemon.log`, en la carpeta de
+datos.
 
 ## La luz queda gris
 
