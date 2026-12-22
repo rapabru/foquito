@@ -26,6 +26,8 @@ export function normalizePrefs(raw) {
     project: typeof p.project === 'string' && p.project.trim() !== '' ? p.project.trim() : null,
     displayId: Number.isInteger(p.displayId) ? p.displayId : null,
     colors: normalizeColorOverrides(p.colors),
+    // Solo la usa la app con el daemon adentro: ya se ofreció conectar con Claude Code.
+    ...(p.connectOffered === true ? { connectOffered: true } : {}),
   };
 }
 
