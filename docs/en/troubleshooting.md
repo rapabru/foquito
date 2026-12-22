@@ -6,8 +6,15 @@ Each problem has its symptom, the likely cause and what to do. Start with the
 first two: most problems come from the daemon being off or the hooks not being
 installed.
 
+The first four sections in the list are about the
+[downloadable app](packaging.md). The rest are for people who run the repo.
+
 Contents:
 
+- ["Windows protected your PC"](#windows-protected-your-pc)
+- [macOS does not let the app open](#macos-does-not-let-the-app-open)
+- [The antivirus quarantined the hook](#the-antivirus-quarantined-the-hook)
+- [The app says the port is taken](#the-app-says-the-port-is-taken)
 - [The light stays grey](#the-light-stays-grey)
 - [The daemon is not running, or the port is taken](#the-daemon-is-not-running-or-the-port-is-taken)
 - [The hooks are not installed, or the session was opened before](#the-hooks-are-not-installed-or-the-session-was-opened-before)
@@ -22,6 +29,98 @@ Contents:
 - [OpenRGB: the SDK server is off](#openrgb-the-sdk-server-is-off)
 - [OpenRGB: the colours on the keyboard look wrong](#openrgb-the-colours-on-the-keyboard-look-wrong)
 - [Start at login does not start anything](#start-at-login-does-not-start-anything)
+
+## "Windows protected your PC"
+
+**Symptom.** When you open the installer or the portable file, a blue screen says
+"Windows protected your PC".
+
+**Likely cause.** It is SmartScreen. The builds are not signed.
+
+**What to do.** Check that you downloaded the file from the
+[releases page](https://github.com/rapabru/claude-light/releases). Then click
+**More info → Run anyway**.
+
+## macOS does not let the app open
+
+**Symptom.** A message says the app "cannot be opened because it is from an
+unidentified developer", or that Apple could not verify it. The text depends on
+the macOS version.
+
+**Likely cause.** It is Gatekeeper. The app has a local (ad-hoc) signature, not
+the one of a developer registered with Apple.
+
+**What to do.** Check that you downloaded the file from the
+[releases page](https://github.com/rapabru/claude-light/releases) and move the
+app to Applications.
+
+- **macOS 14 or earlier**: right-click (or Control-click) the app → **Open**, and
+  in the message, **Open**.
+- **macOS 15 or later**: that shortcut no longer exists. Try to open the app and
+  close the message. Then go to **System Settings → Privacy & Security**, scroll
+  to the security part and click **Open Anyway**. Confirm with your password or
+  Touch ID. If the button is not there, try to open the app again.
+
+You do not need to turn Gatekeeper off.
+
+## The antivirus quarantined the hook
+
+**Symptom.** On Windows, the antivirus warns about `claude-light-hook.exe`. The
+light stops reacting to sessions, or the menu says **Claude Code: conectado a
+medias** (partly connected).
+
+**Likely cause.** It happens with unsigned Go executables: some antivirus programs
+flag them although there is nothing wrong. The hook only forwards the event to
+`127.0.0.1`; its code is in `hook/`.
+
+**What to do.**
+
+1. Restore the file from quarantine. In Windows Security: **Virus & threat
+   protection → Protection history**, pick the detection and **Restore**. If your
+   antivirus allows it, mark only that file as allowed.
+2. If you cannot restore it, choose **Conectar con Claude Code** (Connect to
+   Claude Code) in the tray menu: it copies the hook again to
+   `%APPDATA%\claude-light\bin\`.
+3. If the app shows **No pude cambiar la conexión con Claude Code** (I could not
+   change the connection to Claude Code), the antivirus may also have removed the
+   copy inside the app. Restore it or reinstall.
+
+You do not need to turn the antivirus off.
+
+## The app says the port is taken
+
+**Symptom.** One of these notes appears at the top of the tray menu, in Spanish.
+
+**"Usa el daemon que ya corre en el puerto 7777"** (using the daemon already
+running on port 7777). A claude-light daemon is already on that port, for example
+the repo's. It is not an error: the app uses that one, and the hardware and the
+notifications follow that daemon's configuration. If you close it, you get **"Se
+cerró el daemon que ya corría: volvé a abrir la app para usar el propio"** (the
+daemon that was running closed: open the app again to use its own): choose
+**Salir** (Quit) and open it again. If the repo's daemon starts at login, remove
+that with `npm run uninstall-autostart`.
+
+**"El puerto 7777 lo usa otro programa"** (another program uses port 7777) and
+**"Cerralo o cambiá "port" en config.json, y volvé a abrir la app"** (close it or
+change "port" in config.json, and open the app again). The light is dimmed and
+**Conectar con Claude Code** is disabled.
+
+1. Close the other program, or choose **Abrir la carpeta de configuración** (Open
+   the settings folder) and create or edit `config.json` there:
+
+   ```json
+   { "port": 7778 }
+   ```
+
+2. Choose **Salir** and open the app again. If the hooks were the app's, they are
+   updated to the new port by themselves.
+
+That `config.json` is the app's. The repo's CLI and `npm run install-hooks` read
+the repo's one.
+
+**"config.json tiene un error: uso los valores por defecto (detalle en el log)"**
+(config.json has an error: using the defaults, details in the log). The file is
+not valid. The details are in `logs/daemon.log`, in the data folder.
 
 ## The light stays grey
 
@@ -441,7 +540,7 @@ daemon or no widget.
 3. Some usual causes:
    - A daemon that you started by hand holds port 7777: the launchd one finds the
      port busy and retries every 30 s. Stop yours with Ctrl+C.
-   - You chose **Quit** in the widget menu. That closes it until the next login:
+   - You chose **Salir** (Quit) in the widget menu. That closes it until the next login:
      launchd does not restart a process that exits with code 0.
    - You turned the item off in **System Settings → General → Login Items**. If
      you do, launchd does not start it.
