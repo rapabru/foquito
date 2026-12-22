@@ -134,6 +134,17 @@ test('el logger nunca tira una excepción, aunque la consola falle', () => {
   });
 });
 
+test('después de close() un mensaje tardío va a la consola y no reabre el archivo', (t) => {
+  const file = path.join(tempDir(t), 'daemon.log');
+  const c = capture();
+  const logger = createLogger({ file, mirrorErrors: false, ...c, now: FIXED });
+  logger.log('antes');
+  logger.close();
+  logger.log('tarde');
+  assert.equal(readFileSync(file, 'utf8'), '[2026-12-03 09:05:07] antes\n');
+  assert.deepEqual(c.out, ['[09:05:07] tarde']);
+});
+
 test('describeError usa el stack y se arregla con cualquier cosa', () => {
   const err = new Error('boom');
   assert.equal(describeError(err), err.stack);

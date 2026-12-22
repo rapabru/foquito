@@ -55,6 +55,7 @@ export function createLogger({
   let fd = null;
   let size = 0;
   let target = file ? path.resolve(file) : null;
+  let closed = false;
 
   function giveUp(what, err) {
     if (fd !== null) {
@@ -115,7 +116,8 @@ export function createLogger({
   function emit(level, msg) {
     const d = now();
     const text = level === 'log' ? String(msg) : `${level === 'warn' ? 'aviso' : 'error'}: ${msg}`;
-    if (target) {
+    // Un mensaje que llega tarde no reabre el archivo: quedaría abierto para siempre.
+    if (target && !closed) {
       try {
         writeLine(`[${stamp(d)}] ${text}`);
         if (level === 'error' && mirrorErrors) stderr(`[${clock(d)}] ${text}`);
@@ -140,6 +142,7 @@ export function createLogger({
       return target;
     },
     close() {
+      closed = true;
       if (fd !== null) {
         try {
           closeSync(fd);
