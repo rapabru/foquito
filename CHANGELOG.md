@@ -20,6 +20,29 @@ All notable changes to this project are listed here. The format follows
   changes nothing, since reinstalling already restarts (`bootout` +
   `bootstrap`). Without `--restart`, the "already running" message now suggests
   it.
+- Standalone desktop app for people without Node: a `dmg`/`zip` for macOS (Apple
+  silicon and Intel) and an installer or portable `.exe` for Windows. One process
+  runs the daemon, the light and the tray menu; if a claude-light daemon already
+  owns the port, the app uses that one.
+- The app's tray menu connects to and disconnects from Claude Code (with a backup
+  of `settings.json`, leaving other hooks alone), starts the app at login and
+  opens the settings folder. On first run it offers to connect and never installs
+  hooks unasked.
+- The event hook also exists as a small standalone program written in Go
+  (`hook/`), for the packaged app, so it does not need Node. It behaves like
+  `claude-light-hook.mjs`, which stays for people who run the repo, and takes
+  about 5 ms per event instead of 40 on an Apple Silicon Mac. The installer code
+  recognises both kinds of hook, so installing one replaces the other.
+- `npm --prefix packaging run dist:mac` / `dist:win` build the packages, and
+  `build-hook` builds the hook alone for macOS (arm64 and x64) and Windows (x64).
+- Releases carry the packaged apps, and CI tests the Go hook on macOS, Windows
+  and Linux.
+
+### Changed
+- The daemon can now run inside another Node process: `startDaemon` in
+  `daemon/run.js` starts it and returns `{ port, store, close() }`, and
+  `loadConfig({ dataDir })` keeps `config.json` and `logs/` in a data folder.
+  `node daemon/index.js` behaves as before.
 
 ### Fixed
 - Switching `install-autostart` between `--method task` and `--method startup`
