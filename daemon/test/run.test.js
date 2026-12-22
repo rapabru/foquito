@@ -12,11 +12,17 @@ import { createLogger } from '../log.js';
 const PROCESS_EVENTS = ['uncaughtException', 'unhandledRejection', 'SIGINT', 'SIGTERM'];
 const processListeners = () => PROCESS_EVENTS.map((e) => process.listenerCount(e));
 
-/** Servidores y timers vivos, una vez que Node terminó de soltar los que se cerraron. */
-async function openResources() {
-  await new Promise((resolve) => setImmediate(resolve));
-  await new Promise((resolve) => setImmediate(resolve));
-  return process.getActiveResourcesInfo().filter((r) => r === 'TCPServerWrap' || r === 'Timeout').length;
+const openResources = () =>
+  process.getActiveResourcesInfo().filter((r) => r === 'TCPServerWrap' || r === 'Timeout').length;
+
+// En Windows, Node tarda más en soltar un servidor ya cerrado. Se espera con setImmediate
+// porque un setTimeout contaría como recurso abierto.
+async function assertReleased(expected) {
+  const deadline = Date.now() + 2000;
+  while (openResources() !== expected && Date.now() < deadline) {
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  assert.equal(openResources(), expected);
 }
 const silent = { log() {}, warn() {}, error() {} };
 
@@ -48,7 +54,7 @@ const free = (server) => new Promise((resolve) => server.close(resolve));
 
 test('startDaemon: arranca y cierra dos veces en el mismo proceso, y close() deja el puerto libre', async () => {
   const before = processListeners();
-  const resources = await openResources();
+  const resources = openResources();
   const config = normalizeConfig({ port: 0, adapters: [{ type: 'wled', host: '127.0.0.1' }] });
   let port = 0;
   for (let round = 0; round < 2; round++) {
@@ -65,16 +71,16 @@ test('startDaemon: arranca y cierra dos veces en el mismo proceso, y close() dej
     assert.equal(daemon.store.listenerCount('change'), 0);
     await free(await occupy(port));
   }
-  assert.equal(await openResources(), resources);
+  await assertReleased(resources);
 });
 
 test('startDaemon: el puerto ocupado llega como error EADDRINUSE y no queda nada abierto', async (t) => {
   const busy = await occupy();
   t.after(() => busy.close());
-  const resources = await openResources();
+  const resources = openResources();
   const config = normalizeConfig({ port: busy.address().port });
   await assert.rejects(startDaemon({ config, logger: silent }), { code: 'EADDRINUSE', syscall: 'listen' });
-  assert.equal(await openResources(), resources);
+  await assertReleased(resources);
 });
 
 test('startDaemon: si falla algo después de escuchar, libera el puerto', async () => {
