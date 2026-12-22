@@ -5,7 +5,14 @@
   "description": "Armado de los ejecutables de claude-light para quien no tiene Node",
   "type": "module",
   "scripts": {
-    "build-hook": "node build-hook.mjs"
+    "build-hook": "node build-hook.mjs",
+    "build-icon": "node build-icon.mjs",
+    "dist": "npm run build-hook && npm run build-icon && electron-builder --config electron-builder.config.mjs --publish never",
+    "dist:mac": "npm run dist -- --mac",
+    "dist:win": "npm run dist -- --win"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "devDependencies": {
+    "electron-builder": "26.18.0"
+  }
 }

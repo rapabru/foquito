@@ -1,34 +1,61 @@
 // Proceso principal del widget: una ventana transparente, siempre encima y que
 // deja pasar los clics, que carga /widget del daemon; y un ícono en la bandeja
-// para configurarla.
+// para configurarla. Empaquetada (o con --with-daemon) corre además el daemon adentro.
 
-import { app, BrowserWindow, Tray, Menu, ipcMain, nativeImage, screen, session } from 'electron';
+import { app, BrowserWindow, Tray, Menu, ipcMain, nativeImage, screen, session, shell } from 'electron';
+import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadConfig, normalizeConfig, readVersion } from '../daemon/config.js';
 import { filterSnapshot } from '../daemon/state.js';
+import { startDaemon } from '../daemon/run.js';
+import { createLogger } from '../daemon/log.js';
+import { defaultSettingsPath } from '../installer/settings-file.js';
 import { DaemonClient } from './lib/daemon-client.js';
 import { loadPrefs, savePrefs, normalizePrefs } from './lib/prefs.js';
 import { computeBounds, pickDisplay } from './lib/geometry.js';
 import { buildMenuTemplate, statusLine, STATE_LABELS } from './lib/menu.js';
 import { effectiveColors, overrideCss, normalizeHex } from './lib/colors.js';
 import { circleBitmap } from './lib/tray-icon.js';
+import { userDataOverride, bringUpDaemon, probeHealth, closeWithin } from './lib/embedded.js';
+import { hookPaths, hooksStatus, connectHooks, disconnectHooks, syncHooks } from './lib/claude-hooks.js';
+import { loginItemOptions, opensAtLogin } from './lib/login-item.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const OFFLINE_PAGE = path.join(HERE, 'offline.html');
 const PICKER_PAGE = path.join(HERE, 'color-picker.html');
 const PICKER_PRELOAD = path.join(HERE, 'color-picker-preload.cjs');
 const WIDGET_PRELOAD = path.join(HERE, 'widget-preload.cjs');
+const NOTICE_PAGE = path.join(HERE, 'notice.html');
+const NOTICE_PRELOAD = path.join(HERE, 'notice-preload.cjs');
+/** Tope para el cierre ordenado del daemon de adentro. */
+const DAEMON_CLOSE_MS = 2000;
+
+const embedded = app.isPackaged || app.commandLine.hasSwitch('with-daemon');
+// Antes de pedir la instancia única, que se decide por esta carpeta.
+const ownDataDir = userDataOverride({
+  embedded,
+  hasUserDataDir: app.commandLine.hasSwitch('user-data-dir'),
+  appData: app.getPath('appData'),
+});
+if (ownDataDir) {
+  mkdirSync(ownDataDir, { recursive: true });
+  app.setPath('userData', ownDataDir);
+}
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
+  const dataDir = embedded ? app.getPath('userData') : null;
   let config;
+  let configError = null;
   try {
-    config = loadConfig();
+    config = loadConfig({ dataDir });
   } catch (err) {
-    console.error(`config.json inválido (${err.message}); uso los valores por defecto.`);
+    configError = `config.json inválido (${err.message}); uso los valores por defecto.`;
+    console.error(configError);
     config = normalizeConfig({}, process.env);
+    if (dataDir) config.logFile = path.join(dataDir, 'logs', 'daemon.log');
   }
   const version = readVersion();
   const origin = `http://127.0.0.1:${config.port}`;
@@ -41,6 +68,37 @@ if (!app.requestSingleInstanceLock()) {
   let picker = null;
   const swatches = new Map();
   const client = new DaemonClient({ port: config.port });
+
+  // Solo con el daemon adentro.
+  let logger = null;
+  let starting = null;
+  let backend = null;
+  let hooks = null;
+  let notice = null;
+  let closing = null;
+  let readyToQuit = false;
+  const loginItem = loginItemOptions({ platform: process.platform, env: process.env, execPath: process.execPath });
+
+  if (embedded) {
+    logger = createLogger({ file: config.logFile, maxBytes: config.logMaxBytes, files: config.logFiles });
+    if (configError) logger.error(configError);
+    const { platform, arch, resourcesPath } = process;
+    hooks = {
+      settingsFile: defaultSettingsPath(),
+      port: config.port,
+      ...hookPaths({ platform, arch, packaged: app.isPackaged, resourcesPath, repoDir: path.join(HERE, '..'), dataDir }),
+    };
+    starting = bringUpDaemon({
+      start: () =>
+        startDaemon({
+          config,
+          configFile: path.join(dataDir, 'config.json'),
+          logger,
+          onFatal: (err) => logger.error(`falló el servidor: ${err.message}`),
+        }),
+      probe: () => probeHealth(config.port),
+    });
+  }
 
   function widgetUrl() {
     const u = new URL('/widget', origin);
@@ -148,6 +206,18 @@ if (!app.requestSingleInstanceLock()) {
     }));
   }
 
+  function embeddedForMenu() {
+    return {
+      ...backend,
+      port: config.port,
+      lost: client.snapshot !== null && !client.online,
+      configError,
+      hooks: hooksStatus(hooks),
+      // Sin empaquetar, lo que se abriría es Electron a secas.
+      openAtLogin: app.isPackaged ? opensAtLogin(app.getLoginItemSettings(loginItem), process.platform) : null,
+    };
+  }
+
   function refreshTray() {
     if (!tray) return;
     const view = client.snapshot ? filterSnapshot(client.snapshot, prefs.project) : null;
@@ -160,10 +230,19 @@ if (!app.requestSingleInstanceLock()) {
       version,
       configColors: config.colors,
       swatch,
+      embedded: embedded ? embeddedForMenu() : null,
     };
     tray.setImage(trayImage(view));
     tray.setToolTip(statusLine(ctx));
-    const act = { set: updatePrefs, quit: () => app.quit(), pickColor: openColorPicker };
+    const act = {
+      set: updatePrefs,
+      quit: () => app.quit(),
+      pickColor: openColorPicker,
+      connect,
+      disconnect,
+      setOpenAtLogin,
+      openDataDir: () => shell.openPath(dataDir),
+    };
     tray.setContextMenu(Menu.buildFromTemplate(buildMenuTemplate(ctx, act)));
   }
 
@@ -220,6 +299,99 @@ if (!app.requestSingleInstanceLock()) {
     refreshTray();
   }
 
+  // Una ventana propia y no `dialog`: en Mac el diálogo nativo frena las promesas del
+  // proceso principal mientras está abierto, y con ellas al daemon.
+  function openNotice({ title, text, accept = '', dismiss }) {
+    notice?.window.close();
+    return new Promise((resolve) => {
+      const noticeWin = new BrowserWindow({
+        width: 420,
+        height: 230,
+        useContentSize: true,
+        title: 'Claude Light',
+        resizable: false,
+        minimizable: false,
+        maximizable: false,
+        fullscreenable: false,
+        show: false,
+        webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, preload: NOTICE_PRELOAD },
+      });
+      noticeWin.setMenu(null);
+      const current = { window: noticeWin, accepted: false };
+      notice = current;
+      noticeWin.once('ready-to-show', () => {
+        noticeWin.show();
+        app.focus({ steal: true }); // sin ícono en el dock, macOS no la trae al frente sola
+      });
+      noticeWin.on('closed', () => {
+        if (notice === current) notice = null;
+        resolve(current.accepted);
+      });
+      noticeWin.loadFile(NOTICE_PAGE, { query: { title, text, accept, dismiss } }).catch(() => {});
+    });
+  }
+
+  function changeHooks(what, change) {
+    try {
+      const result = change(hooks);
+      logger.log(`Claude Code: ${what} (${hooks.settingsFile})`);
+      if (result === 'kept') logger.warn(`no se pudo actualizar ${hooks.exe}: queda el anterior`);
+    } catch (err) {
+      logger.error(`Claude Code: no quedó ${what}: ${err.message}`);
+      openNotice({ title: 'No pude cambiar la conexión con Claude Code', text: err.message, dismiss: 'Cerrar' });
+    }
+    refreshTray();
+  }
+
+  function connect() {
+    changeHooks('conectado', connectHooks);
+  }
+
+  function disconnect() {
+    changeHooks('desconectado', disconnectHooks);
+  }
+
+  function setOpenAtLogin(openAtLogin) {
+    app.setLoginItemSettings({ ...loginItem, openAtLogin });
+    refreshTray();
+  }
+
+  function updateInstalledHooks() {
+    try {
+      const done = syncHooks(hooks);
+      if (done?.copy === 'copied') logger.log(`hook actualizado: ${hooks.exe}`);
+      if (done?.copy === 'kept') logger.warn(`no se pudo actualizar ${hooks.exe}: queda el anterior`);
+      if (done?.updated) logger.log(`hooks al día con el puerto ${hooks.port} (${hooks.settingsFile})`);
+    } catch (err) {
+      logger.warn(`no se pudieron revisar los hooks: ${err.message}`);
+    }
+  }
+
+  async function offerToConnect() {
+    if (prefs.connectOffered || hooksStatus(hooks) !== 'disconnected') return;
+    const accepted = await openNotice({
+      title: '¿Conectar con Claude Code?',
+      text:
+        'La luz muestra si tus sesiones están trabajando, te esperan o terminaron. Para eso hay que agregar ' +
+        'los hooks de Claude Light a la configuración de Claude Code (antes se guarda una copia). ' +
+        'Las sesiones que ya estén abiertas pueden necesitar un reinicio. ' +
+        'Podés conectar o desconectar cuando quieras desde el menú de la bandeja.',
+      accept: 'Conectar',
+      dismiss: 'Ahora no',
+    });
+    if (closing) return; // se cerró la app sin contestar: se pregunta la próxima vez
+    updatePrefs({ connectOffered: true });
+    if (accepted) connect();
+  }
+
+  async function finishStarting() {
+    backend = await starting;
+    if (backend.mode === 'external') logger.log(`el puerto ${config.port} ya lo tiene otro daemon de claude-light: uso ese`);
+    if (backend.mode === 'blocked') logger.error(`el puerto ${config.port} lo usa otro programa`);
+    if (backend.mode === 'failed') logger.error(`no se pudo arrancar el daemon: ${backend.error}`);
+    return backend.mode === 'own' || backend.mode === 'external';
+  }
+
   app.on('second-instance', () => {
     if (win && prefs.visible) win.showInactive();
   });
@@ -244,12 +416,20 @@ if (!app.requestSingleInstanceLock()) {
     pickerWin.close();
   });
 
+  ipcMain.on('notice:done', (e, accepted) => {
+    if (!notice || e.sender !== notice.window.webContents) return;
+    notice.accepted = accepted === true;
+    notice.window.close();
+  });
+
   app.on('window-all-closed', () => {}); // vive en la bandeja
 
-  app.whenReady().then(() => {
+  app.whenReady().then(async () => {
     app.dock?.hide();
     session.defaultSession.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
     prefs = loadPrefs(prefsFile());
+    const usable = embedded ? await finishStarting() : true;
+    if (embedded && usable) updateInstalledHooks();
 
     tray = new Tray(trayImage(null));
     createWindow();
@@ -260,7 +440,10 @@ if (!app.requestSingleInstanceLock()) {
     });
     client.on('state', refreshTray);
     client.on('offline', refreshTray);
-    client.start();
+    // Con el puerto en manos de otro programa no se le pide nada: queda la página local.
+    if (usable) client.start();
+    // settings.json puede cambiar por afuera: se vuelve a leer antes de que abran el menú.
+    if (embedded) tray.on('mouse-enter', refreshTray);
 
     for (const ev of ['display-added', 'display-removed', 'display-metrics-changed']) {
       screen.on(ev, () => {
@@ -268,7 +451,21 @@ if (!app.requestSingleInstanceLock()) {
         refreshTray();
       });
     }
+    if (embedded && usable) offerToConnect();
   });
 
-  app.on('before-quit', () => client.stop());
+  app.on('before-quit', (e) => {
+    client.stop();
+    if (!embedded || readyToQuit) return;
+    e.preventDefault();
+    closing ??= (async () => {
+      const { daemon } = await starting;
+      if (daemon) await closeWithin(daemon, DAEMON_CLOSE_MS);
+      logger.close();
+      readyToQuit = true;
+      // Si el pedido vino del sistema (cerrar sesión, SIGTERM), esto puede correr todavía
+      // adentro del before-quit cancelado, y Electron olvidaría este quit al volver de él.
+      setImmediate(() => app.quit());
+    })();
+  });
 }

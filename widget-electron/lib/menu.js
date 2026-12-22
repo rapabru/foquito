@@ -91,10 +91,59 @@ export function colorsSubmenu({ prefs, configColors = {}, swatch }, act) {
   return items;
 }
 
+const HOOKS_LABELS = {
+  connected: 'Claude Code: conectado',
+  partial: 'Claude Code: conectado a medias',
+  other: 'Claude Code: conectado por otra instalación',
+  disconnected: 'Claude Code: sin conectar',
+  unreadable: 'Claude Code: no pude leer settings.json',
+};
+
+/** Avisos sobre el daemon de adentro, para poner debajo de la línea de estado. */
+export function daemonNotes({ mode, port, error, lost, configError }) {
+  const notes = [];
+  if (mode === 'external' && lost) {
+    notes.push('Se cerró el daemon que ya corría: volvé a abrir la app para usar el propio');
+  } else if (mode === 'external') {
+    notes.push(`Usa el daemon que ya corre en el puerto ${port}`);
+  } else if (mode === 'blocked') {
+    notes.push(`El puerto ${port} lo usa otro programa`, 'Cerralo o cambiá "port" en config.json, y volvé a abrir la app');
+  } else if (mode === 'failed') {
+    notes.push(`No pude arrancar el daemon: ${error}`);
+  }
+  if (configError) notes.push('config.json tiene un error: uso los valores por defecto (detalle en el log)');
+  return notes;
+}
+
+/** Opciones que solo tiene la app con el daemon adentro. */
+export function appItems({ mode, hooks, openAtLogin }, act) {
+  const items = [{ label: HOOKS_LABELS[hooks], enabled: false }];
+  if (hooks !== 'connected') {
+    // Sin daemon, los hooks le mandarían los eventos a quien tenga el puerto.
+    const enabled = mode === 'own' || mode === 'external';
+    items.push({ label: 'Conectar con Claude Code', enabled, click: () => act.connect() });
+  }
+  if (['connected', 'partial', 'other'].includes(hooks)) {
+    items.push({ label: 'Desconectar', click: () => act.disconnect() });
+  }
+  if (openAtLogin !== null) {
+    items.push({
+      label: 'Abrir al iniciar sesión',
+      type: 'checkbox',
+      checked: openAtLogin,
+      click: () => act.setOpenAtLogin(!openAtLogin),
+    });
+  }
+  items.push({ label: 'Abrir la carpeta de configuración', click: () => act.openDataDir() });
+  return items;
+}
+
 /**
  * `ctx`: { online, snapshot (sin filtrar), view (filtrado), prefs, displays: [{id, label}], version,
- *          configColors, swatch? }.
+ *          configColors, swatch?, embedded? }.
  * `act`: { set(patch), quit(), pickColor?(state) }.
+ * `embedded`, solo con el daemon adentro: { mode, port, error?, lost, configError, hooks, openAtLogin
+ * (null = no se ofrece) }; `act` lleva además connect(), disconnect(), setOpenAtLogin(bool) y openDataDir().
  */
 export function buildMenuTemplate(ctx, act) {
   const { prefs, displays = [] } = ctx;
@@ -102,6 +151,7 @@ export function buildMenuTemplate(ctx, act) {
   const choices = projectChoices(ctx.snapshot, prefs.project);
   const template = [
     { label: statusLine(ctx), enabled: false },
+    ...(ctx.embedded ? daemonNotes(ctx.embedded).map((label) => ({ label, enabled: false })) : []),
     { type: 'separator' },
     {
       label: 'Mostrar la luz',
@@ -167,6 +217,7 @@ export function buildMenuTemplate(ctx, act) {
       ],
     });
   }
+  if (ctx.embedded) template.push({ type: 'separator' }, ...appItems(ctx.embedded, act));
   template.push(
     { type: 'separator' },
     { label: `Claude Light ${ctx.version ?? ''}`.trim(), enabled: false },
