@@ -34,8 +34,21 @@ Events installed: `SessionStart`, `UserPromptSubmit`, `PermissionRequest`,
 `PostToolUse`, `PostToolUseFailure`, `Stop`, `StopFailure` and `SessionEnd`.
 `SubagentStop` is not installed because the daemon ignores it.
 
+The [packaged app](packaging.md) does not use Node: it runs the same hook written
+in Go (`hook/`), with the path of the executable in `command`:
+
+```json
+{ "type": "command", "command": "<data folder>/bin/claude-light-hook",
+  "args": ["--port", "7777"],
+  "timeout": 3 }
+```
+
+On Windows the executable is `claude-light-hook.exe`.
+
 The installer recognises its own hooks by the script name (`claude-light-hook.mjs`)
-in `args[0]`, so it works even if the repo moves to another folder.
+in `args[0]` or by the base name of `command` (`claude-light-hook` or
+`claude-light-hook.exe`), so it works even if they move to another folder. That is
+why installing one of the two hooks replaces the other.
 
 ## Format in `~/.claude/settings.json`
 
