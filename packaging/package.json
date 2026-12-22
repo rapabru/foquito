@@ -1,0 +1,11 @@
+{
+  "name": "claude-light-packaging",
+  "version": "0.4.0",
+  "private": true,
+  "description": "Armado de los ejecutables de claude-light para quien no tiene Node",
+  "type": "module",
+  "scripts": {
+    "build-hook": "node build-hook.mjs"
+  },
+  "license": "MIT"
+}
