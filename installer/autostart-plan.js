@@ -419,7 +419,17 @@ function winStop(c, { repoDir, launcher, why, onlyIf }) {
  * lanzadores.
  */
 function winLeaveMethod(c, { method, wanted, paths, repoDir }) {
-  if (!wanted) return [...winRemoveTask(c, paths), { kind: 'remove', path: paths.startupLauncher(c) }];
+  if (!wanted) {
+    const vbs = paths.startupLauncher(c);
+    const [end, ...rest] = winRemoveTask(c, paths);
+    return [
+      end,
+      // Sin un .vbs no estaba instalado: lo que haya abierto se abrió a mano y no se toca.
+      winStop(c, { repoDir, launcher: vbs, onlyIf: { anyExists: [paths.launcher(c), vbs] }, why: 'no se pidió: lo cierra si estaba instalado' }),
+      ...rest,
+      { kind: 'remove', path: vbs },
+    ];
+  }
   if (method === 'task') {
     const vbs = paths.startupLauncher(c);
     return [
@@ -637,10 +647,10 @@ function containsWholeFile(text, needle) {
  * opts: { platform: 'darwin'|'win32', widget: 'electron'|'none', method: 'task'|'startup',
  *         restart?, repoDir, nodePath, home, uid, env }
  * Instalar deja exactamente lo pedido: si antes estaba el widget y ahora no se
- * pide, lo quita; si se cambia de método en Windows, quita y cierra el del otro
- * método antes de lanzar el nuevo. restart (solo Windows): cierra lo que corre de
- * cada componente pedido antes de lanzarlo; en macOS no cambia nada, porque
- * bootout + bootstrap ya reinicia.
+ * pide, lo quita y lo cierra; si se cambia de método en Windows, quita y cierra
+ * el del otro método antes de lanzar el nuevo. restart (solo Windows): cierra lo
+ * que corre de cada componente pedido antes de lanzarlo; en macOS no cambia nada,
+ * porque bootout + bootstrap ya reinicia.
  */
 export function buildInstallPlan(opts) {
   const components = opts.widget === 'electron' ? ['daemon', 'widget'] : ['daemon'];

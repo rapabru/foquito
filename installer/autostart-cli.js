@@ -44,8 +44,9 @@ Opciones:
   -h, --help               esta ayuda
 
 Instalar de nuevo deja exactamente lo pedido (por ejemplo, sin --widget electron
-quita el arranque del widget si estaba). Los widgets nativos (Hammerspoon,
-AutoHotkey) se arrancan con su propio mecanismo: ver docs/autostart.md.`,
+quita el arranque del widget si estaba, y lo cierra). Los widgets nativos
+(Hammerspoon, AutoHotkey) se arrancan con su propio mecanismo: ver
+docs/autostart.md.`,
   uninstall: `Uso: npm run uninstall-autostart -- [--dry-run] [--platform darwin|win32]
 
 Quita todo el autoarranque de claude-light (daemon y widget, y en Windows los dos

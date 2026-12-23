@@ -43,8 +43,11 @@ function fakeSystem({ files = [], failCommands = [], processes = [], launchersRu
       case '/Create':
         tasks.set(name, fs.get(args[args.indexOf('/XML') + 1]).content);
         return 0;
-      case '/Query':
       case '/End':
+        if (!tasks.has(name)) return 1;
+        for (const [pid, p] of procs) if (p.CommandLine.includes(`\\autostart\\${name.replace('claude-light-', '')}.vbs`)) procs.delete(pid);
+        return 0;
+      case '/Query':
       case '/Run':
         return tasks.has(name) ? 0 : 1;
       case '/Delete':
@@ -774,5 +777,54 @@ test('Windows: con el widget y después sin él quita el widget de los dos méto
     assert.ok(!sys.fs.has(`${OWN}\\widget.vbs`) && !sys.fs.has(`${OWN}\\widget-task.xml`), method);
     assert.ok(!sys.tasks.has(TASK_NAMES.widget), method);
     assert.equal(sys.tasks.has(TASK_NAMES.daemon), method === 'task');
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Windows: reinstalar sin un componente que estaba lo cierra
+
+const TASK_VBS = (c) => `${OWN}\\${c}.vbs`;
+
+for (const method of ['task', 'startup']) {
+  test(`Windows (${method}): reinstalar sin el widget que estaba cierra el lanzador y después el widget`, () => {
+    const vbs = method === 'task' ? TASK_VBS('widget') : STARTUP_VBS('widget');
+    const sys = fakeSystem({ files: [ELECTRON], processes: RUNNING });
+    assert.equal(run('install', ['--widget', 'electron', '--method', method], deps(WIN, sys)), 0);
+    sys.procs.set(700, wscriptProc(700, vbs));
+    sys.calls.length = 0;
+    sys.out.length = 0;
+
+    assert.equal(run('install', ['--method', method], deps(WIN, sys)), 0);
+    assert.ok(!sys.procs.has(5012) && !sys.procs.has(700), 'widget y lanzador cerrados');
+    assert.ok(sys.procs.has(4120) && sys.procs.has(5013) && sys.procs.has(6000), 'no toca el daemon ni otros');
+    const stops = sys.calls.filter(isStop).map(stopIds);
+    // con task el lanzador lo corta schtasks /End
+    assert.deepEqual(stops, method === 'task' ? ['5012'] : ['700', '5012']);
+    const firstStop = sys.calls.findIndex(isStop);
+    const removal = sys.calls.findIndex((c) => c[0] === 'remove' && c[1] === vbs);
+    assert.ok(removal !== -1 && firstStop < removal, 'cierra antes de borrar el .vbs');
+    if (method === 'task') {
+      const end = sys.calls.findIndex((c) => c[2] === '/End' && c[4] === TASK_NAMES.widget);
+      assert.ok(end !== -1 && end < firstStop, 'primero el lanzador');
+    }
+    assert.match(sys.out.join('\n'), /cerrado +widget \(electron\.exe, PID 5012\)/);
+  });
+
+  test(`Windows (${method}): reinstalar sin un widget que nunca se instaló no lo cierra`, () => {
+    const sys = fakeSystem({ processes: RUNNING });
+    assert.equal(run('install', ['--method', method], deps(WIN, sys)), 0);
+    assert.equal(run('install', ['--method', method], deps(WIN, sys)), 0);
+    assert.ok(!sys.calls.some(isStop));
+    assert.equal(sys.procs.size, RUNNING.length);
+  });
+}
+
+test('Windows: reinstalar sin widget y cambiando de método cierra el que estaba con el anterior', () => {
+  for (const [from, to] of [['task', 'startup'], ['startup', 'task']]) {
+    const sys = fakeSystem({ files: [ELECTRON], processes: RUNNING });
+    assert.equal(run('install', ['--widget', 'electron', '--method', from], deps(WIN, sys)), 0);
+    sys.procs.set(700, wscriptProc(700, from === 'task' ? TASK_VBS('widget') : STARTUP_VBS('widget')));
+    assert.equal(run('install', ['--method', to], deps(WIN, sys)), 0);
+    assert.ok(!sys.procs.has(5012) && !sys.procs.has(700), `${from} → ${to}`);
   }
 });
