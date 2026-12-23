@@ -4,6 +4,8 @@
 package main
 
 import (
+	"bufio"
+	"encoding/json"
 	"fmt"
 	"io"
 	"math"
@@ -19,6 +21,7 @@ const (
 	defaultPort    = 7777
 	requestTimeout = 1 * time.Second
 	hardLimit      = 2 * time.Second
+	maxHealthBytes = 16 * 1024
 )
 
 func main() {
@@ -34,18 +37,21 @@ func main() {
 	forward(portFrom(os.Args[1:], os.Getenv("CLAUDE_LIGHT_PORT")), body)
 }
 
-// The request is written by hand because net/http more than doubles the binary,
+// Requests are written by hand because net/http more than doubles the binary,
 // starts its own goroutines and honours HTTP_PROXY by default.
 func forward(port int, body []byte) {
+	// One deadline for both requests: with one each, a slow server would hold the
+	// session for twice as long.
 	deadline := time.Now().Add(requestTimeout)
 	addr := fmt.Sprintf("127.0.0.1:%d", port)
-	dialer := net.Dialer{Deadline: deadline}
-	conn, err := dialer.Dial("tcp", addr)
+	if !isClaudeLight(addr, deadline) {
+		return
+	}
+	conn, err := dial(addr, deadline)
 	if err != nil {
 		return
 	}
 	defer conn.Close()
-	conn.SetDeadline(deadline)
 
 	head := fmt.Sprintf("POST /hook HTTP/1.1\r\nHost: %s\r\nContent-Type: application/json\r\n"+
 		"Content-Length: %d\r\nConnection: close\r\n\r\n", addr, len(body))
@@ -55,6 +61,70 @@ func forward(port int, body []byte) {
 	// Waiting for the answer keeps events in order: the next hook only runs once
 	// the daemon has handled this one.
 	io.Copy(io.Discard, conn)
+}
+
+func dial(addr string, deadline time.Time) (net.Conn, error) {
+	dialer := net.Dialer{Deadline: deadline}
+	conn, err := dialer.Dial("tcp", addr)
+	if err != nil {
+		return nil, err
+	}
+	return conn, conn.SetDeadline(deadline)
+}
+
+// The event carries the text of the prompts, so it must not reach another program
+// that took the port. This catches a wrong port, not a program that pretends to be
+// claude-light.
+func isClaudeLight(addr string, deadline time.Time) bool {
+	conn, err := dial(addr, deadline)
+	if err != nil {
+		return false
+	}
+	defer conn.Close()
+
+	if _, err := fmt.Fprintf(conn, "GET /health HTTP/1.1\r\nHost: %s\r\nConnection: close\r\n\r\n", addr); err != nil {
+		return false
+	}
+	return isHealthResponse(io.LimitReader(conn, maxHealthBytes))
+}
+
+func isHealthResponse(r io.Reader) bool {
+	br := bufio.NewReader(r)
+	status, err := br.ReadString('\n')
+	if fields := strings.Fields(status); err != nil || len(fields) < 2 ||
+		!strings.HasPrefix(fields[0], "HTTP/1.") || fields[1] != "200" {
+		return false
+	}
+
+	// The daemon always sends Content-Length. Waiting for the end of the connection
+	// instead would hang on a server that ignores "Connection: close".
+	length := -1
+	for {
+		line, err := br.ReadString('\n')
+		if err != nil {
+			return false
+		}
+		line = strings.TrimRight(line, "\r\n")
+		if line == "" {
+			break
+		}
+		name, value, _ := strings.Cut(line, ":")
+		if strings.EqualFold(name, "Content-Length") {
+			if length, err = strconv.Atoi(strings.TrimSpace(value)); err != nil {
+				return false
+			}
+		}
+	}
+	if length < 0 || length > maxHealthBytes {
+		return false
+	}
+	body := make([]byte, length)
+	if _, err := io.ReadFull(br, body); err != nil {
+		return false
+	}
+	// A map and not a struct: struct fields also match "Name" and "NAME".
+	var health map[string]any
+	return json.Unmarshal(body, &health) == nil && health["name"] == "claude-light"
 }
 
 // A bad --port falls back to the default, not to the environment, as in the .mjs.
