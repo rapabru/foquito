@@ -31,7 +31,9 @@ Common rules:
 
 - **Install leaves exactly what you asked for.** Running it twice leaves the same
   result. If you installed with `--widget electron` before and now run it without
-  that option, it removes the widget's autostart. On Windows, changing `--method`
+  that option, it removes the widget's autostart and closes it, on Windows as on
+  macOS (on Windows, its launcher first). If you never installed its autostart, a
+  widget you opened by hand is left alone. On Windows, changing `--method`
   removes the autostart of the other method and, before starting the new one,
   closes what was running with it.
 - **Uninstall removes everything of its own** (daemon and widget, and on Windows
@@ -196,7 +198,9 @@ Why it works this way:
 - The `.vbs` and the `.xml` are written in UTF-16 with BOM, so paths with accents
   work (`C:\Users\José\…`). This is also the format in which the Task Scheduler
   exports its XML.
-- On install, the task is started right away with `schtasks /Run`.
+- On install, the task is started right away with `schtasks /Run`, unless its
+  launcher is already running: it is checked as in the `startup` method (below),
+  because with `IgnoreNew` `/Run` succeeds even if it starts nothing.
 
 ### `startup` method
 
@@ -221,7 +225,9 @@ right away (another `--node`, for example), install again with `--restart` (see
 or log out and back in. If PowerShell fails, it warns and
 starts it anyway. Without this check, installing twice in a row left two
 launchers: the second one started nothing useful and gave up on its own after
-about two and a half minutes.
+about two and a half minutes. The `task` method does the same check before
+`schtasks /Run`, with the same message, so the output does not say it started
+something that was already running.
 
 ### Applying a change without logging out
 
@@ -277,13 +283,17 @@ closed and the new one was started.)
 If nothing was running, it says `no había lanzador ni daemon de este repo
 corriendo` (no launcher or daemon of this repo was running) and starts it anyway.
 If PowerShell cannot list the processes or cannot close the daemon or the widget,
-it warns and starts it anyway. If it cannot close the launcher, it does not close
+it warns and starts it anyway. With the `startup` method, if it cannot close the
+launcher, it does not close
 the program (the launcher would start it again) and does not start another one:
 what was there stays, and the output ends with "No se pudo cerrar: ver el aviso
-de arriba" (it could not be closed: see the warning above). As on uninstall, this
+de arriba" (it could not be closed: see the warning above). With the `task`
+method, if the launcher is still alive one second after `/End`, it warns, does not
+start another one and the output ends the same way. As on uninstall, this
 repo's daemon or widget is closed even if you started it by hand.
 
-Without `--restart`, nothing running with the same method is closed: if the
+Without `--restart`, what is running for the requested components with the same
+method is not closed: if the
 launcher was already running, the output ends with "Usá --restart para
 relanzarlo ahora" (use --restart to start it again now). With
 `--dry-run --restart`, the plan shows the closing steps before «lanzar» (start)
@@ -306,7 +316,8 @@ side by side.
   another one.
 - Uninstalling closes this repo's daemon and widget even if you started them by
   hand (see [On uninstall](#on-uninstall)). So does installing with `--restart`
-  or changing method, for the components it starts.
+  or changing method, for the components it starts, and reinstalling without a
+  component that was installed (for example without `--widget electron`).
 
 ### On uninstall
 

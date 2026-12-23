@@ -404,6 +404,10 @@ los hooks en estados: [docs/hooks-reference.md](docs/hooks-reference.md).
 - El daemon escucha en `127.0.0.1` y rechaza pedidos de otros sitios (revisa
   `Origin`, `Host` y `Sec-Fetch-Site`).
 - Nada sale de tu máquina, salvo lo que configures hacia tu propio hardware.
+- Los eventos llevan el texto de tus pedidos, así que antes de mandar uno el hook
+  confirma que quien escucha es claude-light (`GET /health`). Protege si otro
+  programa ocupa el puerto por error, no de uno que se haga pasar por
+  claude-light.
 - El daemon usa solo módulos nativos de Node, sin dependencias. Electron solo lo
   necesita el widget opcional, y viene incluido en la app para descargar.
 - Los ejecutables para descargar no están firmados con un certificado de

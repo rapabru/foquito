@@ -120,6 +120,11 @@ mirando (un proyecto o todas las sesiones) y las sesiones activas.
 { "ok": true, "name": "claude-light", "version": "0.1.0", "pid": 1234, "uptimeSec": 3600 }
 ```
 
+El hook de eventos lo pide antes de cada `POST /hook` y solo manda el evento si
+la respuesta tiene estado `200`, `name: "claude-light"` y `Content-Length` (hasta
+16 KB). Cambiar cualquiera de esas tres cosas deja sin eventos a los hooks ya
+instalados.
+
 Cualquier otra ruta → `404` JSON `{ "error": "not_found" }`.
 
 ## Traducción evento → estado (`POST /hook`)
@@ -136,7 +141,13 @@ Cualquier otra ruta → `404` JSON `{ "error": "not_found" }`.
 | `StopFailure` (error de API, rate limit…)    | `waiting` (requiere tu atención) |
 | `SubagentStop`                               | se ignora (el agente principal sigue trabajando) |
 | `SessionEnd`                                 | elimina la sesión |
+| `Interrupt` (se canceló el turno)            | `idle` (los hooks que instala claude-light todavía no lo mandan) |
 | cualquier otro                               | solo actualiza `lastSeen` |
+
+Después de un `Interrupt`, los `PostToolUse` y `PostToolUseFailure` del turno
+cancelado (mismo `prompt_id`; por ejemplo, de un subagente en segundo plano) solo
+cuentan como actividad y no vuelven a poner la sesión en `working`. Si ese turno
+vuelve a pedir algo (un permiso, por ejemplo), sus herramientas cuentan otra vez.
 
 ## Limpieza de sesiones
 
