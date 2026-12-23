@@ -6,6 +6,8 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-23
+
 ### Added
 - `install-autostart --restart` applies a change on Windows right away, without
   logging out. For each requested component it closes what is running and then
@@ -193,7 +195,8 @@ All notable changes to this project are listed here. The format follows
   desktop, with a tray menu for corner, size, display and watched project, saved
   preferences and automatic reconnection.
 
-[Unreleased]: https://github.com/rapabru/claude-light/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/rapabru/claude-light/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/rapabru/claude-light/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/rapabru/claude-light/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/rapabru/claude-light/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/rapabru/claude-light/compare/v0.2.0...v0.3.0
