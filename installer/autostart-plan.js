@@ -8,13 +8,15 @@
 //   { kind: 'write', path, content, encoding: 'utf8' | 'utf16le', mode? }
 //   { kind: 'remove', path }                 borra si existe
 //   { kind: 'rmdir', path }                  borra la carpeta solo si quedó vacía
-//   { kind: 'run', cmd, args, why?, onlyIf?, ignoreFailure?, quiet?, retries?, fallback?, hint? }
+//   { kind: 'run', cmd, args, why?, onlyIf?, unlessRunning?, ignoreFailure?, quiet?, retries?, fallback?, hint? }
 //     quiet: si falla y se ignora, no lo informa (fallas esperables, como descargar
 //     algo que no estaba cargado).
 //   { kind: 'spawn', cmd, args, why?, unlessRunning? }   proceso suelto, sin esperar
-//     unlessRunning: { component, launcher, list: { cmd, args } } (solo Windows): no lo
-//     lanza si `list` muestra un wscript o cscript con ese .vbs (ver runningLaunchers()); si
-//     no se puede saber, avisa y lo lanza igual.
+//     unlessRunning (en 'spawn' y en el schtasks /Run; solo Windows):
+//     { component, launcher, list: { cmd, args }, recheck? }: no lo lanza si `list` muestra
+//     un wscript o cscript con ese .vbs (ver runningLaunchers()); si no se puede saber,
+//     avisa y lo lanza igual. recheck: se acaba de cortar ese lanzador, así que antes de
+//     darlo por vivo espera y vuelve a mirar.
 //   { kind: 'stop', repoDir, list: { cmd, args }, component?, launcher?, why?, onlyIf? }
 //     cierra el daemon y el widget de repoDir que estén corriendo (solo Windows):
 //     `list` los enumera y processesToStop() elige cuáles; si algo falla, avisa y sigue.
@@ -484,7 +486,15 @@ function winInstall({ components, method, restart = false, repoDir, nodePath, ho
           winStop(c, { repoDir, why: 'con --restart: lo que dejó corriendo la tarea' }),
         );
       }
-      steps.push({ kind: 'run', cmd: 'schtasks', args: ['/Run', '/TN', TASK_NAMES[c]], why: 'la arranca ahora', ignoreFailure: true });
+      steps.push({
+        kind: 'run',
+        cmd: 'schtasks',
+        args: ['/Run', '/TN', TASK_NAMES[c]],
+        why: 'la arranca ahora',
+        ignoreFailure: true,
+        // Con IgnoreNew, /Run sale bien aunque no lance nada.
+        unlessRunning: { component: c, launcher: paths.launcher(c), list: LIST_PROCESSES, ...(restart ? { recheck: true } : {}) },
+      });
     } else {
       const vbs = paths.startupLauncher(c);
       steps.push({ kind: 'write', path: vbs, content: BOM + launcher, encoding: 'utf16le' });
