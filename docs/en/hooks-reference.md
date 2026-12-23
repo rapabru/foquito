@@ -17,7 +17,15 @@ A `command` hook with no shell, **synchronous**, in its own group for each event
 ```
 
 The script forwards the event JSON to `POST /hook` and **always** exits with 0
-without writing anything (it cuts itself off after 2 s). Why not the `http` hook:
+without writing anything (it cuts itself off after 2 s).
+
+Before sending the event it requests `GET /health`, and sends it only if
+claude-light answers: the event carries the text of the prompts and, if another
+program holds the port, it must not get it. This covers a wrong port, not a
+program that pretends to be claude-light. Both requests share a 1-second limit
+(see the [HTTP contract](http-contract.md#get-health)).
+
+Why not the `http` hook:
 
 - `SessionStart` only accepts `command` and `mcp_tool` hooks.
 - An `http` hook that fails (daemon off) leaves a "hook error" notice in the
@@ -29,11 +37,15 @@ Why synchronous and not `async: true`: background processes can arrive out of
 order (a late `PostToolUse` would overwrite the `Stop` and the light would stay
 blue). Synchronous keeps the order and costs, per event, about 40 ms on an Apple
 Silicon Mac and 80 ms on Windows 11 (5 and 40 ms with the app's executable).
+Those times were measured before the `/health` check was added: on the Mac it
+adds less than 3 ms with the daemon running, and on Windows it has not been
+measured again.
 
 Events installed: `SessionStart`, `UserPromptSubmit`, `PermissionRequest`,
 `Notification` (matcher `permission_prompt|idle_prompt|elicitation_dialog|elicitation_url_dialog|agent_needs_input`),
 `PostToolUse`, `PostToolUseFailure`, `Stop`, `StopFailure` and `SessionEnd`.
-`SubagentStop` is not installed because the daemon ignores it.
+`SubagentStop` is not installed because the daemon ignores it. `Interrupt` is not
+installed yet, although the daemon already understands it.
 
 The [packaged app](packaging.md) does not use Node: it runs the same hook written
 in Go (`hook/`), with the path of the executable in `command`:
@@ -115,6 +127,12 @@ and never blocks, but events can arrive out of order.
 | `StopFailure` | `error` (`rate_limit`, `server_error`, …) | `error` |
 | `SubagentStop` | `agent_id`, `agent_type` | agent type |
 | `SessionEnd` | `reason` | `reason`. Very short time budget (~1.5 s) |
+| `Interrupt` (not installed) | `source` (`user`, `session`, `system`), `reason` (`stop`, `permission_denied`, `rewind`, `other`), `via` | `source` |
+
+`Interrupt` exists since Claude Code 2.1.335 (row checked on 2026-12-23). It
+fires when an interrupt ends the main agent's turn. It does not run while Claude
+Code is exiting, or when you interrupt by sending the queued messages with
+Ctrl+Enter.
 
 ## Exit codes (`command` hooks)
 

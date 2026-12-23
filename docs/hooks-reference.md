@@ -17,7 +17,15 @@ Un hook `command` sin shell, **síncrono**, en un grupo propio por evento:
 ```
 
 El script reenvía el JSON del evento a `POST /hook` y **siempre** sale con 0 sin
-escribir nada (corta solo a los 2 s). Por qué no el hook `http`:
+escribir nada (corta solo a los 2 s).
+
+Antes de mandar el evento pide `GET /health`, y solo lo manda si contesta
+claude-light: el evento lleva el texto de los pedidos y, si otro programa ocupa
+el puerto, no tiene que llegarle. Esto cubre un puerto equivocado, no a un
+programa que se haga pasar por claude-light. Los dos pedidos comparten un límite
+de 1 s (ver el [contrato HTTP](http-contract.md#get-health)).
+
+Por qué no el hook `http`:
 
 - `SessionStart` solo acepta hooks `command` y `mcp_tool`.
 - Un hook `http` que falla (daemon apagado) deja un aviso «hook error» en la
@@ -29,11 +37,14 @@ Por qué síncrono y no `async: true`: los procesos en segundo plano pueden lleg
 desordenados (un `PostToolUse` tardío pisaría el `Stop` y la luz quedaría
 azul). Síncrono conserva el orden y cuesta, por evento, unos 40 ms en una Mac con
 Apple Silicon y 80 ms en Windows 11 (5 y 40 ms con el ejecutable de la app).
+Esos tiempos se midieron antes de sumar la comprobación con `/health`: en la Mac
+agrega menos de 3 ms con el daemon andando, y en Windows no se volvió a medir.
 
 Eventos instalados: `SessionStart`, `UserPromptSubmit`, `PermissionRequest`,
 `Notification` (matcher `permission_prompt|idle_prompt|elicitation_dialog|elicitation_url_dialog|agent_needs_input`),
 `PostToolUse`, `PostToolUseFailure`, `Stop`, `StopFailure` y `SessionEnd`.
-`SubagentStop` no se instala porque el daemon lo ignora.
+`SubagentStop` no se instala porque el daemon lo ignora. `Interrupt` todavía no se
+instala, aunque el daemon ya lo entiende.
 
 La [app empaquetada](empaquetado.md) no usa Node: ejecuta el mismo hook escrito
 en Go (`hook/`), con la ruta del ejecutable en `command`:
@@ -112,6 +123,12 @@ bloquea, pero los eventos pueden llegar fuera de orden.
 | `StopFailure` | `error` (`rate_limit`, `server_error`, …) | `error` |
 | `SubagentStop` | `agent_id`, `agent_type` | tipo de agente |
 | `SessionEnd` | `reason` | `reason`. Presupuesto de tiempo muy corto (~1,5 s) |
+| `Interrupt` (no instalado) | `source` (`user`, `session`, `system`), `reason` (`stop`, `permission_denied`, `rewind`, `other`), `via` | `source` |
+
+`Interrupt` existe desde Claude Code 2.1.335 (fila consultada el 2026-12-23). Se
+dispara cuando una interrupción termina el turno del agente principal. No corre
+mientras Claude Code se está cerrando, ni cuando interrumpes mandando los
+mensajes en cola con Ctrl+Enter.
 
 ## Códigos de salida (hooks `command`)
 

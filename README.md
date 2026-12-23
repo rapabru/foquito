@@ -401,6 +401,10 @@ Full contract: [docs/en/http-contract.md](docs/en/http-contract.md). How the hoo
   `Origin`, `Host` and `Sec-Fetch-Site`).
 - Nothing leaves your machine except the calls you configure to your own
   hardware.
+- The events carry the text of your prompts, so before sending one the hook
+  checks that claude-light is the one listening (`GET /health`). This protects
+  you if another program takes the port by mistake, not from one that pretends to
+  be claude-light.
 - The daemon uses Node built-in modules only, with no runtime dependencies.
   Electron is only needed by the optional widget and is bundled in the
   downloadable app.

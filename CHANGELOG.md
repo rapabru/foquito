@@ -20,6 +20,8 @@ All notable changes to this project are listed here. The format follows
   changes nothing, since reinstalling already restarts (`bootout` +
   `bootstrap`). Without `--restart`, the "already running" message now suggests
   it.
+- The daemon understands the `Interrupt` hook event and puts the session in
+  `idle`. The installed hooks do not send it yet.
 - Standalone desktop app for people without Node: a `dmg`/`zip` for macOS (Apple
   silicon and Intel) and an installer or portable `.exe` for Windows. One process
   runs the daemon, the light and the tray menu; if a claude-light daemon already
@@ -43,8 +45,19 @@ All notable changes to this project are listed here. The format follows
   `daemon/run.js` starts it and returns `{ port, store, close() }`, and
   `loadConfig({ dataDir })` keeps `config.json` and `logs/` in a data folder.
   `node daemon/index.js` behaves as before.
+- The event hook asks `GET /health` first and sends the event only if
+  claude-light answers, so another program that took the port no longer receives
+  your prompts. Both requests share the same 1-second limit as before.
 
 ### Fixed
+- The installer and the app no longer replace a symlinked `settings.json` (for
+  example, one kept in a dotfiles folder) with a regular file: they write to the
+  file the link points to and leave the link in place.
+- On Windows, reinstalling without a component that was installed (for example
+  without `--widget electron`) now also closes it, launcher first, as macOS
+  already did; a widget you opened by hand without ever installing its autostart
+  is left alone. With the `task` method, `install-autostart` no longer says it
+  started something when the task was already running.
 - Switching `install-autostart` between `--method task` and `--method startup`
   on Windows no longer leaves two launchers running for a while. It now stops
   the old method's launcher and program and removes its task or Startup `.vbs`
