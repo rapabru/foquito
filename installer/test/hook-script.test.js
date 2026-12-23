@@ -56,7 +56,8 @@ test('con el daemon apagado sale con 0, en silencio y rápido', async () => {
 
 test('con un daemon que no responde corta solo y sale con 0', async () => {
   const sockets = [];
-  const mute = net.createServer((s) => sockets.push(s)); // acepta y nunca contesta
+  // Acepta y nunca contesta. Al salir, el hook corta la conexión: en Windows llega como ECONNRESET.
+  const mute = net.createServer((s) => sockets.push(s.on('error', () => {})));
   await new Promise((r) => mute.listen(0, '127.0.0.1', r));
   try {
     const r = await runHook('{"session_id":"x","hook_event_name":"Stop"}', mute.address().port);
