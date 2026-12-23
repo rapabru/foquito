@@ -127,7 +127,7 @@ export class StateStore extends EventEmitter {
     let changed = false;
     let s = this.#sessions.get(id);
     if (!s) {
-      s = { id, cwd: null, project: null, state, since: now, lastEvent: null, lastSeen: now };
+      s = { id, cwd: null, project: null, state, since: now, lastEvent: null, lastSeen: now, cancelledPrompt: null };
       this.#sessions.set(id, s);
       changed = true;
     } else if (s.state !== state) {
@@ -151,6 +151,16 @@ export class StateStore extends EventEmitter {
     if (event) s.lastEvent = event;
     if (this.#applyCwd(s, cwd)) this.#commit();
     return true;
+  }
+
+  /** `prompt_id` del último turno cancelado de la sesión, o `null`. */
+  cancelledPrompt(id) {
+    return this.#sessions.get(id)?.cancelledPrompt ?? null;
+  }
+
+  setCancelledPrompt(id, promptId) {
+    const s = this.#sessions.get(id);
+    if (s) s.cancelledPrompt = promptId;
   }
 
   removeSession(id) {

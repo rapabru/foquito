@@ -30,6 +30,9 @@ Con varias sesiones abiertas, la luz muestra la más urgente
 - [Cómo funciona](#cómo-funciona)
 - [Requisitos](#requisitos)
 - [Empezar](#empezar)
+  - [Descargar](#descargar)
+  - [Desde el repo](#desde-el-repo)
+  - [Hooks](#hooks)
 - [CLI](#cli)
 - [Widget de escritorio (Electron)](#widget-de-escritorio-electron)
 - [Widgets nativos (Hammerspoon / AutoHotkey)](#widgets-nativos-hammerspoon--autohotkey)
@@ -59,17 +62,26 @@ Hooks de Claude Code ──HTTP──▶ daemon local (127.0.0.1:7777)
   publica el global.
 - Los **widgets** y los **adaptadores** lo muestran. Se pueden usar varios a la vez.
 
+En la [app para descargar](#descargar), el daemon, la luz y el menú de la bandeja
+corren en un solo proceso de Electron, y el hook es un ejecutable chico escrito en
+Go.
+
 ```
 daemon/              servidor, máquina de estados y adaptadores de hardware
 widget-electron/     opción A: widget de escritorio multiplataforma
 widget-native/mac/   opción B: Hammerspoon
 widget-native/win/   opción B: AutoHotkey v2
 installer/           instaladores de los hooks y del arranque automático
+hook/                el hook de eventos en Go, para la app para descargar
+packaging/           arma la app para descargar
 scripts/             hardware falso para probar
-docs/                contrato HTTP, hooks, hardware, arranque automático (en inglés, en docs/en/)
+docs/                contrato HTTP, hooks, hardware, arranque automático, empaquetado (en inglés, en docs/en/)
 ```
 
 ## Requisitos
+
+Con la [app para descargar](#descargar) solo necesitas Claude Code: Node.js no
+hace falta. Para usarlo desde el repo:
 
 - Node.js 20 o superior para el daemon y los instaladores.
 - Node.js 22.12 o superior para instalar el widget Electron.
@@ -78,8 +90,71 @@ docs/                contrato HTTP, hooks, hardware, arranque automático (en in
 
 ## Empezar
 
-Descarga la [última versión](../../releases/latest) (o clona el repo) y, desde
-su carpeta:
+### Descargar
+
+La app es para quien no tiene Node.js. Se baja de la
+[página de releases](https://github.com/rapabru/claude-light/releases). Los
+ejecutables están a partir de la primera versión posterior a la 0.4.0 que los
+incluya.
+
+| Archivo | Para qué |
+|---------|----------|
+| `claude-light-<versión>-win-x64-setup.exe` | Windows, instalador: instala la app para tu usuario y la suma al menú Inicio |
+| `claude-light-<versión>-win-x64-portable.exe` | Windows, portable: se ejecuta tal cual, sin instalar. Se descomprime en cada arranque, así que tarda varios segundos en abrir |
+| `claude-light-<versión>-mac-arm64.dmg` | Mac con Apple Silicon (M1 o posterior): se abre y se arrastra la app a Aplicaciones |
+| `claude-light-<versión>-mac-x64.dmg` | Mac con procesador Intel: lo mismo |
+
+Cada versión de Mac está también como `.zip`, con la misma app.
+
+**Los ejecutables no están firmados** con un certificado de desarrollador, así que
+el sistema avisa la primera vez. Abre solo archivos bajados de la página de
+releases.
+
+- **Windows**, «Windows protegió su PC»: **Más información → Ejecutar de todas
+  formas**.
+- **macOS 14 o anterior**: clic derecho (o Control-clic) sobre la app → **Abrir**
+  → **Abrir**.
+- **macOS 15 o posterior**: intenta abrir la app una vez y después ve a
+  **Configuración del Sistema → Privacidad y seguridad** y pulsa **Abrir
+  igualmente** (Open Anyway).
+
+Más detalles: [docs/problemas-frecuentes.md](docs/problemas-frecuentes.md#windows-protegió-su-pc).
+
+La app no tiene ventana principal ni ícono en el Dock o en la barra de tareas: muestra la
+luz y un ícono en la barra de menú (macOS) o en la bandeja (Windows). En el primer
+arranque pregunta **¿Conectar con Claude Code?**, con **Ahora no** y
+**Conectar**. No agrega hooks si no aceptas, y no pregunta si ya hay hooks de
+claude-light.
+
+También se puede hacer después desde el menú:
+
+| Opción del menú | Qué hace |
+|-----------------|----------|
+| **Conectar con Claude Code** | suma los hooks a `settings.json` (con backup), sin tocar los demás |
+| **Desconectar** | quita los hooks de claude-light |
+| **Abrir al iniciar sesión** | la app arranca sola al iniciar sesión |
+| **Abrir la carpeta de configuración** | abre la carpeta de datos de la app |
+
+Una línea arriba de esas opciones muestra la conexión:
+
+| Línea de estado | Qué significa |
+|-----------------|---------------|
+| **Claude Code: conectado** | está conectada |
+| **Claude Code: conectado a medias** | falta un hook o el ejecutable del hook, o apuntan a otro puerto |
+| **Claude Code: conectado por otra instalación** | los hooks son de otra instalación, por ejemplo la del repo |
+| **Claude Code: sin conectar** | no hay hooks de claude-light |
+| **Claude Code: no pude leer settings.json** | no se pudo leer `settings.json` |
+
+Las sesiones de Claude Code que ya estaban abiertas pueden necesitar un
+reinicio. En la Mac, mueve la app a Aplicaciones antes de activar **Abrir al
+iniciar sesión**. Dónde guarda sus datos y cómo desinstalarla:
+[docs/empaquetado.md](docs/empaquetado.md).
+
+### Desde el repo
+
+Clona el repo (o baja el código fuente de un
+[release](https://github.com/rapabru/claude-light/releases)) y, desde su
+carpeta:
 
 ```bash
 npm start                  # 1. levanta el daemon en http://127.0.0.1:7777
@@ -100,6 +175,8 @@ curl http://127.0.0.1:7777/state
 La luz también es una página web: abre `http://127.0.0.1:7777/widget` en el navegador.
 
 ### Hooks
+
+Estos comandos son para el repo. La app se conecta desde el menú de la bandeja.
 
 ```bash
 npm run install-hooks      # suma sus hooks sin tocar los demás
@@ -164,6 +241,9 @@ Todo se configura desde su ícono en la barra de menú (macOS) o en la bandeja (
   vuelve a la principal);
 - **Salir**.
 
+La [app para descargar](#descargar) tiene este mismo menú, más las opciones de
+conexión.
+
 <p align="center">
   <img src="docs/img/sizes.png" alt="La luz en tamaños de 24, 32, 48, 64 y 96 px" width="560">
 </p>
@@ -171,7 +251,9 @@ Todo se configura desde su ícono en la barra de menú (macOS) o en la bandeja (
 Las preferencias se guardan en `prefs.json`, en la carpeta de datos de la app
 (`~/Library/Application Support/claude-light-widget` en macOS,
 `%APPDATA%\claude-light-widget` en Windows). El puerto sale de `config.json` o
-de `CLAUDE_LIGHT_PORT`, igual que el del daemon.
+de `CLAUDE_LIGHT_PORT`, igual que el del daemon. La app para descargar usa su
+propia carpeta, `claude-light`
+([dónde quedan los datos](docs/empaquetado.md#dónde-quedan-los-datos)).
 
 Para probarlo sin tocar tus preferencias ni el widget que ya está abierto, se lo
 puede lanzar contra otro daemon y con otra carpeta de datos:
@@ -251,6 +333,9 @@ macOS, la primera notificación puede pedir permiso para Script Editor u
 
 ## Arranque automático
 
+Con la app para descargar, usa **Abrir al iniciar sesión** en su menú. Estos
+comandos son para el repo:
+
 ```bash
 npm run install-autostart                        # el daemon arranca solo al iniciar sesión
 npm run install-autostart -- --widget electron   # y también el widget Electron
@@ -261,7 +346,8 @@ En macOS usa agentes de `launchd` (`~/Library/LaunchAgents/local.claude-light.*.
 En Windows, una tarea programada al iniciar sesión, sin ventana de consola, o con
 `--method startup` un lanzador en la carpeta Inicio. Opciones: `--dry-run`
 (muestra archivos y comandos sin tocar nada), `--widget electron|none` (por
-defecto `none`) y `--node <ruta>`. El daemon escribe `logs/daemon.log` y lo
+defecto `none`), `--node <ruta>` y, en Windows, `--restart` (cierra lo que está
+corriendo y lanza lo nuevo ya, sin cerrar sesión). El daemon escribe `logs/daemon.log` y lo
 rota por tamaño (`--log-file`), errores incluidos; lo que falle antes de abrir
 ese log (node que no arranca, una opción mal escrita) va a
 `logs/daemon-salida.log`. El widget anota en `logs/widget.log`. Instálalo desde la carpeta donde va a quedar el repo, y
@@ -274,6 +360,11 @@ Más detalles: [docs/autostart.md](docs/autostart.md).
 
 Copia `config.example.json` a `config.json` y ajústalo. `config.json` no se
 versiona, porque puede contener IPs o tokens de tu red.
+
+La app para descargar no lee el `config.json` del repo: tiene el suyo, en su
+carpeta de datos. No se crea solo y no se migra nada; parte de
+[config.example.json](config.example.json). Vuelve a abrir la app después de
+editarlo.
 
 | Clave | Por defecto | Qué es |
 |-------|-------------|--------|
@@ -313,11 +404,21 @@ los hooks en estados: [docs/hooks-reference.md](docs/hooks-reference.md).
 - El daemon escucha en `127.0.0.1` y rechaza pedidos de otros sitios (revisa
   `Origin`, `Host` y `Sec-Fetch-Site`).
 - Nada sale de tu máquina, salvo lo que configures hacia tu propio hardware.
+- Los eventos llevan el texto de tus pedidos, así que antes de mandar uno el hook
+  confirma que quien escucha es claude-light (`GET /health`). Protege si otro
+  programa ocupa el puerto por error, no de uno que se haga pasar por
+  claude-light.
 - El daemon usa solo módulos nativos de Node, sin dependencias. Electron solo lo
-  necesita el widget opcional.
+  necesita el widget opcional, y viene incluido en la app para descargar.
+- Los ejecutables para descargar no están firmados con un certificado de
+  desarrollador.
 - Los hooks nunca bloquean ni rompen una sesión: timeout corto y siempre salen con 0.
 
 ## Problemas frecuentes
+
+Los comandos de abajo son para el repo. Para la app (avisos del sistema,
+antivirus, puerto ocupado), mira
+[docs/problemas-frecuentes.md](docs/problemas-frecuentes.md#windows-protegió-su-pc).
 
 - **La luz queda gris.** Revisa que el daemon esté andando
   (`curl http://127.0.0.1:7777/health`) y que los hooks estén instalados
@@ -340,6 +441,9 @@ Más casos, con síntomas y soluciones: [docs/problemas-frecuentes.md](docs/prob
 npm test     # node:test, sin dependencias extra
 ```
 
+Para armar la app para descargar:
+[docs/empaquetado.md](docs/empaquetado.md#cómo-se-construye).
+
 La hoja de ruta está en [PLAN.md](PLAN.md) y los cambios en
 [CHANGELOG.md](CHANGELOG.md). Probado a mano en macOS y, en Windows 11, los
 widgets Electron y AutoHotkey y el arranque automático con el widget Electron.
@@ -350,7 +454,8 @@ de sesión real.
 
 Las versiones siguen [Semantic Versioning](https://semver.org). Cada una es una
 etiqueta de git (`v0.2.0`) y un [release de GitHub](../../releases) con sus notas
-tomadas de [CHANGELOG.md](CHANGELOG.md).
+tomadas de [CHANGELOG.md](CHANGELOG.md). A partir de la primera versión posterior
+a la 0.4.0 que la incluya, los releases llevan también la app para descargar.
 
 ## Licencia
 

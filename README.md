@@ -31,6 +31,9 @@ ask it to.
 - [How it works](#how-it-works)
 - [Requirements](#requirements)
 - [Quick start](#quick-start)
+  - [Download](#download)
+  - [Run it from the repo](#run-it-from-the-repo)
+  - [Hooks](#hooks)
 - [CLI](#cli)
 - [Desktop widget (Electron)](#desktop-widget-electron)
 - [Native widgets (Hammerspoon / AutoHotkey)](#native-widgets-hammerspoon--autohotkey)
@@ -60,17 +63,25 @@ Claude Code hooks ──HTTP──▶ local daemon (127.0.0.1:7777)
   publishes the global one.
 - **Widgets** and **adapters** show it. You can use several at once.
 
+In the [downloadable app](#download), the daemon, the light and the tray menu run
+in a single Electron process, and the hook is a small executable written in Go.
+
 ```
 daemon/              server, state machine and hardware adapters
 widget-electron/     option A: cross-platform desktop widget
 widget-native/mac/   option B: Hammerspoon
 widget-native/win/   option B: AutoHotkey v2
 installer/           hooks and start-at-login installers
+hook/                the event hook in Go, for the downloadable app
+packaging/           builds the downloadable app
 scripts/             fake hardware for testing
-docs/                HTTP contract, hooks, hardware, start at login (English in docs/en/)
+docs/                HTTP contract, hooks, hardware, start at login, packaging (English in docs/en/)
 ```
 
 ## Requirements
+
+With the [downloadable app](#download) you only need Claude Code: Node.js is not
+required. To run it from the repo:
 
 - Node.js 20 or later for the daemon and the installers.
 - Node.js 22.12 or later to install the Electron widget.
@@ -79,8 +90,67 @@ docs/                HTTP contract, hooks, hardware, start at login (English in 
 
 ## Quick start
 
-Download the [latest release](../../releases/latest) (or clone the repo), then,
-from its folder:
+### Download
+
+The app is for people who do not have Node.js. Get it from the
+[releases page](https://github.com/rapabru/claude-light/releases). The
+executables are there from the first version after 0.4.0 that includes them.
+
+| File | For |
+|------|-----|
+| `claude-light-<version>-win-x64-setup.exe` | Windows, installer: installs the app for your user and adds it to the Start menu |
+| `claude-light-<version>-win-x64-portable.exe` | Windows, portable: runs as it is, without installing. It unpacks on every start, so it takes several seconds to open |
+| `claude-light-<version>-mac-arm64.dmg` | Mac with Apple Silicon (M1 or later): open it and drag the app to Applications |
+| `claude-light-<version>-mac-x64.dmg` | Mac with an Intel processor: the same |
+
+Each Mac build also comes as a `.zip` with the same app.
+
+**The builds are not signed** with a developer certificate, so the system warns
+you the first time. Only open files you downloaded from the releases page.
+
+- **Windows**, "Windows protected your PC": **More info → Run anyway**.
+- **macOS 14 or earlier**: right-click (or Control-click) the app → **Open** →
+  **Open**.
+- **macOS 15 or later**: try to open the app once, then go to **System Settings →
+  Privacy & Security** and click **Open Anyway**.
+
+More detail: [docs/en/troubleshooting.md](docs/en/troubleshooting.md#windows-protected-your-pc).
+
+The app has no main window and no Dock or taskbar icon: it shows the light and an icon
+in the menu bar (macOS) or the tray (Windows). **Its menu is in Spanish.** On the
+first run it asks **¿Conectar con Claude Code?** (Connect to Claude Code?), with
+**Ahora no** (Not now) and **Conectar** (Connect). It never adds hooks unless you
+accept, and it does not ask if claude-light hooks are already there.
+
+You can also do it later from the menu:
+
+| Menu item (Spanish) | Meaning |
+|---------------------|---------|
+| **Conectar con Claude Code** | Connect to Claude Code: adds the hooks to `settings.json` (with a backup), leaving other hooks alone |
+| **Desconectar** | Disconnect: removes the claude-light hooks |
+| **Abrir al iniciar sesión** | Open at login |
+| **Abrir la carpeta de configuración** | Open the settings folder |
+
+A line above them shows the connection:
+
+| Status line (Spanish) | Meaning |
+|-----------------------|---------|
+| **Claude Code: conectado** | connected |
+| **Claude Code: conectado a medias** | partly connected: a hook or the hook executable is missing, or they point to another port |
+| **Claude Code: conectado por otra instalación** | connected by another install, for example the repo's |
+| **Claude Code: sin conectar** | not connected |
+| **Claude Code: no pude leer settings.json** | `settings.json` could not be read |
+
+Claude Code sessions that were already open may need a restart. On a Mac, move
+the app to Applications before you turn on **Abrir al iniciar sesión**. Where the
+app keeps its data and how to uninstall it:
+[docs/en/packaging.md](docs/en/packaging.md).
+
+### Run it from the repo
+
+Clone the repo (or download the source code of a
+[release](https://github.com/rapabru/claude-light/releases)), then, from its
+folder:
 
 ```bash
 npm start                  # 1. start the daemon on http://127.0.0.1:7777
@@ -101,6 +171,8 @@ curl http://127.0.0.1:7777/state
 The light is also a web page: open `http://127.0.0.1:7777/widget` in a browser.
 
 ### Hooks
+
+These commands are for the repo. The app connects from its tray menu.
 
 ```bash
 npm run install-hooks      # merges its own hooks, keeps everything else
@@ -149,19 +221,24 @@ full-screen apps), on every desktop, with no Dock or taskbar icon. Clicks go
 through it, so it never covers what is underneath. If the daemon stops, the light
 dims and reconnects by itself when the daemon is back.
 
-Everything is set from its menu bar (macOS) or tray (Windows) icon:
+Everything is set from its menu bar (macOS) or tray (Windows) icon. The menu is
+in Spanish:
 
 - what it is watching and its current state;
-- **Show the light**;
-- **Watch**: all sessions or one active project;
-- **Corner** (4 positions) and **Size**;
-- **Colours**: the one for each state (idle, working, waiting and done), from a
-  palette or with **Other…**, which opens a free colour picker. They change only
-  the widget's light and its icon; the hardware keeps the ones in `config.json`.
-  **Back to config.json** removes your own;
-- **Display**, with more than one monitor (if that monitor goes away, the light
-  moves back to the main one);
-- **Quit**.
+- **Mostrar la luz** (Show the light);
+- **Mirar** (Watch): **Todas las sesiones** (all sessions) or one active project;
+- **Esquina** (Corner, 4 positions) and **Tamaño** (Size);
+- **Colores** (Colours): the one for each state, **En reposo** (idle),
+  **Trabajando** (working), **Esperando** (waiting) and **Terminó** (done), from a
+  palette or with **Otro…** (Other…), which opens a free colour picker. They
+  change only the widget's light and its icon; the hardware keeps the ones in
+  `config.json`. **Volver a los de config.json** (Back to config.json) removes
+  your own;
+- **Pantalla** (Display), with more than one monitor (if that monitor goes away,
+  the light moves back to the main one);
+- **Salir** (Quit).
+
+The [downloadable app](#download) has this same menu plus the connection items.
 
 <p align="center">
   <img src="docs/img/sizes.png" alt="The light in sizes 24, 32, 48, 64 and 96 px" width="560">
@@ -170,7 +247,9 @@ Everything is set from its menu bar (macOS) or tray (Windows) icon:
 Preferences are kept in `prefs.json` in the app data folder
 (`~/Library/Application Support/claude-light-widget` on macOS,
 `%APPDATA%\claude-light-widget` on Windows). The port comes from `config.json`
-or `CLAUDE_LIGHT_PORT`, like the daemon's.
+or `CLAUDE_LIGHT_PORT`, like the daemon's. The downloadable app uses its own
+folder, `claude-light`
+([where the data is](docs/en/packaging.md#where-the-data-is)).
 
 To try it without touching your saved preferences or the widget that is already
 open, run it against another daemon with its own data folder:
@@ -251,6 +330,9 @@ macOS, the first notification may ask for permission for Script Editor or
 
 ## Start at login
 
+With the downloadable app, use **Abrir al iniciar sesión** (Open at login) in its
+menu. These commands are for the repo:
+
 ```bash
 npm run install-autostart                        # start the daemon at login
 npm run install-autostart -- --widget electron   # and the Electron widget too
@@ -261,7 +343,8 @@ On macOS it uses `launchd` agents (`~/Library/LaunchAgents/local.claude-light.*.
 On Windows it uses a scheduled task at logon with no console window, or with
 `--method startup` a launcher in the Startup folder. Options: `--dry-run` (print
 files and commands, change nothing), `--widget electron|none` (default `none`),
-`--node <path>`. The daemon writes `logs/daemon.log` and rotates it by size
+`--node <path>`, and on Windows `--restart` (close what is running and start the
+new one now, without logging out). The daemon writes `logs/daemon.log` and rotates it by size
 (`--log-file`), errors included; anything that fails before that log opens
 (node not starting, a mistyped option) goes to `logs/daemon-salida.log`. The
 widget logs to `logs/widget.log`. Install it
@@ -274,6 +357,10 @@ More: [docs/en/autostart.md](docs/en/autostart.md).
 
 Copy `config.example.json` to `config.json` and edit it. `config.json` is not
 tracked by git, because it may hold IP addresses or tokens from your network.
+
+The downloadable app does not read the repo's `config.json`: it has its own, in
+its data folder. It is not created for you and nothing is migrated; start from
+[config.example.json](config.example.json). Restart the app after editing it.
 
 | Key | Default | Meaning |
 |-----|---------|---------|
@@ -314,11 +401,20 @@ Full contract: [docs/en/http-contract.md](docs/en/http-contract.md). How the hoo
   `Origin`, `Host` and `Sec-Fetch-Site`).
 - Nothing leaves your machine except the calls you configure to your own
   hardware.
+- The events carry the text of your prompts, so before sending one the hook
+  checks that claude-light is the one listening (`GET /health`). This protects
+  you if another program takes the port by mistake, not from one that pretends to
+  be claude-light.
 - The daemon uses Node built-in modules only, with no runtime dependencies.
-  Electron is only needed by the optional widget.
+  Electron is only needed by the optional widget and is bundled in the
+  downloadable app.
+- The downloadable builds are not signed with a developer certificate.
 - Hooks never block or break a session: short timeout, and they always exit 0.
 
 ## Troubleshooting
+
+The commands below are for the repo. For the app (system warnings, antivirus,
+taken port), see [docs/en/troubleshooting.md](docs/en/troubleshooting.md#windows-protected-your-pc).
 
 - **The light stays grey.** Check that the daemon is running
   (`curl http://127.0.0.1:7777/health`) and that the hooks are installed
@@ -341,6 +437,9 @@ More cases, with symptoms and fixes: [docs/en/troubleshooting.md](docs/en/troubl
 npm test     # node:test, no extra dependencies
 ```
 
+To build the downloadable app:
+[docs/en/packaging.md](docs/en/packaging.md#building-it).
+
 The roadmap is in [PLAN.md](PLAN.md) and the changes in
 [CHANGELOG.md](CHANGELOG.md). Tested by hand on macOS and, on Windows 11, the
 Electron and AutoHotkey widgets and autostart with the Electron widget. Still to
@@ -350,7 +449,8 @@ check by hand on Windows: the tray menu, a real click and a real session start.
 
 Versions follow [Semantic Versioning](https://semver.org). Each version is a git
 tag (`v0.2.0`) and a [GitHub release](../../releases) whose notes come from
-[CHANGELOG.md](CHANGELOG.md).
+[CHANGELOG.md](CHANGELOG.md). From the first version after 0.4.0 that includes
+them, releases also carry the downloadable app.
 
 ## License
 

@@ -8,16 +8,21 @@
 //   { kind: 'write', path, content, encoding: 'utf8' | 'utf16le', mode? }
 //   { kind: 'remove', path }                 borra si existe
 //   { kind: 'rmdir', path }                  borra la carpeta solo si quedó vacía
-//   { kind: 'run', cmd, args, why?, onlyIf?, ignoreFailure?, quiet?, retries?, fallback?, hint? }
+//   { kind: 'run', cmd, args, why?, onlyIf?, unlessRunning?, ignoreFailure?, quiet?, retries?, fallback?, hint? }
 //     quiet: si falla y se ignora, no lo informa (fallas esperables, como descargar
 //     algo que no estaba cargado).
 //   { kind: 'spawn', cmd, args, why?, unlessRunning? }   proceso suelto, sin esperar
-//     unlessRunning: { component, launcher, list: { cmd, args } } (solo Windows): no lo
-//     lanza si `list` muestra un wscript o cscript con ese .vbs (ver runningLaunchers()); si
-//     no se puede saber, avisa y lo lanza igual.
-//   { kind: 'stop', repoDir, list: { cmd, args }, why?, onlyIf? }
+//     unlessRunning (en 'spawn' y en el schtasks /Run; solo Windows):
+//     { component, launcher, list: { cmd, args }, recheck? }: no lo lanza si `list` muestra
+//     un wscript o cscript con ese .vbs (ver runningLaunchers()); si no se puede saber,
+//     avisa y lo lanza igual. recheck: se acaba de cortar ese lanzador, así que antes de
+//     darlo por vivo espera y vuelve a mirar.
+//   { kind: 'stop', repoDir, list: { cmd, args }, component?, launcher?, why?, onlyIf? }
 //     cierra el daemon y el widget de repoDir que estén corriendo (solo Windows):
 //     `list` los enumera y processesToStop() elige cuáles; si algo falla, avisa y sigue.
+//     component: solo ese ('daemon' o 'widget'); sin él, los dos.
+//     launcher: antes cierra los wscript o cscript que corren ese .vbs (ver
+//     runningLaunchers()); si no puede, deja el programa como estaba.
 // onlyIf: { exists: <ruta> }, { anyExists: [<ruta>, …] } o { cmd, args } (el paso
 // corre solo si sale con 0).
 
@@ -406,7 +411,45 @@ function winRemoveOwnDirs(paths) {
   ];
 }
 
-function winInstall({ components, method, repoDir, nodePath, home, env }) {
+function winStop(c, { repoDir, launcher, why, onlyIf }) {
+  return { kind: 'stop', repoDir, list: LIST_PROCESSES, component: c, ...(launcher ? { launcher } : {}), why, ...(onlyIf ? { onlyIf } : {}) };
+}
+
+/**
+ * Pasos para dejar el método que no se pidió. Si el componente se va a lanzar con
+ * el otro método, primero cierra lo que corre con este, para que no convivan dos
+ * lanzadores.
+ */
+function winLeaveMethod(c, { method, wanted, paths, repoDir }) {
+  if (!wanted) {
+    const vbs = paths.startupLauncher(c);
+    const [end, ...rest] = winRemoveTask(c, paths);
+    return [
+      end,
+      // Sin un .vbs no estaba instalado: lo que haya abierto se abrió a mano y no se toca.
+      winStop(c, { repoDir, launcher: vbs, onlyIf: { anyExists: [paths.launcher(c), vbs] }, why: 'no se pidió: lo cierra si estaba instalado' }),
+      ...rest,
+      { kind: 'remove', path: vbs },
+    ];
+  }
+  if (method === 'task') {
+    const vbs = paths.startupLauncher(c);
+    return [
+      winStop(c, { repoDir, launcher: vbs, onlyIf: { exists: vbs }, why: 'deja el método startup: antes de lanzar la tarea, así no quedan dos lanzadores' }),
+      { kind: 'remove', path: vbs },
+    ];
+  }
+  const [end, ...rest] = winRemoveTask(c, paths);
+  return [
+    end,
+    // schtasks /End corta solo el wscript: el programa que lanzó sigue corriendo y
+    // chocaría con el que lanza el método startup.
+    winStop(c, { repoDir, onlyIf: { exists: paths.launcher(c) }, why: 'deja el método tarea: antes de lanzar el de la carpeta Inicio' }),
+    ...rest,
+  ];
+}
+
+function winInstall({ components, method, restart = false, repoDir, nodePath, home, env }) {
   const paths = winPaths({ home, repoDir, env });
   const user = method === 'task' ? winUser(env) : undefined;
   const steps = [{ kind: 'mkdir', path: paths.logsDir }];
@@ -414,8 +457,10 @@ function winInstall({ components, method, repoDir, nodePath, home, env }) {
 
   for (const c of COMPONENTS) {
     const wanted = components.includes(c);
-    const launcher = wanted ? winLauncher(c, { repoDir, nodePath }) : '';
-    if (wanted && method === 'task') {
+    steps.push(...winLeaveMethod(c, { method, wanted, paths, repoDir }));
+    if (!wanted) continue;
+    const launcher = winLauncher(c, { repoDir, nodePath });
+    if (method === 'task') {
       const cwd = c === 'daemon' ? repoDir : path.win32.join(repoDir, 'widget-electron');
       steps.push(
         { kind: 'write', path: paths.launcher(c), content: BOM + launcher, encoding: 'utf16le' },
@@ -432,28 +477,40 @@ function winInstall({ components, method, repoDir, nodePath, home, env }) {
           why: 'crea o reemplaza la tarea (al iniciar sesión de este usuario)',
           hint: 'Si Windows lo rechaza por permisos, probá con --method startup.',
         },
-        { kind: 'run', cmd: 'schtasks', args: ['/Run', '/TN', TASK_NAMES[c]], why: 'la arranca ahora', ignoreFailure: true },
       );
-    } else if (method === 'task') {
-      steps.push(...winRemoveTask(c, paths));
-    }
-    if (wanted && method === 'startup') {
-      steps.push(
-        { kind: 'write', path: paths.startupLauncher(c), content: BOM + launcher, encoding: 'utf16le' },
-        {
-          kind: 'spawn',
-          cmd: 'wscript.exe',
-          args: wscriptArgs(paths.startupLauncher(c)),
-          why: 'lo arranca ahora',
-          // La carpeta Inicio no tiene el IgnoreNew de la tarea: sin esto, instalar dos
-          // veces deja dos lanzadores y el segundo choca con el primero.
-          unlessRunning: { component: c, launcher: paths.startupLauncher(c), list: LIST_PROCESSES },
-        },
-      );
+      if (restart) {
+        steps.push(
+          { kind: 'run', cmd: 'schtasks', args: ['/End', '/TN', TASK_NAMES[c]], why: 'con --restart: corta el lanzador de la tarea', ignoreFailure: true, quiet: true },
+          // Con IgnoreNew, /Run no hace nada mientras la tarea corre; y /End no cierra
+          // el programa que lanzó, que seguiría ocupando el puerto o el widget.
+          winStop(c, { repoDir, why: 'con --restart: lo que dejó corriendo la tarea' }),
+        );
+      }
+      steps.push({
+        kind: 'run',
+        cmd: 'schtasks',
+        args: ['/Run', '/TN', TASK_NAMES[c]],
+        why: 'la arranca ahora',
+        ignoreFailure: true,
+        // Con IgnoreNew, /Run sale bien aunque no lance nada.
+        unlessRunning: { component: c, launcher: paths.launcher(c), list: LIST_PROCESSES, ...(restart ? { recheck: true } : {}) },
+      });
     } else {
-      steps.push({ kind: 'remove', path: paths.startupLauncher(c) });
+      const vbs = paths.startupLauncher(c);
+      steps.push({ kind: 'write', path: vbs, content: BOM + launcher, encoding: 'utf16le' });
+      // Primero el lanzador: si se cierra antes el programa, el lanzador lo ve morir
+      // con error y lo vuelve a lanzar a los THROTTLE_SECONDS.
+      if (restart) steps.push(winStop(c, { repoDir, launcher: vbs, why: 'con --restart: primero el lanzador, para que no relance el programa' }));
+      steps.push({
+        kind: 'spawn',
+        cmd: 'wscript.exe',
+        args: wscriptArgs(vbs),
+        why: 'lo arranca ahora',
+        // La carpeta Inicio no tiene el IgnoreNew de la tarea: sin esto, instalar dos
+        // veces deja dos lanzadores y el segundo choca con el primero.
+        unlessRunning: { component: c, launcher: vbs, list: LIST_PROCESSES },
+      });
     }
-    if (method === 'startup') steps.push(...winRemoveTask(c, paths));
   }
   if (method === 'startup') steps.push(...winRemoveOwnDirs(paths));
   return steps;
@@ -598,9 +655,12 @@ function containsWholeFile(text, needle) {
 
 /**
  * opts: { platform: 'darwin'|'win32', widget: 'electron'|'none', method: 'task'|'startup',
- *         repoDir, nodePath, home, uid, env }
+ *         restart?, repoDir, nodePath, home, uid, env }
  * Instalar deja exactamente lo pedido: si antes estaba el widget y ahora no se
- * pide, lo quita; si se cambia de método en Windows, quita el del otro método.
+ * pide, lo quita y lo cierra; si se cambia de método en Windows, quita y cierra
+ * el del otro método antes de lanzar el nuevo. restart (solo Windows): cierra lo
+ * que corre de cada componente pedido antes de lanzarlo; en macOS no cambia nada,
+ * porque bootout + bootstrap ya reinicia.
  */
 export function buildInstallPlan(opts) {
   const components = opts.widget === 'electron' ? ['daemon', 'widget'] : ['daemon'];
@@ -667,12 +727,33 @@ export function describePlan(steps, { showContent = true } = {}) {
       }
       case 'stop': {
         const p = path.win32;
-        out.push(
-          `cerrar          daemon y widget de este repo que estén corriendo${formatCondition(s.onlyIf)}${s.why ? `   # ${s.why}; si falla, sigue` : ''}`,
-          `    buscar:       ${formatCommand(s.list.cmd, s.list.args)}`,
-          `    cuáles:       node.exe con ${p.join(s.repoDir, 'daemon', 'index.js')} y electron.exe con ${p.join(s.repoDir, 'widget-electron')} en su línea de comandos`,
-          `    cerrar con:   ${formatCommand(POWERSHELL, stopProcessesCommand([1234]).args).replace('1234', '<PID>,…')}`,
-        );
+        const programs = {
+          daemon: `node.exe con ${p.join(s.repoDir, 'daemon', 'index.js')}`,
+          widget: `electron.exe con ${p.join(s.repoDir, 'widget-electron')}`,
+        };
+        const why = s.why ? `   # ${s.why}; si falla, sigue` : '';
+        const c = s.component;
+        if (!c) {
+          out.push(
+            `cerrar          daemon y widget de este repo que estén corriendo${formatCondition(s.onlyIf)}${why}`,
+            `    buscar:       ${formatCommand(s.list.cmd, s.list.args)}`,
+            `    cuáles:       ${programs.daemon} y ${programs.widget} en su línea de comandos`,
+          );
+        } else if (s.launcher) {
+          out.push(
+            `cerrar          el lanzador del ${c} y después el ${c} de este repo, si están corriendo${formatCondition(s.onlyIf)}${why}`,
+            `    buscar:       ${formatCommand(s.list.cmd, s.list.args)}`,
+            `    primero:      wscript.exe o cscript.exe con ${s.launcher} en su línea de comandos`,
+            `    después:      ${programs[c]} en su línea de comandos`,
+          );
+        } else {
+          out.push(
+            `cerrar          el ${c} de este repo, si está corriendo${formatCondition(s.onlyIf)}${why}`,
+            `    buscar:       ${formatCommand(s.list.cmd, s.list.args)}`,
+            `    cuáles:       ${programs[c]} en su línea de comandos`,
+          );
+        }
+        out.push(`    cerrar con:   ${formatCommand(POWERSHELL, stopProcessesCommand([1234]).args).replace('1234', '<PID>,…')}`);
         break;
       }
       default:

@@ -6,6 +6,73 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-23
+
+### Added
+- `install-autostart --restart` applies a change on Windows right away, without
+  logging out. For each requested component it closes what is running and then
+  starts the new one: with the `startup` method, first the `wscript.exe` running
+  its `.vbs` and then this repo's `node.exe` or `electron.exe` (the other way
+  round, the launcher would start the program again); with the `task` method,
+  `schtasks /End`, the program that `/End` leaves running, and `schtasks /Run`.
+  The output lists what it closed and that it started the new one, and
+  `--dry-run` shows the closing steps before the start. If PowerShell fails to
+  list the processes or to close the program, it warns and starts anyway; if it
+  cannot close the launcher, it says so and starts nothing (with the `startup`
+  method it also leaves the program running). On macOS the flag is accepted and
+  changes nothing, since reinstalling already restarts (`bootout` +
+  `bootstrap`). Without `--restart`, the "already running" message now suggests
+  it.
+- Standalone desktop app for people without Node: a `dmg`/`zip` for macOS (Apple
+  silicon and Intel) and an installer or portable `.exe` for Windows. One process
+  runs the daemon, the light and the tray menu; if a claude-light daemon already
+  owns the port, the app uses that one.
+- The app's tray menu connects to and disconnects from Claude Code (with a backup
+  of `settings.json`, leaving other hooks alone), starts the app at login and
+  opens the settings folder. On first run it offers to connect and never installs
+  hooks unasked.
+- The event hook also exists as a small standalone program written in Go
+  (`hook/`), for the packaged app, so it does not need Node. It behaves like
+  `claude-light-hook.mjs`, which stays for people who run the repo, and takes
+  about 5 ms per event instead of 40 on an Apple Silicon Mac. The installer code
+  recognises both kinds of hook, so installing one replaces the other.
+- `npm --prefix packaging run dist:mac` / `dist:win` build the packages, and
+  `build-hook` builds the hook alone for macOS (arm64 and x64) and Windows (x64).
+- Releases carry the packaged apps, and CI tests the Go hook on macOS, Windows
+  and Linux.
+
+### Changed
+- The daemon can now run inside another Node process: `startDaemon` in
+  `daemon/run.js` starts it and returns `{ port, store, close() }`, and
+  `loadConfig({ dataDir })` keeps `config.json` and `logs/` in a data folder.
+  `node daemon/index.js` behaves as before.
+- The event hook asks `GET /health` first and sends the event only if
+  claude-light answers, so another program that took the port no longer receives
+  your prompts. Both requests share the same 1-second limit as before.
+
+### Fixed
+- Cancelling a request (Esc, or Esc at a permission prompt) now turns the light
+  off right away instead of leaving it on `working` for up to 10 minutes. It uses
+  the `Interrupt` hook event, added only if every Claude Code found is 2.1.335 or
+  later, because older versions can reject a `settings.json` that names it. The app
+  adds it on its own; with the repo, run `npm run install-hooks` again.
+- The installer and the app no longer replace a symlinked `settings.json` (for
+  example, one kept in a dotfiles folder) with a regular file: they write to the
+  file the link points to and leave the link in place.
+- On Windows, reinstalling without a component that was installed (for example
+  without `--widget electron`) now also closes it, launcher first, as macOS
+  already did; a widget you opened by hand without ever installing its autostart
+  is left alone. With the `task` method, `install-autostart` no longer says it
+  started something when the task was already running.
+- Switching `install-autostart` between `--method task` and `--method startup`
+  on Windows no longer leaves two launchers running for a while. It now stops
+  the old method's launcher and program and removes its task or Startup `.vbs`
+  before starting the new one; before, it started the new one first.
+- The grey "no daemon" circle on the Electron widget's offline page now fades
+  in after a 400 ms delay, so it no longer flashes for a moment on a cold start
+  while the widget is still connecting to the daemon. With reduced motion it
+  appears after the same delay, without the fade.
+
 ## [0.4.0] - 2026-12-08
 
 ### Added
@@ -128,7 +195,8 @@ All notable changes to this project are listed here. The format follows
   desktop, with a tray menu for corner, size, display and watched project, saved
   preferences and automatic reconnection.
 
-[Unreleased]: https://github.com/rapabru/claude-light/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/rapabru/claude-light/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/rapabru/claude-light/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/rapabru/claude-light/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/rapabru/claude-light/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/rapabru/claude-light/compare/v0.2.0...v0.3.0

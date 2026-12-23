@@ -7,7 +7,11 @@
 <style>
   html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
   body { display: flex; align-items: center; justify-content: center; }
-  #light { width: 50%; height: 50%; border-radius: 50%; background: #3a3a3a; opacity: .25; }
+  /* En el arranque en frío esta página se carga antes de saber si el daemon responde, y /widget
+     la reemplaza a los pocos ms: sin la demora, el círculo gris se vería un instante de más. */
+  #light { width: 50%; height: 50%; border-radius: 50%; background: #3a3a3a; opacity: .25; animation: aparecer 200ms ease-out 400ms both; }
+  @keyframes aparecer { from { opacity: 0; } to { opacity: .25; } }
+  @media (prefers-reduced-motion: reduce) { #light { animation-duration: 1ms; } }
 </style>
 </head>
 <body><div id="light" title="Claude Light: sin conexión con el daemon"></div></body>

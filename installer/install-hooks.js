@@ -3,5 +3,6 @@
 // Es idempotente y no toca los hooks que ya existan.
 
 import { run } from './cli.js';
+import { supportsInterrupt } from './claude-version.js';
 
-process.exitCode = run('install', process.argv.slice(2));
+process.exitCode = run('install', process.argv.slice(2), { interrupt: await supportsInterrupt() });

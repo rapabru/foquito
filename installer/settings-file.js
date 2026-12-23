@@ -1,6 +1,6 @@
 // Lectura, backup y escritura segura del settings.json del usuario.
 
-import { readFileSync, writeFileSync, renameSync, copyFileSync, statSync, chmodSync, mkdirSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, renameSync, copyFileSync, statSync, chmodSync, mkdirSync, rmSync, realpathSync, readlinkSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -53,16 +53,35 @@ function exists(file) {
   }
 }
 
+// realpathSync falla con un enlace roto, así que la cadena se sigue a mano hasta el destino que falta.
+function realTarget(file) {
+  try {
+    return realpathSync(file);
+  } catch (err) {
+    if (err.code !== 'ENOENT') throw err;
+  }
+  let link;
+  try {
+    link = readlinkSync(file);
+  } catch (err) {
+    if (err.code === 'ENOENT') return file;
+    throw err;
+  }
+  return realTarget(path.resolve(realpathSync(path.dirname(file)), link));
+}
+
 /** Escribe con un archivo temporal y rename, para no dejar nunca un settings.json a medias. */
 export function writeSettings(file, settings) {
   mkdirSync(path.dirname(file), { recursive: true });
-  const tmp = `${file}.claude-light-${process.pid}.tmp`;
+  // El rename sobre un enlace lo reemplaza por un archivo común (p. ej. si apunta a unos dotfiles).
+  const target = realTarget(file);
+  const tmp = `${target}.claude-light-${process.pid}.tmp`;
   try {
     writeFileSync(tmp, `${JSON.stringify(settings, null, 2)}\n`, 'utf8');
     try {
-      chmodSync(tmp, statSync(file).mode);
+      chmodSync(tmp, statSync(target).mode);
     } catch {}
-    renameSync(tmp, file);
+    renameSync(tmp, target);
   } catch (err) {
     rmSync(tmp, { force: true });
     throw err;

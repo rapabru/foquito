@@ -7,6 +7,7 @@ import { isDeepStrictEqual } from 'node:util';
 
 export const HOOK_SCRIPT_NAME = 'claude-light-hook.mjs';
 export const HOOK_SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), HOOK_SCRIPT_NAME);
+const HOOK_EXE_NAMES = ['claude-light-hook', 'claude-light-hook.exe'];
 
 /** Segundos que la sesión espera como máximo al hook (el script corta solo a los 2 s). */
 export const HOOK_TIMEOUT_SEC = 3;
@@ -27,24 +28,30 @@ export const EVENTS = Object.freeze([
   { event: 'Stop' },
   { event: 'StopFailure' },
   { event: 'SessionEnd' },
+  { event: 'Interrupt' },
 ]);
 
-export function buildHandler({ script = HOOK_SCRIPT, port = 7777 } = {}) {
+/** Con `exe` (ruta del hook empaquetado) lo ejecuta directo; si no, corre `script` con node. */
+export function buildHandler({ script = HOOK_SCRIPT, exe, port = 7777 } = {}) {
+  const portArgs = ['--port', String(port)];
   return {
     type: 'command',
-    command: 'node',
-    args: [script, '--port', String(port)],
+    command: exe ?? 'node',
+    args: exe ? portArgs : [script, ...portArgs],
     timeout: HOOK_TIMEOUT_SEC,
   };
 }
 
-/** Un handler es nuestro si ejecuta el script del hook, esté donde esté el repo. */
+/** Un handler es nuestro si ejecuta el script del hook o el hook empaquetado, estén donde estén. */
 export function isOurHandler(handler) {
   if (!handler || typeof handler !== 'object' || handler.type !== 'command') return false;
-  const first = Array.isArray(handler.args) ? handler.args[0] : undefined;
-  if (typeof first !== 'string') return false;
-  const base = first.split(/[\\/]/).pop();
-  return base === HOOK_SCRIPT_NAME;
+  if (HOOK_EXE_NAMES.includes(baseName(handler.command))) return true;
+  return Array.isArray(handler.args) && baseName(handler.args[0]) === HOOK_SCRIPT_NAME;
+}
+
+// path.basename no sirve: en Mac no separa las rutas de Windows.
+function baseName(file) {
+  return typeof file === 'string' ? file.split(/[\\/]/).pop() : undefined;
 }
 
 function isPlainObject(v) {
@@ -82,6 +89,8 @@ function stripOurs(groups) {
  * Suma un grupo propio en cada evento, sin tocar los demás grupos.
  * Idempotente: si ya está igual, no cambia nada. Si cambió (puerto, ruta del
  * repo), reemplaza el grupo viejo por el nuevo.
+ * Interrupt solo se agrega con `interrupt: true` (ver claude-version.js); si ya estaba,
+ * se mantiene al día como los demás.
  * Devuelve { settings, changes: [{ event, action: 'added' | 'updated' }] }.
  */
 export function addHooks(input, options = {}) {
@@ -95,6 +104,7 @@ export function addHooks(input, options = {}) {
     const desired = matcher ? { matcher, hooks: [handler] } : { hooks: [handler] };
     const groups = settings.hooks[event] ?? [];
     const ours = groups.filter((g) => isPlainObject(g) && Array.isArray(g.hooks) && g.hooks.some(isOurHandler));
+    if (event === 'Interrupt' && !options.interrupt && ours.length === 0) continue;
     if (ours.length === 1 && isDeepStrictEqual(ours[0], desired)) continue;
     const { groups: rest, removed } = stripOurs(groups);
     settings.hooks[event] = [...rest, desired];

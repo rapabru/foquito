@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Claude Light</title>
+<style>
+  :root { color-scheme: light dark; font: 13px/1.45 system-ui, sans-serif; }
+  body { margin: 0; padding: 20px; height: 100vh; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; }
+  h1 { font-size: 15px; font-weight: 600; margin: 0; }
+  p { margin: 0; flex: 1; overflow-y: auto; overflow-wrap: anywhere; }
+  .buttons { display: flex; gap: 8px; justify-content: flex-end; }
+  button { min-width: 7em; padding: 4px 12px; font: inherit; }
+</style>
+</head>
+<body>
+<h1 id="title"></h1>
+<p id="text"></p>
+<div class="buttons">
+  <button id="dismiss" type="button"></button>
+  <button id="accept" type="button" hidden></button>
+</div>
+<script>
+(() => {
+  const params = new URLSearchParams(location.search);
+  const el = (id) => document.getElementById(id);
+  for (const id of ['title', 'text', 'dismiss', 'accept']) el(id).textContent = params.get(id) || '';
+  el('accept').hidden = !params.get('accept');
+  el('accept').addEventListener('click', () => window.notice.done(true));
+  el('dismiss').addEventListener('click', () => window.notice.done(false));
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') window.notice.done(false);
+  });
+  (el('accept').hidden ? el('dismiss') : el('accept')).focus();
+})();
+</script>
+</body>
+</html>

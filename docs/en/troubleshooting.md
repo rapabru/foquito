@@ -6,12 +6,20 @@ Each problem has its symptom, the likely cause and what to do. Start with the
 first two: most problems come from the daemon being off or the hooks not being
 installed.
 
+The first four sections in the list are about the
+[downloadable app](packaging.md). The rest are for people who run the repo.
+
 Contents:
 
+- ["Windows protected your PC"](#windows-protected-your-pc)
+- [macOS does not let the app open](#macos-does-not-let-the-app-open)
+- [The antivirus quarantined the hook](#the-antivirus-quarantined-the-hook)
+- [The app says the port is taken](#the-app-says-the-port-is-taken)
 - [The light stays grey](#the-light-stays-grey)
 - [The daemon is not running, or the port is taken](#the-daemon-is-not-running-or-the-port-is-taken)
 - [The hooks are not installed, or the session was opened before](#the-hooks-are-not-installed-or-the-session-was-opened-before)
 - [I moved the repo](#i-moved-the-repo)
+- [I changed something and nothing changed](#i-changed-something-and-nothing-changed)
 - [The light stays blue after I interrupted with Esc](#the-light-stays-blue-after-i-interrupted-with-esc)
 - [The widget is dimmed](#the-widget-is-dimmed)
 - [The Electron widget does not start](#the-electron-widget-does-not-start)
@@ -21,6 +29,98 @@ Contents:
 - [OpenRGB: the SDK server is off](#openrgb-the-sdk-server-is-off)
 - [OpenRGB: the colours on the keyboard look wrong](#openrgb-the-colours-on-the-keyboard-look-wrong)
 - [Start at login does not start anything](#start-at-login-does-not-start-anything)
+
+## "Windows protected your PC"
+
+**Symptom.** When you open the installer or the portable file, a blue screen says
+"Windows protected your PC".
+
+**Likely cause.** It is SmartScreen. The builds are not signed.
+
+**What to do.** Check that you downloaded the file from the
+[releases page](https://github.com/rapabru/claude-light/releases). Then click
+**More info → Run anyway**.
+
+## macOS does not let the app open
+
+**Symptom.** A message says the app "cannot be opened because it is from an
+unidentified developer", or that Apple could not verify it. The text depends on
+the macOS version.
+
+**Likely cause.** It is Gatekeeper. The app has a local (ad-hoc) signature, not
+the one of a developer registered with Apple.
+
+**What to do.** Check that you downloaded the file from the
+[releases page](https://github.com/rapabru/claude-light/releases) and move the
+app to Applications.
+
+- **macOS 14 or earlier**: right-click (or Control-click) the app → **Open**, and
+  in the message, **Open**.
+- **macOS 15 or later**: that shortcut no longer exists. Try to open the app and
+  close the message. Then go to **System Settings → Privacy & Security**, scroll
+  to the security part and click **Open Anyway**. Confirm with your password or
+  Touch ID. If the button is not there, try to open the app again.
+
+You do not need to turn Gatekeeper off.
+
+## The antivirus quarantined the hook
+
+**Symptom.** On Windows, the antivirus warns about `claude-light-hook.exe`. The
+light stops reacting to sessions, or the menu says **Claude Code: conectado a
+medias** (partly connected).
+
+**Likely cause.** It happens with unsigned Go executables: some antivirus programs
+flag them although there is nothing wrong. The hook only forwards the event to
+`127.0.0.1`; its code is in `hook/`.
+
+**What to do.**
+
+1. Restore the file from quarantine. In Windows Security: **Virus & threat
+   protection → Protection history**, pick the detection and **Restore**. If your
+   antivirus allows it, mark only that file as allowed.
+2. If you cannot restore it, choose **Conectar con Claude Code** (Connect to
+   Claude Code) in the tray menu: it copies the hook again to
+   `%APPDATA%\claude-light\bin\`.
+3. If the app shows **No pude cambiar la conexión con Claude Code** (I could not
+   change the connection to Claude Code), the antivirus may also have removed the
+   copy inside the app. Restore it or reinstall.
+
+You do not need to turn the antivirus off.
+
+## The app says the port is taken
+
+**Symptom.** One of these notes appears at the top of the tray menu, in Spanish.
+
+**"Usa el daemon que ya corre en el puerto 7777"** (using the daemon already
+running on port 7777). A claude-light daemon is already on that port, for example
+the repo's. It is not an error: the app uses that one, and the hardware and the
+notifications follow that daemon's configuration. If you close it, you get **"Se
+cerró el daemon que ya corría: volvé a abrir la app para usar el propio"** (the
+daemon that was running closed: open the app again to use its own): choose
+**Salir** (Quit) and open it again. If the repo's daemon starts at login, remove
+that with `npm run uninstall-autostart`.
+
+**"El puerto 7777 lo usa otro programa"** (another program uses port 7777) and
+**"Cerralo o cambiá "port" en config.json, y volvé a abrir la app"** (close it or
+change "port" in config.json, and open the app again). The light is dimmed and
+**Conectar con Claude Code** is disabled.
+
+1. Close the other program, or choose **Abrir la carpeta de configuración** (Open
+   the settings folder) and create or edit `config.json` there:
+
+   ```json
+   { "port": 7778 }
+   ```
+
+2. Choose **Salir** and open the app again. If the hooks were the app's, they are
+   updated to the new port by themselves.
+
+That `config.json` is the app's. The repo's CLI and `npm run install-hooks` read
+the repo's one.
+
+**"config.json tiene un error: uso los valores por defecto (detalle en el log)"**
+(config.json has an error: using the defaults, details in the log). The file is
+not valid. The details are in `logs/daemon.log`, in the data folder.
 
 ## The light stays grey
 
@@ -164,15 +264,54 @@ The same applies if you change your Node version and the path to `node` changes
 (nvm, Homebrew Cellar): run `npm run install-autostart` again. Install it from the
 copy of the repo you will always use.
 
+## I changed something and nothing changed
+
+**Symptom.** You changed `config.json`, the `--node` of start at login, or you
+updated the repo (`git pull`), and the light is still the same as before.
+
+**Likely cause.** The daemon and the widget that are running read the
+configuration and the code when they started, and they do not read them again.
+Editing the file has no effect on them until they are restarted.
+
+**What to do.**
+
+- **With start at login on Windows**: install it again with `--restart`, with the
+  same options you used when you installed (for example `--method startup` and
+  `--widget electron`):
+
+  ```
+  npm run install-autostart -- --restart
+  npm run install-autostart -- --method startup --widget electron --restart
+  ```
+
+  Without `--restart`, a launcher that is already running is not touched: the
+  change takes effect only at the next login.
+- **With start at login on macOS**: install it again with the same options
+  (`npm run install-autostart`). Reinstalling always restarts; `--restart` is
+  accepted but not needed, and the output says so:
+  `--restart: en macOS no hace falta; reinstalar ya reinicia siempre (launchctl bootout + bootstrap).`
+  (The output is in Spanish: it says that on macOS it is not needed, because
+  reinstalling always restarts.)
+- **Without start at login**: close the daemon (Ctrl+C) and open it again with
+  `npm start`; close the widget and open it again with `npm run widget`.
+
+More: [Applying a change without logging out](autostart.md#applying-a-change-without-logging-out).
+
 ## The light stays blue after I interrupted with Esc
 
 **Symptom.** You interrupted a session with Esc and the light stays blue
 (`working`).
 
 **Likely cause.** Claude Code does not fire the `Stop` event when you interrupt
-with Esc, so the daemon does not know the work ended.
+with Esc. Since version 2.1.335 there is an `Interrupt` event that turns the light
+off right away, but its hook is missing: you have an older version (or more than
+one install, and one of them is old), or you installed the hooks before it existed.
 
-**What to do.** Nothing: the daemon sets a `working` session with no events for
+**What to do.** Update Claude Code (`claude --version` must say 2.1.335 or later).
+Then, with the app, quit it and open it again; with the repo, run
+`npm run install-hooks` again. Open sessions may need a restart.
+
+Without that hook the light still turns off on its own: the daemon sets a `working` session with no events for
 `staleWorkingMs` (10 minutes by default) back to `idle`. You can change that time
 in `config.json`. If you do not want to wait, send a new prompt and let it
 finish: the `Stop` event then sets the session to `done`, and then to `idle`.
@@ -407,7 +546,7 @@ daemon or no widget.
 3. Some usual causes:
    - A daemon that you started by hand holds port 7777: the launchd one finds the
      port busy and retries every 30 s. Stop yours with Ctrl+C.
-   - You chose **Quit** in the widget menu. That closes it until the next login:
+   - You chose **Salir** (Quit) in the widget menu. That closes it until the next login:
      launchd does not restart a process that exits with code 0.
    - You turned the item off in **System Settings → General → Login Items**. If
      you do, launchd does not start it.

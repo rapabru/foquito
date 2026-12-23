@@ -6,12 +6,20 @@ Cada problema tiene su síntoma, la causa probable y qué hacer. Empieza por los
 primeros: casi todo viene de que el daemon esté apagado o de que los hooks no
 estén instalados.
 
+Las cuatro primeras secciones del índice son de la
+[app para descargar](empaquetado.md). El resto es para quien usa el repo.
+
 Contenido:
 
+- [«Windows protegió su PC»](#windows-protegió-su-pc)
+- [macOS no deja abrir la app](#macos-no-deja-abrir-la-app)
+- [El antivirus puso en cuarentena el hook](#el-antivirus-puso-en-cuarentena-el-hook)
+- [La app dice que el puerto está en uso](#la-app-dice-que-el-puerto-está-en-uso)
 - [La luz queda gris](#la-luz-queda-gris)
 - [El daemon no está andando, o el puerto está ocupado](#el-daemon-no-está-andando-o-el-puerto-está-ocupado)
 - [Los hooks no están instalados, o la sesión se abrió antes](#los-hooks-no-están-instalados-o-la-sesión-se-abrió-antes)
 - [Moví el repo](#moví-el-repo)
+- [Cambié algo y no se nota](#cambié-algo-y-no-se-nota)
 - [La luz queda azul después de interrumpir con Esc](#la-luz-queda-azul-después-de-interrumpir-con-esc)
 - [El widget está atenuado](#el-widget-está-atenuado)
 - [El widget Electron no arranca](#el-widget-electron-no-arranca)
@@ -21,6 +29,95 @@ Contenido:
 - [OpenRGB: el servidor SDK está apagado](#openrgb-el-servidor-sdk-está-apagado)
 - [OpenRGB: los colores del teclado se ven cambiados](#openrgb-los-colores-del-teclado-se-ven-cambiados)
 - [El arranque automático no levanta nada](#el-arranque-automático-no-levanta-nada)
+
+## «Windows protegió su PC»
+
+**Síntoma.** Al abrir el instalador o el portable aparece una pantalla azul que
+dice «Windows protegió su PC».
+
+**Causa probable.** Es SmartScreen. Los ejecutables no están firmados.
+
+**Qué hacer.** Comprueba que bajaste el archivo de la
+[página de releases](https://github.com/rapabru/claude-light/releases). Después
+pulsa **Más información → Ejecutar de todas formas**.
+
+## macOS no deja abrir la app
+
+**Síntoma.** Aparece «no se puede abrir porque es de un desarrollador no
+identificado», o un aviso de que Apple no pudo verificar la app. El texto cambia
+según la versión de macOS.
+
+**Causa probable.** Es Gatekeeper. La app lleva una firma local (ad-hoc), no la
+de un desarrollador registrado en Apple.
+
+**Qué hacer.** Comprueba que bajaste el archivo de la
+[página de releases](https://github.com/rapabru/claude-light/releases) y mueve la
+app a Aplicaciones.
+
+- **macOS 14 o anterior**: clic derecho (o Control-clic) sobre la app → **Abrir**,
+  y en el aviso, **Abrir**.
+- **macOS 15 o posterior**: ese atajo ya no existe. Intenta abrir la app y cierra
+  el aviso. Después ve a **Configuración del Sistema → Privacidad y seguridad**,
+  baja hasta la parte de seguridad y pulsa **Abrir igualmente** (Open Anyway).
+  Confirma con tu contraseña o Touch ID. Si el botón no está, intenta abrir la
+  app otra vez.
+
+No hace falta desactivar Gatekeeper.
+
+## El antivirus puso en cuarentena el hook
+
+**Síntoma.** En Windows, el antivirus avisa sobre `claude-light-hook.exe`. La luz
+deja de reaccionar a las sesiones, o el menú dice **Claude Code: conectado a
+medias**.
+
+**Causa probable.** Pasa con ejecutables de Go sin firmar: algunos antivirus los
+marcan sin que haya nada malo. El hook solo reenvía el evento a `127.0.0.1`; su
+código está en `hook/`.
+
+**Qué hacer.**
+
+1. Restaura el archivo desde la cuarentena. En Seguridad de Windows: **Protección
+   contra virus y amenazas → Historial de protección**, elige la detección y
+   **Restaurar**. Si el antivirus lo permite, marca solo ese archivo como
+   permitido.
+2. Si no puedes restaurarlo, elige **Conectar con Claude Code** en el menú de la
+   bandeja: vuelve a copiar el hook a `%APPDATA%\claude-light\bin\`.
+3. Si la app muestra «No pude cambiar la conexión con Claude Code», el antivirus
+   también pudo quitar la copia que trae la app. Restáurala o vuelve a instalar.
+
+No hace falta desactivar el antivirus.
+
+## La app dice que el puerto está en uso
+
+**Síntoma.** Arriba en el menú de la bandeja aparece uno de estos avisos.
+
+**«Usa el daemon que ya corre en el puerto 7777».** Ya hay un daemon de
+claude-light en ese puerto, por ejemplo el del repo. No es un error: la app usa
+ese, y el hardware y las notificaciones salen de la configuración de ese daemon.
+Si lo cierras, aparece «Se cerró el daemon que ya corría: volvé a abrir la app
+para usar el propio»: elige **Salir** y vuelve a abrirla. Si el daemon del repo
+arranca solo, se quita con `npm run uninstall-autostart`.
+
+**«El puerto 7777 lo usa otro programa»** y **«Cerralo o cambiá "port" en
+config.json, y volvé a abrir la app»**. La luz queda atenuada y **Conectar con
+Claude Code** está deshabilitado.
+
+1. Cierra el otro programa, o elige **Abrir la carpeta de configuración** y crea o
+   edita ahí `config.json`:
+
+   ```json
+   { "port": 7778 }
+   ```
+
+2. Elige **Salir** y vuelve a abrir la app. Si los hooks eran los de la app, se
+   actualizan solos al puerto nuevo.
+
+Ese `config.json` es el de la app. La CLI del repo y `npm run install-hooks` leen
+el del repo.
+
+**«config.json tiene un error: uso los valores por defecto (detalle en el log)».**
+El archivo no es válido. El detalle está en `logs/daemon.log`, en la carpeta de
+datos.
 
 ## La luz queda gris
 
@@ -159,14 +256,51 @@ Lo mismo vale si cambias de versión de Node y la ruta de `node` cambia (nvm,
 Homebrew Cellar): vuelve a correr `npm run install-autostart`. Instálalo desde la
 copia del repo que vas a usar siempre.
 
+## Cambié algo y no se nota
+
+**Síntoma.** Cambiaste `config.json`, el `--node` del arranque automático, o
+actualizaste el repo (`git pull`), y la luz sigue igual que antes.
+
+**Causa probable.** El daemon y el widget que están corriendo leyeron la
+configuración y el código al arrancar, y no los vuelven a leer. Editar el archivo
+no los afecta hasta que se reinician.
+
+**Qué hacer.**
+
+- **Con arranque automático en Windows**: vuelve a instalarlo con `--restart`,
+  con las mismas opciones que usaste al instalar (por ejemplo `--method startup`
+  y `--widget electron`):
+
+  ```
+  npm run install-autostart -- --restart
+  npm run install-autostart -- --method startup --widget electron --restart
+  ```
+
+  Sin `--restart`, un lanzador que ya corre no se toca: el cambio vale recién en
+  el próximo inicio de sesión.
+- **Con arranque automático en macOS**: vuelve a instalarlo con las mismas
+  opciones (`npm run install-autostart`). Reinstalar ya reinicia siempre; `--restart`
+  se acepta pero no hace falta, y la salida lo dice:
+  `--restart: en macOS no hace falta; reinstalar ya reinicia siempre (launchctl bootout + bootstrap).`
+- **Sin arranque automático**: cierra el daemon (Ctrl+C) y vuelve a abrirlo con
+  `npm start`; cierra el widget y vuelve a abrirlo con `npm run widget`.
+
+Más detalles: [Aplicar un cambio sin cerrar sesión](autostart.md#aplicar-un-cambio-sin-cerrar-sesión).
+
 ## La luz queda azul después de interrumpir con Esc
 
 **Síntoma.** Interrumpiste una sesión con Esc y la luz queda azul (`working`).
 
 **Causa probable.** Claude Code no dispara el evento `Stop` cuando interrumpes con
-Esc, así que el daemon no se entera de que el trabajo terminó.
+Esc. Desde la versión 2.1.335 existe el evento `Interrupt`, que apaga la luz
+enseguida, pero su hook falta: tienes una versión anterior (o más de una
+instalación, y alguna es vieja), o instalaste los hooks antes de que existiera.
 
-**Qué hacer.** Nada: el daemon pasa a `idle` una sesión en `working` que lleva
+**Qué hacer.** Actualiza Claude Code (`claude --version` tiene que decir 2.1.335 o
+más). Después, con la app, ciérrala y vuelve a abrirla; con el repo, corre otra vez
+`npm run install-hooks`. Las sesiones abiertas pueden necesitar un reinicio.
+
+Sin ese hook, la luz igual se apaga sola: el daemon pasa a `idle` una sesión en `working` que lleva
 `staleWorkingMs` sin eventos (10 minutos por defecto). Puedes cambiar ese tiempo
 en `config.json`. Si no quieres esperar, envía un mensaje nuevo y deja que
 termine: el evento `Stop` pasa la sesión a `done` y después a `idle`.

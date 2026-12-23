@@ -43,6 +43,20 @@ test('install hace backup, es idempotente y uninstall lo devuelve al original', 
   }
 });
 
+test('install avisa cuando no puede agregar Interrupt', () => {
+  const s = sandbox();
+  try {
+    assert.equal(run('install', ['--settings', s.file, '--dry-run'], s.io), 0);
+    assert.match(s.out.join('\n'), /Sin el hook Interrupt/);
+    s.out.length = 0;
+    assert.equal(run('install', ['--settings', s.file, '--dry-run'], { ...s.io, interrupt: true }), 0);
+    assert.doesNotMatch(s.out.join('\n'), /Sin el hook/);
+    assert.match(s.out.join('\n'), /Interrupt: agregado/);
+  } finally {
+    s.cleanup();
+  }
+});
+
 test('--dry-run no escribe nada', () => {
   const s = sandbox();
   try {

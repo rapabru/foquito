@@ -22,6 +22,7 @@ it would do, without doing anything" and "removes everything installed".)
 | `--widget electron\|none` | Also starts the Electron widget. Default `none`: each user decides which widget to use. |
 | `--method task\|startup` | Windows only: scheduled task (default) or launcher in the Startup folder. |
 | `--node <path>` | The `node` used for the daemon. By default, the one that runs the command. |
+| `--restart` | Windows only: closes what is running for each requested component (first the launcher, then the daemon or the widget) and starts the new one, without logging out. See [Applying a change without logging out](#applying-a-change-without-logging-out). Not needed on macOS. |
 | `--dry-run` | Shows each file with its content and each command, without writing or running anything. |
 | `--platform darwin\|win32` | With `--dry-run`: a preview for the other system (with example paths). |
 | `-h`, `--help` | Help. |
@@ -30,8 +31,11 @@ Common rules:
 
 - **Install leaves exactly what you asked for.** Running it twice leaves the same
   result. If you installed with `--widget electron` before and now run it without
-  that option, it removes the widget's autostart. On Windows, changing `--method`
-  removes the autostart of the other method.
+  that option, it removes the widget's autostart and closes it, on Windows as on
+  macOS (on Windows, its launcher first). If you never installed its autostart, a
+  widget you opened by hand is left alone. On Windows, changing `--method`
+  removes the autostart of the other method and, before starting the new one,
+  closes what was running with it.
 - **Uninstall removes everything of its own** (daemon and widget, and on Windows
   both methods) and closes the daemon and the widget if they are running: on
   macOS `launchctl bootout` does it, and on Windows the command itself (see
@@ -74,7 +78,7 @@ How it is set up and why:
 - `RunAtLoad`: it starts at login and at the moment you install it.
 - `KeepAlive` with `SuccessfulExit = false`: launchd restarts it only if the
   process dies with an error or by a signal. If it exits with code 0, it does not
-  restart it. So **Quit** in the widget menu really closes it until the next login.
+  restart it. So **Salir** (Quit) in the widget menu really closes it until the next login.
   The same happens with a second instance of the widget, which gives way and exits
   with 0. A `KeepAlive = true` would always restart it, and there would be no way
   to close it from the menu.
@@ -93,7 +97,10 @@ Load and unload: `launchctl bootstrap gui/<uid> <plist>` and
 to 3 attempts, because `bootout` finishes unloading the agent a moment after it
 returns. If `bootstrap` still fails, it tries `launchctl load -w`, the older
 interface, which still works and solves the case of an agent loaded by hand with
-`load`. On uninstall the same happens with `bootout` and `unload`.
+`load`. On uninstall the same happens with `bootout` and `unload`. Since
+reinstalling already stops and starts the agent again, the change takes effect at
+once: `--restart` is accepted, but on macOS it changes nothing (the output says
+so).
 
 Since macOS 13, the notification "Se añadió un ítem en segundo plano" (a
 background item was added) appears, and the item is listed in **System Settings →
@@ -175,7 +182,7 @@ Why it works this way:
   needs no installation. PowerShell with `-WindowStyle Hidden` shows a flicker,
   and `conhost --headless` is not documented.
 - **It starts it again if it dies with an error.** The `.vbs` waits for the
-  program to end. If it exits with 0 (Ctrl+C, **Quit** in the widget), it ends and
+  program to end. If it exits with 0 (Ctrl+C, **Salir** in the widget), it ends and
   does not come back. With any other code it starts it again after 30 s, like
   `KeepAlive` in launchd. After 5 failures in a row that lasted less than 1 minute
   (port in use, broken `config.json`) it gives up, so it does not retry forever,
@@ -185,12 +192,15 @@ Why it works this way:
 - `ExecutionTimeLimit = PT0S`: no limit. By default Windows stops tasks after 72
   hours.
 - `MultipleInstancesPolicy = IgnoreNew`: if it is already running, it does not
-  start another.
+  start another. So, to apply a change now, reinstall with `--restart` (see
+  [Applying a change without logging out](#applying-a-change-without-logging-out)).
 - It does not stop on battery or when the machine leaves idle.
 - The `.vbs` and the `.xml` are written in UTF-16 with BOM, so paths with accents
   work (`C:\Users\José\…`). This is also the format in which the Task Scheduler
   exports its XML.
-- On install, the task is started right away with `schtasks /Run`.
+- On install, the task is started right away with `schtasks /Run`, unless its
+  launcher is already running: it is checked as in the `startup` method (below),
+  because with `IgnoreNew` `/Run` succeeds even if it starts nothing.
 
 ### `startup` method
 
@@ -207,14 +217,94 @@ imitates it: before starting the `.vbs` it checks with PowerShell whether a
 `wscript.exe` (or `cscript.exe`) is already running that same file, by its full
 path. If one is, it writes the new `.vbs` but does not start another, and the
 output says "ya estaba corriendo; lo nuevo vale desde el próximo inicio de
-sesión" (it was already running; the new one takes effect at the next login).
-The running one keeps the command line it read when it started: to use the new
-one right away (another `--node`, for example), log out and back in, or
-uninstall, wait half a minute (the time the old launcher takes to notice its
-`.vbs` is gone and end) and install again. If PowerShell fails, it warns and
+sesión. Usá --restart para relanzarlo ahora" (it was already running; the new
+one takes effect at the next login; use --restart to start it again now). The
+running one keeps the command line it read when it started: to use the new one
+right away (another `--node`, for example), install again with `--restart` (see
+[Applying a change without logging out](#applying-a-change-without-logging-out)),
+or log out and back in. If PowerShell fails, it warns and
 starts it anyway. Without this check, installing twice in a row left two
 launchers: the second one started nothing useful and gave up on its own after
-about two and a half minutes.
+about two and a half minutes. The `task` method does the same check before
+`schtasks /Run`, with the same message, so the output does not say it started
+something that was already running.
+
+### Applying a change without logging out
+
+With both methods, a launcher that is already running keeps what it read when it
+started: the task has `IgnoreNew` and the `startup` method imitates it. To make a
+change (another `--node`, `--widget electron`, a new version of the repo) take
+effect now, without logging out, add `--restart`:
+
+```
+npm run install-autostart -- --restart
+npm run install-autostart -- --method startup --widget electron --restart
+```
+
+For each requested component, after writing the new files and before starting it:
+
+- **`startup` method**: it looks up with PowerShell the `wscript.exe` (or
+  `cscript.exe`) running its `.vbs` and closes it; **then** it closes this repo's
+  daemon `node.exe` (or the widget's `electron.exe`), and only then starts the new
+  `.vbs`. The order matters: if the program were closed first, the launcher would
+  see it die with an error and start it again after 30 s, with the old command
+  line.
+- **`task` method**: `schtasks /End` for the task (which stops its `wscript.exe`),
+  it closes that component's program, which `/End` leaves running, and
+  `schtasks /Run`.
+
+If it closed something, it waits one second before starting: `Stop-Process`
+returns before the process has finished dying, and a new widget that still finds
+the old one gives way and exits without its launcher retrying.
+
+The output says what it closed and that it started the new one. With the
+`startup` method:
+
+```
+  cerrado   lanzador del daemon (wscript.exe, PID 3816)
+  cerrado   daemon (node.exe, PID 4120)
+  lanzado   wscript.exe //B //Nologo "C:\Users\ana\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup\claude-light-daemon.vbs"
+Autoarranque instalado (lanzador en la carpeta Inicio): daemon. Se lanzó ahora y arranca solo en cada inicio de sesión.
+Con --restart: se cerró lo que corría (arriba, «cerrado») y se lanzó lo nuevo.
+```
+
+With the `task` method:
+
+```
+  ok        schtasks /End /TN claude-light-daemon
+  cerrado   daemon (node.exe, PID 4120)
+  ok        schtasks /Run /TN claude-light-daemon
+```
+
+(The output is in Spanish: «cerrado» means closed, «lanzador» launcher,
+«lanzado» started; the last line says that with `--restart` what was running was
+closed and the new one was started.)
+
+If nothing was running, it says `no había lanzador ni daemon de este repo
+corriendo` (no launcher or daemon of this repo was running) and starts it anyway.
+If PowerShell cannot list the processes or cannot close the daemon or the widget,
+it warns and starts it anyway. With the `startup` method, if it cannot close the
+launcher, it does not close
+the program (the launcher would start it again) and does not start another one:
+what was there stays, and the output ends with "No se pudo cerrar: ver el aviso
+de arriba" (it could not be closed: see the warning above). With the `task`
+method, if the launcher is still alive one second after `/End`, it warns, does not
+start another one and the output ends the same way. As on uninstall, this
+repo's daemon or widget is closed even if you started it by hand.
+
+Without `--restart`, what is running for the requested components with the same
+method is not closed: if the
+launcher was already running, the output ends with "Usá --restart para
+relanzarlo ahora" (use --restart to start it again now). With
+`--dry-run --restart`, the plan shows the closing steps before «lanzar» (start)
+or `schtasks /Run`. On macOS `--restart` is accepted but changes nothing:
+reinstalling always restarts (`bootout` + `bootstrap`), and the output says so.
+
+**Changing method** (`--method task` to `startup`, or the other way round) does
+the same with the method you leave, with or without `--restart`: first it stops
+its launcher and closes its daemon or widget, then it deletes the task or the
+Startup `.vbs`, and only then starts the new one, so two launchers never run
+side by side.
 
 ### Known limitations
 
@@ -225,7 +315,9 @@ about two and a half minutes.
   not there, neither method starts. The launcher would have to be replaced with
   another one.
 - Uninstalling closes this repo's daemon and widget even if you started them by
-  hand (see [On uninstall](#on-uninstall)).
+  hand (see [On uninstall](#on-uninstall)). So does installing with `--restart`
+  or changing method, for the components it starts, and reinstalling without a
+  component that was installed (for example without `--widget electron`).
 
 ### On uninstall
 
@@ -338,7 +430,7 @@ What the tests cannot cover because it needs the real system.
 5. Run it again: it exits well and leaves everything the same.
 6. Kill the daemon with `kill -9 <pid>`: launchd restarts it (it can take up to
    30 s).
-7. **Quit** in the widget menu: it does not come back until the next login.
+7. **Salir** (Quit) in the widget menu: it does not come back until the next login.
 8. Log out and back in (or restart): the daemon and the light start by themselves.
    Open a coding session with the hooks installed and check that the light
    changes colour.

@@ -17,7 +17,15 @@ Un hook `command` sin shell, **síncrono**, en un grupo propio por evento:
 ```
 
 El script reenvía el JSON del evento a `POST /hook` y **siempre** sale con 0 sin
-escribir nada (corta solo a los 2 s). Por qué no el hook `http`:
+escribir nada (corta solo a los 2 s).
+
+Antes de mandar el evento pide `GET /health`, y solo lo manda si contesta
+claude-light: el evento lleva el texto de los pedidos y, si otro programa ocupa
+el puerto, no tiene que llegarle. Esto cubre un puerto equivocado, no a un
+programa que se haga pasar por claude-light. Los dos pedidos comparten un límite
+de 1 s (ver el [contrato HTTP](http-contract.md#get-health)).
+
+Por qué no el hook `http`:
 
 - `SessionStart` solo acepta hooks `command` y `mcp_tool`.
 - Un hook `http` que falla (daemon apagado) deja un aviso «hook error» en la
@@ -27,15 +35,39 @@ escribir nada (corta solo a los 2 s). Por qué no el hook `http`:
 
 Por qué síncrono y no `async: true`: los procesos en segundo plano pueden llegar
 desordenados (un `PostToolUse` tardío pisaría el `Stop` y la luz quedaría
-azul). Síncrono cuesta unos 60 ms por evento y conserva el orden.
+azul). Síncrono conserva el orden y cuesta, por evento, unos 40 ms en una Mac con
+Apple Silicon y 80 ms en Windows 11 (5 y 40 ms con el ejecutable de la app).
+Esos tiempos se midieron antes de sumar la comprobación con `/health`: en la Mac
+agrega menos de 3 ms con el daemon andando, y en Windows no se volvió a medir.
 
 Eventos instalados: `SessionStart`, `UserPromptSubmit`, `PermissionRequest`,
 `Notification` (matcher `permission_prompt|idle_prompt|elicitation_dialog|elicitation_url_dialog|agent_needs_input`),
 `PostToolUse`, `PostToolUseFailure`, `Stop`, `StopFailure` y `SessionEnd`.
-`SubagentStop` no se instala porque el daemon lo ignora.
+`SubagentStop` no se instala porque el daemon lo ignora. 
+`Interrupt` se instala solo si todos los `claude` que se encuentran (en el `PATH`
+y en las carpetas de instalación habituales) son la versión 2.1.335 o una más
+nueva. Las anteriores a 2.1.101 ignoran el `settings.json` entero si tiene un
+evento que no conocen, y las que siguen avisan en cada sesión interactiva. Si no
+se encuentra ninguno, o uno no contesta, no se agrega. La app lo comprueba en cada
+arranque y lo suma sola a quien ya estaba conectado; con el repo, hay que volver a
+correr `npm run install-hooks`. No se revisan otras instalaciones, como la que trae
+la extensión de VS Code: si usas una vieja, actualízala.
+
+La [app empaquetada](empaquetado.md) no usa Node: ejecuta el mismo hook escrito
+en Go (`hook/`), con la ruta del ejecutable en `command`:
+
+```json
+{ "type": "command", "command": "<carpeta de datos>/bin/claude-light-hook",
+  "args": ["--port", "7777"],
+  "timeout": 3 }
+```
+
+En Windows el ejecutable es `claude-light-hook.exe`.
 
 El instalador reconoce lo suyo por el nombre del script (`claude-light-hook.mjs`)
-en `args[0]`, así que funciona aunque el repo cambie de carpeta.
+en `args[0]` o por el nombre base de `command` (`claude-light-hook` o
+`claude-light-hook.exe`), así que funciona aunque cambie de carpeta. Por eso
+instalar uno de los dos hooks reemplaza al otro.
 
 ## Formato en `~/.claude/settings.json`
 
@@ -98,6 +130,12 @@ bloquea, pero los eventos pueden llegar fuera de orden.
 | `StopFailure` | `error` (`rate_limit`, `server_error`, …) | `error` |
 | `SubagentStop` | `agent_id`, `agent_type` | tipo de agente |
 | `SessionEnd` | `reason` | `reason`. Presupuesto de tiempo muy corto (~1,5 s) |
+| `Interrupt` | `source` (`user`, `session`, `system`), `reason` (`stop`, `permission_denied`, `rewind`, `other`), `via` | `source` |
+
+`Interrupt` existe desde Claude Code 2.1.335 (fila consultada el 2026-12-23). Se
+dispara cuando una interrupción termina el turno del agente principal. No corre
+mientras Claude Code se está cerrando, ni cuando interrumpes mandando los
+mensajes en cola con Ctrl+Enter.
 
 ## Códigos de salida (hooks `command`)
 
