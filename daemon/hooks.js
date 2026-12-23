@@ -24,6 +24,7 @@ export function actionForEvent(payload, { idlePromptIsWaiting = false } = {}) {
 
   switch (payload.hook_event_name) {
     case 'SessionStart':
+    case 'Interrupt':
       return { action: 'set', state: 'idle' };
     case 'UserPromptSubmit':
     case 'PostToolUse':

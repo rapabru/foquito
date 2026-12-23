@@ -20,6 +20,10 @@ test('tabla evento → acción del contrato', () => {
     [ev('PostToolUseFailure'), { action: 'set', state: 'working' }],
     [ev('Stop'), { action: 'set', state: 'done' }],
     [ev('StopFailure', { error: 'rate_limit' }), { action: 'set', state: 'waiting' }],
+    [ev('Interrupt', { source: 'user', reason: 'stop' }), { action: 'set', state: 'idle' }],
+    [ev('Interrupt', { source: 'user', reason: 'permission_denied' }), { action: 'set', state: 'idle' }],
+    [ev('Interrupt', { source: 'system', reason: 'other' }), { action: 'set', state: 'idle' }],
+    [ev('Interrupt'), { action: 'set', state: 'idle' }],
     [ev('SubagentStop'), { action: 'ignore' }],
     [ev('SessionEnd', { reason: 'exit' }), { action: 'remove' }],
     [ev('PreToolUse'), { action: 'touch' }],
@@ -58,6 +62,23 @@ test('flujo completo de una sesión', () => {
   assert.equal(done.sessions[0].project, 'app');
   assert.equal(done.sessions[0].lastEvent, 'Stop');
   assert.equal(step(ev('SessionEnd')).sessions.length, 0);
+  store.close();
+});
+
+test('Interrupt apaga la luz desde working y desde waiting, y un pedido nuevo la vuelve a prender', () => {
+  const store = new StateStore();
+  const step = (payload) => {
+    applyHookEvent(store, payload);
+    return store.state;
+  };
+  step(ev('SessionStart'));
+  assert.equal(step(ev('UserPromptSubmit')), 'working');
+  assert.equal(step(ev('Interrupt', { source: 'user', reason: 'stop' })), 'idle');
+  assert.equal(step(ev('UserPromptSubmit')), 'working');
+  assert.equal(step(ev('PermissionRequest')), 'waiting');
+  assert.equal(step(ev('Interrupt', { source: 'user', reason: 'permission_denied' })), 'idle');
+  assert.equal(step(ev('UserPromptSubmit')), 'working');
+  assert.equal(step(ev('Stop')), 'done');
   store.close();
 });
 
