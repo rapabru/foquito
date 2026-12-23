@@ -7,6 +7,8 @@ const WAITING_NOTIFICATIONS = new Set([
   'agent_needs_input',
 ]);
 
+const TOOL_EVENTS = new Set(['PostToolUse', 'PostToolUseFailure']);
+
 /**
  * Decide qué hacer con un evento. Devuelve una de:
  *   { action: 'set', state }   cambia el estado de la sesión (la crea si hace falta)
@@ -54,15 +56,23 @@ export function actionForEvent(payload, { idlePromptIsWaiting = false } = {}) {
 
 /** Aplica un evento de hook al store. */
 export function applyHookEvent(store, payload, options) {
-  const decision = actionForEvent(payload, options);
+  let decision = actionForEvent(payload, options);
   if (decision.action === 'ignore') return decision;
   const id = payload.session_id;
-  const meta = {
-    cwd: typeof payload.cwd === 'string' ? payload.cwd : undefined,
-    event: typeof payload.hook_event_name === 'string' ? payload.hook_event_name : undefined,
-  };
-  if (decision.action === 'set') store.setSessionState(id, decision.state, meta);
-  else if (decision.action === 'remove') store.removeSession(id);
+  const event = typeof payload.hook_event_name === 'string' ? payload.hook_event_name : undefined;
+  const promptId = typeof payload.prompt_id === 'string' ? payload.prompt_id : null;
+  const cancelled = promptId !== null && promptId === store.cancelledPrompt(id);
+  // Un subagente en segundo plano sobrevive a la cancelación y sigue mandando eventos con el
+  // prompt_id del turno cancelado.
+  if (cancelled && TOOL_EVENTS.has(event)) decision = { action: 'touch' };
+  const meta = { cwd: typeof payload.cwd === 'string' ? payload.cwd : undefined, event };
+  if (decision.action === 'set') {
+    store.setSessionState(id, decision.state, meta);
+    if (event === 'Interrupt') store.setCancelledPrompt(id, promptId);
+    // Si ese turno pide algo, sus herramientas vuelven a contar: si no, un permiso ya
+    // contestado dejaría la luz en waiting.
+    else if (cancelled) store.setCancelledPrompt(id, null);
+  } else if (decision.action === 'remove') store.removeSession(id);
   else store.touch(id, meta);
   return decision;
 }
