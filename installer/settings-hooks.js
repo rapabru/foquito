@@ -28,6 +28,7 @@ export const EVENTS = Object.freeze([
   { event: 'Stop' },
   { event: 'StopFailure' },
   { event: 'SessionEnd' },
+  { event: 'Interrupt' },
 ]);
 
 /** Con `exe` (ruta del hook empaquetado) lo ejecuta directo; si no, corre `script` con node. */
@@ -88,6 +89,8 @@ function stripOurs(groups) {
  * Suma un grupo propio en cada evento, sin tocar los demás grupos.
  * Idempotente: si ya está igual, no cambia nada. Si cambió (puerto, ruta del
  * repo), reemplaza el grupo viejo por el nuevo.
+ * Interrupt solo se agrega con `interrupt: true` (ver claude-version.js); si ya estaba,
+ * se mantiene al día como los demás.
  * Devuelve { settings, changes: [{ event, action: 'added' | 'updated' }] }.
  */
 export function addHooks(input, options = {}) {
@@ -101,6 +104,7 @@ export function addHooks(input, options = {}) {
     const desired = matcher ? { matcher, hooks: [handler] } : { hooks: [handler] };
     const groups = settings.hooks[event] ?? [];
     const ours = groups.filter((g) => isPlainObject(g) && Array.isArray(g.hooks) && g.hooks.some(isOurHandler));
+    if (event === 'Interrupt' && !options.interrupt && ours.length === 0) continue;
     if (ours.length === 1 && isDeepStrictEqual(ours[0], desired)) continue;
     const { groups: rest, removed } = stripOurs(groups);
     settings.hooks[event] = [...rest, desired];

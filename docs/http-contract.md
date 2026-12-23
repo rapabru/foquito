@@ -141,7 +141,7 @@ Cualquier otra ruta → `404` JSON `{ "error": "not_found" }`.
 | `StopFailure` (error de API, rate limit…)    | `waiting` (requiere tu atención) |
 | `SubagentStop`                               | se ignora (el agente principal sigue trabajando) |
 | `SessionEnd`                                 | elimina la sesión |
-| `Interrupt` (se canceló el turno)            | `idle` (los hooks que instala claude-light todavía no lo mandan) |
+| `Interrupt` (se canceló el turno)            | `idle` (desde Claude Code 2.1.335) |
 | cualquier otro                               | solo actualiza `lastSeen` |
 
 Después de un `Interrupt`, los `PostToolUse` y `PostToolUseFailure` del turno
@@ -154,5 +154,5 @@ vuelve a pedir algo (un permiso, por ejemplo), sus herramientas cuentan otra vez
 - Una sesión sin eventos durante `sessionTimeoutMs` (30 min) se elimina.
 - Una sesión en `working` sin eventos durante `staleWorkingMs` (10 min) pasa a
   `idle`. Hace falta porque **`Stop` no se dispara si interrumpes con Esc**, y
-  sin esto la luz se quedaría azul para siempre. Los `PostToolUse` hacen de latido
+  sin `Interrupt` (versiones de Claude Code anteriores a 2.1.335) la luz se quedaría azul para siempre. Los `PostToolUse` hacen de latido
   mientras la sesión trabaja de verdad.

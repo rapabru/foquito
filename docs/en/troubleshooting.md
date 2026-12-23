@@ -303,9 +303,15 @@ More: [Applying a change without logging out](autostart.md#applying-a-change-wit
 (`working`).
 
 **Likely cause.** Claude Code does not fire the `Stop` event when you interrupt
-with Esc, so the daemon does not know the work ended.
+with Esc. Since version 2.1.335 there is an `Interrupt` event that turns the light
+off right away, but its hook is missing: you have an older version (or more than
+one install, and one of them is old), or you installed the hooks before it existed.
 
-**What to do.** Nothing: the daemon sets a `working` session with no events for
+**What to do.** Update Claude Code (`claude --version` must say 2.1.335 or later).
+Then, with the app, quit it and open it again; with the repo, run
+`npm run install-hooks` again. Open sessions may need a restart.
+
+Without that hook the light still turns off on its own: the daemon sets a `working` session with no events for
 `staleWorkingMs` (10 minutes by default) back to `idle`. You can change that time
 in `config.json`. If you do not want to wait, send a new prompt and let it
 finish: the `Stop` event then sets the session to `done`, and then to `idle`.

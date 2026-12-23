@@ -144,7 +144,7 @@ Any other path → `404` JSON `{ "error": "not_found" }`.
 | `StopFailure` (API error, rate limit…)       | `waiting` (needs your attention) |
 | `SubagentStop`                               | ignored (the main agent is still working) |
 | `SessionEnd`                                 | removes the session |
-| `Interrupt` (the turn was cancelled)         | `idle` (the hooks claude-light installs do not send it yet) |
+| `Interrupt` (the turn was cancelled)         | `idle` (since Claude Code 2.1.335) |
 | any other                                    | only updates `lastSeen` |
 
 After an `Interrupt`, the `PostToolUse` and `PostToolUseFailure` events of the
@@ -157,5 +157,6 @@ for something again (a permission, for example), its tools count again.
 - A session with no events for `sessionTimeoutMs` (30 min) is removed.
 - A session in `working` with no events for `staleWorkingMs` (10 min) goes to
   `idle`. This is needed because **`Stop` does not fire if you interrupt with
-  Esc**, and without it the light would stay blue forever. `PostToolUse` events
+  Esc**, and without `Interrupt` (Claude Code before 2.1.335)
+  the light would stay blue forever. `PostToolUse` events
   act as a heartbeat while Claude Code is really working.

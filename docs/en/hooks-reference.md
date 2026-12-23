@@ -44,8 +44,15 @@ measured again.
 Events installed: `SessionStart`, `UserPromptSubmit`, `PermissionRequest`,
 `Notification` (matcher `permission_prompt|idle_prompt|elicitation_dialog|elicitation_url_dialog|agent_needs_input`),
 `PostToolUse`, `PostToolUseFailure`, `Stop`, `StopFailure` and `SessionEnd`.
-`SubagentStop` is not installed because the daemon ignores it. `Interrupt` is not
-installed yet, although the daemon already understands it.
+`SubagentStop` is not installed because the daemon ignores it. 
+`Interrupt` is installed only if every `claude` that is found (in the `PATH` and
+in the usual install folders) is version 2.1.335 or later. Versions before 2.1.101
+ignore the whole `settings.json` if it has an event they do not know, and the ones
+after that warn in every interactive session. If none is found, or one does not
+answer, it is not added. The app checks on every start and adds it on its own for
+people who were already connected; with the repo, run `npm run install-hooks` again.
+Other installs, such as the one bundled with the VS Code extension, are not
+checked: if you use an old one, update it.
 
 The [packaged app](packaging.md) does not use Node: it runs the same hook written
 in Go (`hook/`), with the path of the executable in `command`:
@@ -127,7 +134,7 @@ and never blocks, but events can arrive out of order.
 | `StopFailure` | `error` (`rate_limit`, `server_error`, …) | `error` |
 | `SubagentStop` | `agent_id`, `agent_type` | agent type |
 | `SessionEnd` | `reason` | `reason`. Very short time budget (~1.5 s) |
-| `Interrupt` (not installed) | `source` (`user`, `session`, `system`), `reason` (`stop`, `permission_denied`, `rewind`, `other`), `via` | `source` |
+| `Interrupt` | `source` (`user`, `session`, `system`), `reason` (`stop`, `permission_denied`, `rewind`, `other`), `via` | `source` |
 
 `Interrupt` exists since Claude Code 2.1.335 (row checked on 2026-12-23). It
 fires when an interrupt ends the main agent's turn. It does not run while Claude

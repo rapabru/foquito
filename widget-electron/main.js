@@ -11,6 +11,7 @@ import { filterSnapshot } from '../daemon/state.js';
 import { startDaemon } from '../daemon/run.js';
 import { createLogger } from '../daemon/log.js';
 import { defaultSettingsPath } from '../installer/settings-file.js';
+import { supportsInterrupt } from '../installer/claude-version.js';
 import { DaemonClient } from './lib/daemon-client.js';
 import { loadPrefs, savePrefs, normalizePrefs } from './lib/prefs.js';
 import { computeBounds, pickDisplay } from './lib/geometry.js';
@@ -86,6 +87,7 @@ if (!app.requestSingleInstanceLock()) {
     hooks = {
       settingsFile: defaultSettingsPath(),
       port: config.port,
+      interrupt: false,
       ...hookPaths({ platform, arch, packaged: app.isPackaged, resourcesPath, repoDir: path.join(HERE, '..'), dataDir }),
     };
     starting = bringUpDaemon({
@@ -343,7 +345,8 @@ if (!app.requestSingleInstanceLock()) {
     refreshTray();
   }
 
-  function connect() {
+  async function connect() {
+    hooks.interrupt = await supportsInterrupt();
     changeHooks('conectado', connectHooks);
   }
 
@@ -361,10 +364,19 @@ if (!app.requestSingleInstanceLock()) {
       const done = syncHooks(hooks);
       if (done?.copy === 'copied') logger.log(`hook actualizado: ${hooks.exe}`);
       if (done?.copy === 'kept') logger.warn(`no se pudo actualizar ${hooks.exe}: queda el anterior`);
-      if (done?.updated) logger.log(`hooks al día con el puerto ${hooks.port} (${hooks.settingsFile})`);
+      if (done?.updated) logger.log(`hooks al día, puerto ${hooks.port} (${hooks.settingsFile})`);
     } catch (err) {
       logger.warn(`no se pudieron revisar los hooks: ${err.message}`);
     }
+  }
+
+  // Preguntar la versión puede tardar: no frena el arranque.
+  async function addInterruptHook() {
+    hooks.interrupt = await supportsInterrupt();
+    if (closing) return;
+    if (hooks.interrupt) updateInstalledHooks();
+    else logger.log('sin el hook Interrupt: no encontré Claude Code 2.1.335 o más nuevo, o hay además una versión anterior');
+    refreshTray();
   }
 
   async function offerToConnect() {
@@ -451,7 +463,10 @@ if (!app.requestSingleInstanceLock()) {
         refreshTray();
       });
     }
-    if (embedded && usable) offerToConnect();
+    if (embedded && usable) {
+      addInterruptHook();
+      offerToConnect();
+    }
   });
 
   app.on('before-quit', (e) => {

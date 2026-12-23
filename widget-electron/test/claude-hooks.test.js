@@ -23,6 +23,7 @@ function setup(t, { settings } = {}) {
     ...paths,
     settingsFile,
     port: 7795,
+    interrupt: true,
     read: () => JSON.parse(readFileSync(settingsFile, 'utf8')),
     raw: () => readFileSync(settingsFile, 'utf8'),
     files: () => readdirSync(path.dirname(settingsFile)),
@@ -146,4 +147,31 @@ test('syncHooks: no repone un hook que sacaron a mano ni toca los de otra instal
   writeFileSync(h.settingsFile, JSON.stringify(other));
   assert.equal(syncHooks(h), null);
   assert.deepEqual(h.read(), other);
+});
+
+test('syncHooks: quien estaba conectado con los 9 hooks recibe Interrupt solo si se puede', (t) => {
+  const h = setup(t, { settings: FOREIGN });
+  connectHooks({ ...h, interrupt: false });
+  const nine = h.raw();
+  assert.equal(Object.keys(h.read().hooks).length, 9);
+  assert.equal(hooksStatus({ ...h, interrupt: false }), 'connected');
+  assert.equal(syncHooks({ ...h, interrupt: false }).updated, false);
+  assert.equal(h.raw(), nine);
+
+  assert.equal(syncHooks(h).updated, true);
+  assert.equal(h.read().hooks.Interrupt[0].hooks[0].command, h.exe);
+  assert.deepEqual(h.read().hooks.Stop[0], FOREIGN.hooks.Stop[0]);
+  assert.equal(hooksStatus(h), 'connected');
+  assert.equal(hooksStatus({ ...h, interrupt: false }), 'connected');
+  assert.equal(syncHooks(h).updated, false);
+});
+
+test('syncHooks: si falta otro hook, tampoco agrega Interrupt', (t) => {
+  const h = setup(t);
+  connectHooks({ ...h, interrupt: false });
+  const settings = h.read();
+  delete settings.hooks.Stop;
+  writeFileSync(h.settingsFile, JSON.stringify(settings));
+  assert.equal(syncHooks(h).updated, false);
+  assert.deepEqual(h.read(), settings);
 });

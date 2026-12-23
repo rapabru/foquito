@@ -86,6 +86,6 @@ Hoja de ruta por fases. Los cambios de cada versión están en
 - [x] El hook confirma con `/health` que escucha claude-light antes de mandar un evento
 - [x] Un `settings.json` que es un enlace simbólico se conserva
 - [x] El daemon apaga la luz al cancelar un pedido (evento `Interrupt`), probado con una sesión real
-- [ ] Instalar el hook `Interrupt`: falta decidir qué hacer con las versiones de Claude Code anteriores a 2.1.335
+- [x] El hook `Interrupt` se instala solo si se detecta Claude Code 2.1.335 o más nuevo; la app lo suma a quien ya estaba conectado
 - [ ] Probar a mano en Windows: SmartScreen, el menú de la bandeja y «Abrir al iniciar sesión»
 - [ ] Probar a mano en macOS: abrir el dmg bajado (Gatekeeper), «Abrir al iniciar sesión», cerrar sesión con la app abierta, y la app x64 en una Intel

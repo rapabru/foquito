@@ -18,6 +18,7 @@ export default {
     'LICENSE',
     'daemon/**/*.js',
     'installer/settings-*.js',
+    'installer/claude-version.js',
     'widget-electron/*.{js,cjs,html}',
     'widget-electron/lib/*.js',
     '!**/test/**',

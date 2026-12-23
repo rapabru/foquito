@@ -292,9 +292,15 @@ Más detalles: [Aplicar un cambio sin cerrar sesión](autostart.md#aplicar-un-ca
 **Síntoma.** Interrumpiste una sesión con Esc y la luz queda azul (`working`).
 
 **Causa probable.** Claude Code no dispara el evento `Stop` cuando interrumpes con
-Esc, así que el daemon no se entera de que el trabajo terminó.
+Esc. Desde la versión 2.1.335 existe el evento `Interrupt`, que apaga la luz
+enseguida, pero su hook falta: tienes una versión anterior (o más de una
+instalación, y alguna es vieja), o instalaste los hooks antes de que existiera.
 
-**Qué hacer.** Nada: el daemon pasa a `idle` una sesión en `working` que lleva
+**Qué hacer.** Actualiza Claude Code (`claude --version` tiene que decir 2.1.335 o
+más). Después, con la app, ciérrala y vuelve a abrirla; con el repo, corre otra vez
+`npm run install-hooks`. Las sesiones abiertas pueden necesitar un reinicio.
+
+Sin ese hook, la luz igual se apaga sola: el daemon pasa a `idle` una sesión en `working` que lleva
 `staleWorkingMs` sin eventos (10 minutos por defecto). Puedes cambiar ese tiempo
 en `config.json`. Si no quieres esperar, envía un mensaje nuevo y deja que
 termine: el evento `Stop` pasa la sesión a `done` y después a `idle`.

@@ -21,8 +21,6 @@ All notable changes to this project are listed here. The format follows
   changes nothing, since reinstalling already restarts (`bootout` +
   `bootstrap`). Without `--restart`, the "already running" message now suggests
   it.
-- The daemon understands the `Interrupt` hook event and puts the session in
-  `idle`. The installed hooks do not send it yet.
 - Standalone desktop app for people without Node: a `dmg`/`zip` for macOS (Apple
   silicon and Intel) and an installer or portable `.exe` for Windows. One process
   runs the daemon, the light and the tray menu; if a claude-light daemon already
@@ -51,6 +49,11 @@ All notable changes to this project are listed here. The format follows
   your prompts. Both requests share the same 1-second limit as before.
 
 ### Fixed
+- Cancelling a request (Esc, or Esc at a permission prompt) now turns the light
+  off right away instead of leaving it on `working` for up to 10 minutes. It uses
+  the `Interrupt` hook event, added only if every Claude Code found is 2.1.335 or
+  later, because older versions can reject a `settings.json` that names it. The app
+  adds it on its own; with the repo, run `npm run install-hooks` again.
 - The installer and the app no longer replace a symlinked `settings.json` (for
   example, one kept in a dotfiles folder) with a regular file: they write to the
   file the link points to and leave the link in place.

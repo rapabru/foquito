@@ -16,8 +16,8 @@ const ORIGINAL = Object.freeze({
   statusLine: { type: 'command', command: 'algo' },
 });
 
-const opts = { script: '/repo/installer/claude-light-hook.mjs', port: 7777 };
-const exeOpts = { exe: 'C:\\Users\\ana\\Claude Light\\claude-light-hook.exe', port: 7777 };
+const opts = { script: '/repo/installer/claude-light-hook.mjs', port: 7777, interrupt: true };
+const exeOpts = { exe: 'C:\\Users\\ana\\Claude Light\\claude-light-hook.exe', port: 7777, interrupt: true };
 
 test('addHooks suma un grupo propio por evento sin tocar los ajenos', () => {
   const { settings, changes } = addHooks(ORIGINAL, opts);
@@ -52,6 +52,21 @@ test('con un ejecutable, el handler lo corre directo', () => {
   });
 });
 
+test('Interrupt solo se agrega con interrupt; si ya estaba, se mantiene al día', () => {
+  assert.equal(EVENTS.length, 10);
+  const without = addHooks(ORIGINAL, { ...opts, interrupt: false });
+  assert.equal(without.changes.length, 9);
+  assert.equal('Interrupt' in without.settings.hooks, false);
+  assert.deepEqual(addHooks(without.settings, opts).changes, [{ event: 'Interrupt', action: 'added' }]);
+
+  const moved = addHooks(addHooks(ORIGINAL, opts).settings, { ...opts, port: 7800, interrupt: false });
+  assert.equal(moved.changes.length, 10);
+  assert.deepEqual(moved.settings.hooks.Interrupt[0].hooks[0].args.slice(1), ['--port', '7800']);
+
+  const foreignOnly = { hooks: { Interrupt: [{ hooks: [foreign('x')] }] } };
+  assert.deepEqual(addHooks(foreignOnly, { ...opts, interrupt: false }).settings.hooks.Interrupt, foreignOnly.hooks.Interrupt);
+});
+
 test('addHooks es idempotente', () => {
   const once = addHooks(ORIGINAL, opts).settings;
   const twice = addHooks(once, opts);
@@ -61,7 +76,7 @@ test('addHooks es idempotente', () => {
 
 test('si cambia el puerto o la ruta, reemplaza el grupo propio en vez de duplicarlo', () => {
   const once = addHooks(ORIGINAL, opts).settings;
-  const moved = addHooks(once, { script: 'C:\\otra\\ruta\\claude-light-hook.mjs', port: 7800 });
+  const moved = addHooks(once, { script: 'C:\\otra\\ruta\\claude-light-hook.mjs', port: 7800, interrupt: true });
   assert.equal(moved.changes.length, EVENTS.length);
   assert.ok(moved.changes.every((c) => c.action === 'updated'));
   assert.equal(moved.settings.hooks.Stop.length, 2);

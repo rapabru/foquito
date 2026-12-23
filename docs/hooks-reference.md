@@ -43,8 +43,15 @@ agrega menos de 3 ms con el daemon andando, y en Windows no se volvió a medir.
 Eventos instalados: `SessionStart`, `UserPromptSubmit`, `PermissionRequest`,
 `Notification` (matcher `permission_prompt|idle_prompt|elicitation_dialog|elicitation_url_dialog|agent_needs_input`),
 `PostToolUse`, `PostToolUseFailure`, `Stop`, `StopFailure` y `SessionEnd`.
-`SubagentStop` no se instala porque el daemon lo ignora. `Interrupt` todavía no se
-instala, aunque el daemon ya lo entiende.
+`SubagentStop` no se instala porque el daemon lo ignora. 
+`Interrupt` se instala solo si todos los `claude` que se encuentran (en el `PATH`
+y en las carpetas de instalación habituales) son la versión 2.1.335 o una más
+nueva. Las anteriores a 2.1.101 ignoran el `settings.json` entero si tiene un
+evento que no conocen, y las que siguen avisan en cada sesión interactiva. Si no
+se encuentra ninguno, o uno no contesta, no se agrega. La app lo comprueba en cada
+arranque y lo suma sola a quien ya estaba conectado; con el repo, hay que volver a
+correr `npm run install-hooks`. No se revisan otras instalaciones, como la que trae
+la extensión de VS Code: si usas una vieja, actualízala.
 
 La [app empaquetada](empaquetado.md) no usa Node: ejecuta el mismo hook escrito
 en Go (`hook/`), con la ruta del ejecutable en `command`:
@@ -123,7 +130,7 @@ bloquea, pero los eventos pueden llegar fuera de orden.
 | `StopFailure` | `error` (`rate_limit`, `server_error`, …) | `error` |
 | `SubagentStop` | `agent_id`, `agent_type` | tipo de agente |
 | `SessionEnd` | `reason` | `reason`. Presupuesto de tiempo muy corto (~1,5 s) |
-| `Interrupt` (no instalado) | `source` (`user`, `session`, `system`), `reason` (`stop`, `permission_denied`, `rewind`, `other`), `via` | `source` |
+| `Interrupt` | `source` (`user`, `session`, `system`), `reason` (`stop`, `permission_denied`, `rewind`, `other`), `via` | `source` |
 
 `Interrupt` existe desde Claude Code 2.1.335 (fila consultada el 2026-12-23). Se
 dispara cuando una interrupción termina el turno del agente principal. No corre

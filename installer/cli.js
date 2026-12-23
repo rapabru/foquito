@@ -30,7 +30,7 @@ export function parseArgs(argv) {
 const LABEL = { added: 'agregado', updated: 'actualizado', removed: 'quitado' };
 
 /** mode: 'install' | 'uninstall'. Devuelve el código de salida. */
-export function run(mode, argv, { log = console.log, error = console.error, env = process.env } = {}) {
+export function run(mode, argv, { log = console.log, error = console.error, env = process.env, interrupt = false } = {}) {
   let opts;
   try {
     const npm = recoverNpmArgs(argv, env, { flags: ['dry-run'], values: ['settings', 'port'] });
@@ -49,8 +49,11 @@ export function run(mode, argv, { log = console.log, error = console.error, env 
     const file = opts.settings ?? defaultSettingsPath();
     const { exists, settings } = readSettings(file);
     const port = opts.port ?? loadConfig().port;
-    const result = mode === 'install' ? addHooks(settings, { port, script: HOOK_SCRIPT }) : removeHooks(settings);
+    const result = mode === 'install' ? addHooks(settings, { port, script: HOOK_SCRIPT, interrupt }) : removeHooks(settings);
 
+    if (mode === 'install' && !result.settings.hooks.Interrupt?.length) {
+      log('Sin el hook Interrupt: no encontré Claude Code 2.1.335 o más nuevo, o hay además una versión anterior. Al cancelar un pedido, la luz puede tardar hasta 10 minutos en apagarse.');
+    }
     if (result.changes.length === 0) {
       log(mode === 'install' ? `Los hooks ya estaban instalados en ${file}. Nada que hacer.` : `No hay hooks de claude-light en ${file}. Nada que hacer.`);
       return 0;
