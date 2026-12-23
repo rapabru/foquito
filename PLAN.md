@@ -64,6 +64,8 @@ Hoja de ruta por fases. Los cambios de cada versión están en
 - [x] `install-autostart` / `uninstall-autostart` con `--widget`, `--method`, `--dry-run`; idempotentes (`docs/autostart.md`)
 - [x] Tests con `node:test` (105 en total; plist validado con `plutil -lint`)
 - [ ] Prueba real en macOS (instalar, reiniciar sesión, desinstalar) y en Windows: lista en `docs/autostart.md`
+- [x] En Windows, reinstalar sin el widget también lo cierra, y el resumen no dice que lanzó una tarea que ya corría
+- [ ] Probar en Windows lo de la línea anterior
 
 ## Fase 7: Pulido y documentación
 - [x] Sonido o notificación nativa opcional
@@ -80,5 +82,10 @@ Hoja de ruta por fases. Los cambios de cada versión están en
 - [x] Probada en macOS arm64 la app empaquetada: `/health`, conectar, eventos por el ejecutable, puerto ocupado y cierre
 - [ ] Workflow Release con los ejecutables: correrlo de verdad con la primera etiqueta
 - [x] Prueba en Windows 11 (2026-12-22): `dist:win`, instalador, portable, puerto ocupado, desinstalar y Defender, sin fallas de la app
-- [ ] Probar a mano en Windows: SmartScreen, el menú de la bandeja, «Abrir al iniciar sesión» y una sesión real sin ventanas de consola
+- [x] Una sesión real en Windows con la app conectada (2026-12-23): anda bien y no se abre una ventana de consola por evento
+- [x] El hook confirma con `/health` que escucha claude-light antes de mandar un evento
+- [x] Un `settings.json` que es un enlace simbólico se conserva
+- [x] El daemon apaga la luz al cancelar un pedido (evento `Interrupt`), probado con una sesión real
+- [ ] Instalar el hook `Interrupt`: falta decidir qué hacer con las versiones de Claude Code anteriores a 2.1.335
+- [ ] Probar a mano en Windows: SmartScreen, el menú de la bandeja y «Abrir al iniciar sesión»
 - [ ] Probar a mano en macOS: abrir el dmg bajado (Gatekeeper), «Abrir al iniciar sesión», cerrar sesión con la app abierta, y la app x64 en una Intel

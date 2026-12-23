@@ -16,7 +16,8 @@ All notable changes to this project are listed here. The format follows
   The output lists what it closed and that it started the new one, and
   `--dry-run` shows the closing steps before the start. If PowerShell fails to
   list the processes or to close the program, it warns and starts anyway; if it
-  cannot close the launcher, it leaves everything as it was. On macOS the flag is accepted and
+  cannot close the launcher, it says so and starts nothing (with the `startup`
+  method it also leaves the program running). On macOS the flag is accepted and
   changes nothing, since reinstalling already restarts (`bootout` +
   `bootstrap`). Without `--restart`, the "already running" message now suggests
   it.
