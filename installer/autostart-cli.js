@@ -44,8 +44,9 @@ Opciones:
   -h, --help               esta ayuda
 
 Instalar de nuevo deja exactamente lo pedido (por ejemplo, sin --widget electron
-quita el arranque del widget si estaba). Los widgets nativos (Hammerspoon,
-AutoHotkey) se arrancan con su propio mecanismo: ver docs/autostart.md.`,
+quita el arranque del widget si estaba, y lo cierra). Los widgets nativos
+(Hammerspoon, AutoHotkey) se arrancan con su propio mecanismo: ver
+docs/autostart.md.`,
   uninstall: `Uso: npm run uninstall-autostart -- [--dry-run] [--platform darwin|win32]
 
 Quita todo el autoarranque de claude-light (daemon y widget, y en Windows los dos
@@ -154,17 +155,26 @@ function stopProcesses(s, effects, log, stats) {
 }
 
 /**
- * Para un 'spawn' con unlessRunning: si el lanzador ya corre, lo dice y devuelve
+ * Para un paso con unlessRunning: si el lanzador ya corre, lo dice y devuelve
  * true (no hay que lanzarlo). Si no se puede saber, avisa y devuelve false: se
  * lanza igual, como antes de existir este chequeo.
  */
 function launcherAlreadyRunning(s, effects, log, stats) {
   const u = s.unlessRunning;
-  let running;
-  try {
+  const list = () => {
     const listed = effects.run(u.list.cmd, u.list.args);
     if (listed.status !== 0) throw new Error(firstLine(listed));
-    running = runningLaunchers(parseProcessList(listed.stdout), u.launcher);
+    return runningLaunchers(parseProcessList(listed.stdout), u.launcher);
+  };
+  let running;
+  try {
+    running = list();
+    if (u.recheck && running.length) {
+      // schtasks /End vuelve antes de que el wscript termine de morir.
+      effects.sleep(1000);
+      running = list();
+      if (running.length) log(`  aviso     no se pudo cerrar el lanzador del ${u.component}`);
+    }
   } catch (err) {
     log(`  aviso     no se pudo ver si el lanzador del ${u.component} ya corría (${err.message}); se lanza igual`);
     return false;
@@ -243,6 +253,7 @@ export function executePlan(steps, effects, log, stats = {}) {
         changed++;
         break;
       case 'run':
+        if (s.unlessRunning && launcherAlreadyRunning(s, effects, log, stats)) break;
         runStep(s);
         break;
       case 'stop':

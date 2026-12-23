@@ -333,8 +333,8 @@ test('sin --restart, instalar solo cierra lo del otro método (y solo si está),
     for (const widget of ['none', 'electron']) {
       const stops = buildInstallPlan({ ...WIN_PLAN, method, widget }).filter((s) => s.kind === 'stop');
       const wanted = widget === 'electron' ? ['daemon', 'widget'] : ['daemon'];
-      assert.deepEqual(stops.map((s) => s.component), wanted, `install ${method} ${widget}`);
-      for (const s of stops) {
+      assert.deepEqual(stops.map((s) => s.component), ['daemon', 'widget'], `install ${method} ${widget}`);
+      for (const s of stops.filter((x) => wanted.includes(x.component))) {
         const other = method === 'task' ? `${startup}\\claude-light-${s.component}.vbs` : `${own}\\${s.component}.vbs`;
         assert.deepEqual(s.onlyIf, { exists: other }, `install ${method} ${widget}: solo si estaba el otro método`);
       }
@@ -578,10 +578,18 @@ test('pasar de startup a tarea: cierra el lanzador de Inicio y su programa, y bo
   }
 });
 
-test('un componente que deja de pedirse no se cierra al instalar (como antes)', () => {
+test('un componente que deja de pedirse se cierra al instalar solo si estaba instalado, antes de borrar sus .vbs', () => {
   for (const method of ['task', 'startup']) {
-    const steps = buildInstallPlan({ ...ANA_PLAN, method, widget: 'none', restart: true });
-    assert.ok(!steps.some((s) => s.kind === 'stop' && s.component === 'widget'), method);
+    const steps = buildInstallPlan({ ...ANA_PLAN, method, widget: 'none' });
+    const stops = steps.filter((s) => s.kind === 'stop' && s.component === 'widget');
+    assert.equal(stops.length, 1, method);
+    const [own, startup] = [`${ANA_OWN}\\widget.vbs`, vbsOf('widget')];
+    assert.deepEqual(stops[0].onlyIf, { anyExists: [own, startup] });
+    assert.equal(stops[0].launcher, startup);
+    const stop = steps.indexOf(stops[0]);
+    const end = steps.findIndex((s) => s.kind === 'run' && s.args[0] === '/End' && s.args.includes('claude-light-widget'));
+    assert.ok(end !== -1 && end < stop, 'schtasks /End va antes');
+    for (const vbs of [own, startup]) assert.ok(stop < steps.findIndex((s) => s.kind === 'remove' && s.path === vbs), vbs);
   }
 });
 
