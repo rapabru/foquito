@@ -58,6 +58,13 @@ test('probeHealth: reconoce un daemon real, y no a otro servidor, uno mudo ni un
     assert.equal(await probeHealth(other.address().port), false);
     reply = () => {};
     assert.equal(await probeHealth(other.address().port, { timeoutMs: 50 }), false);
+    // El tiempo máximo cubre también el cuerpo.
+    reply = (res) => res.write('{"ok":true,');
+    assert.equal(await probeHealth(other.address().port, { timeoutMs: 50 }), false);
+    reply = (res) => res.writeHead(302, { Location: '/health' }).end('{"ok":true,"name":"claude-light"}');
+    assert.equal(await probeHealth(other.address().port), false);
+    reply = (res) => res.socket.end('HTTP/1.1 101 Switching Protocols\r\nUpgrade: x\r\nConnection: Upgrade\r\n\r\n');
+    assert.equal(await probeHealth(other.address().port), false);
   } finally {
     other.closeAllConnections();
     await new Promise((r) => other.close(r));

@@ -40,7 +40,9 @@ export function request(port, method, path, { body, signal, timeoutMs = DEFAULT_
   return new Promise((resolve, reject) => {
     const data = body === undefined ? undefined : JSON.stringify(body);
     const headers = data === undefined ? {} : { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data) };
-    const req = http.request({ host: HOST, port, method, path, headers, signal, timeout: timeoutMs }, (res) => {
+    // Con NODE_USE_ENV_PROXY, el agente global manda por HTTP_PROXY también lo que va
+    // a 127.0.0.1; uno propio no.
+    const req = http.request({ host: HOST, port, method, path, headers, signal, timeout: timeoutMs, agent: false }, (res) => {
       const chunks = [];
       res.on('data', (c) => chunks.push(c));
       res.on('error', (err) => reject(isAbort(err) ? err : new DaemonUnreachableError(port, describe(err))));

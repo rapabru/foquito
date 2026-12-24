@@ -64,7 +64,8 @@ export class DaemonClient extends EventEmitter {
     if (this.#stopped) return;
     let buf = '';
     const req = http.get(
-      { host: '127.0.0.1', port: this.#port, path: '/events', headers: { Accept: 'text/event-stream' } },
+      // agent: false, porque con NODE_USE_ENV_PROXY el agente global pasaría por HTTP_PROXY.
+      { host: '127.0.0.1', port: this.#port, path: '/events', headers: { Accept: 'text/event-stream' }, agent: false },
       (res) => {
         if (res.statusCode !== 200) {
           res.resume();
