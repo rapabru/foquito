@@ -98,12 +98,12 @@ const isHealth = (text) => text.startsWith('GET /health ');
 
 // envPort va siempre: sin un puerto válido el hook caería en el 7777, donde puede
 // haber un daemon de verdad.
-function runHook([command, ...first], { input, args = [], envPort }) {
+function runHook([command, ...first], { input, args = [], envPort, env = process.env }) {
   assert.ok(envPort > 0);
   return new Promise((resolve) => {
     const started = Date.now();
     const child = spawn(command, [...first, ...args], {
-      env: { ...process.env, CLAUDE_LIGHT_PORT: String(envPort) },
+      env: { ...env, CLAUDE_LIGHT_PORT: String(envPort) },
     });
     let output = '';
     child.stdout.on('data', (c) => (output += c));
@@ -147,6 +147,44 @@ function flood(socket, chunk) {
   };
   socket.on('drain', more);
   more();
+}
+
+// Desde Node 22.21 y 24.5, con estas variables también sale por el proxy lo que va a 127.0.0.1.
+const HAS_ENV_PROXY = process.allowedNodeEnvironmentFlags.has('--use-env-proxy');
+const PROXY_SETUPS = [
+  ['NODE_USE_ENV_PROXY y HTTP_PROXY', (url) => ({ NODE_USE_ENV_PROXY: '1', HTTP_PROXY: url })],
+  ['NODE_USE_ENV_PROXY y http_proxy', (url) => ({ NODE_USE_ENV_PROXY: '1', http_proxy: url })],
+  // Un Node sin la opción no arranca si la encuentra en NODE_OPTIONS.
+  ...(HAS_ENV_PROXY
+    ? [['--use-env-proxy en NODE_OPTIONS', (url) => ({ NODE_OPTIONS: '--use-env-proxy', HTTP_PROXY: url })]]
+    : []),
+];
+
+/** El entorno de la máquina sin su configuración de proxy (un NO_PROXY taparía el caso), más `vars`. */
+function envWithProxy(vars) {
+  const own = Object.entries(process.env).filter(([k]) => !/^((http|https|all|no)_proxy|node_use_env_proxy)$/i.test(k));
+  // Node 22 avisa por stderr que su proxy es experimental.
+  return { ...Object.fromEntries(own), NODE_NO_WARNINGS: '1', ...vars };
+}
+
+/** Un proxy falso: `received` junta lo que le llegue. */
+const fakeProxy = () => rawServer((s) => s.end(reply('{}')));
+
+// Sin esto, los casos del proxy pasarían también si el proxy falso estuviera mal armado.
+for (const [setup, vars] of HAS_ENV_PROXY ? PROXY_SETUPS : []) {
+  test(`control: con ${setup}, un pedido común de node sale por el proxy`, async () => {
+    const proxy = await fakeProxy();
+    try {
+      const env = envWithProxy(vars(`http://127.0.0.1:${proxy.port}`));
+      const target = await freePort();
+      const script = `require('node:http').get('http://127.0.0.1:${target}/control', (r) => r.resume())`;
+      assertSilent(await runHook([process.execPath, '-e', script], { envPort: target, env }));
+      assert.equal(proxy.received.length, 1);
+      assert.ok(proxy.received[0].startsWith(`GET http://127.0.0.1:${target}/control `));
+    } finally {
+      proxy.close();
+    }
+  });
 }
 
 const IMPLEMENTATIONS = [
@@ -212,6 +250,21 @@ for (const [name, command] of IMPLEMENTATIONS) {
     assertSilent(await runHook(command(), { input: EVENT, envPort: port }));
     assert.equal(requests.length, 4);
   });
+
+  for (const [setup, vars] of PROXY_SETUPS) {
+    test(`${name}: con ${setup}, nada sale hacia el proxy`, { skip }, async () => {
+      const proxy = await fakeProxy();
+      try {
+        requests = [];
+        const env = envWithProxy(vars(`http://127.0.0.1:${proxy.port}`));
+        assertSilent(await runHook(command(), { input: EVENT, envPort: port, env }));
+        assert.deepEqual(proxy.received, []);
+        assert.deepEqual(requests.map((q) => `${q.method} ${q.url}`), ['GET /health', 'POST /hook']);
+      } finally {
+        proxy.close();
+      }
+    });
+  }
 
   for (const [variant, answer] of FOREIGN) {
     test(`${name}: a un servidor ajeno no le llega el evento (${variant})`, { skip }, async () => {
