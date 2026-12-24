@@ -8,9 +8,11 @@
 //   { kind: 'write', path, content, encoding: 'utf8' | 'utf16le', mode? }
 //   { kind: 'remove', path }                 borra si existe
 //   { kind: 'rmdir', path }                  borra la carpeta solo si quedó vacía
-//   { kind: 'run', cmd, args, why?, onlyIf?, unlessRunning?, ignoreFailure?, quiet?, retries?, fallback?, hint? }
+//   { kind: 'run', cmd, args, why?, onlyIf?, unlessRunning?, cuts?, ignoreFailure?, quiet?, retries?, fallback?, hint? }
 //     quiet: si falla y se ignora, no lo informa (fallas esperables, como descargar
 //     algo que no estaba cargado).
+//     cuts: { component, launcher, list }: el comando corta ese lanzador; antes mira si
+//     corre, para que el paso 'stop' que sigue pueda decir que se cerró.
 //   { kind: 'spawn', cmd, args, why?, unlessRunning? }   proceso suelto, sin esperar
 //     unlessRunning (en 'spawn' y en el schtasks /Run; solo Windows):
 //     { component, launcher, list: { cmd, args }, recheck? }: no lo lanza si `list` muestra
@@ -482,10 +484,10 @@ function winInstall({ components, method, restart = false, repoDir, nodePath, ho
       );
       if (restart) {
         steps.push(
-          { kind: 'run', cmd: 'schtasks', args: ['/End', '/TN', TASK_NAMES[c]], why: 'con --restart: corta el lanzador de la tarea', ignoreFailure: true, quiet: true },
+          { kind: 'run', cmd: 'schtasks', args: ['/End', '/TN', TASK_NAMES[c]], why: 'con --restart: corta el lanzador de la tarea', ignoreFailure: true, quiet: true, cuts: { component: c, launcher: paths.launcher(c), list: LIST_PROCESSES } },
           // Con IgnoreNew, /Run no hace nada mientras la tarea corre; y /End no cierra
           // el programa que lanzó, que seguiría ocupando el puerto o el widget.
-          winStop(c, { repoDir, why: 'con --restart: lo que dejó corriendo la tarea' }),
+          winStop(c, { repoDir, launcher: paths.launcher(c), why: 'con --restart: lo que dejó corriendo la tarea' }),
         );
       }
       steps.push({
@@ -720,6 +722,13 @@ export function describePlan(steps, { showContent = true } = {}) {
             `comprobar       si ya corre el lanzador del ${u.component}   # si ya corre, no se lanza otro (lo nuevo vale desde el próximo inicio de sesión); si no se puede ver, se lanza igual`,
             `    buscar:       ${formatCommand(u.list.cmd, u.list.args)}`,
             `    cuáles:       wscript.exe o cscript.exe con ${u.launcher} en su línea de comandos`,
+          );
+        }
+        if (s.cuts) {
+          out.push(
+            `comprobar       si corre el lanzador del ${s.cuts.component}   # antes de cortarlo, para poder decir si se cerró`,
+            `    buscar:       ${formatCommand(s.cuts.list.cmd, s.cuts.list.args)}`,
+            `    cuáles:       wscript.exe o cscript.exe con ${s.cuts.launcher} en su línea de comandos`,
           );
         }
         const tail = [s.why, s.unlessRunning ? 'si no corría ya' : '', s.ignoreFailure ? 'si falla, sigue' : ''].filter(Boolean).join('; ');

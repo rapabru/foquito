@@ -535,11 +535,12 @@ test('--restart con el método startup: cierra el lanzador y el programa de cada
 test('--restart con el método tarea: /Create, /End, cerrar el programa y /Run', () => {
   const steps = buildInstallPlan({ ...ANA_PLAN, method: 'task', widget: 'electron', restart: true });
   for (const c of ['daemon', 'widget']) {
-    assert.deepEqual(kinds(steps, c), ['stop+lanzador?', 'run /Create', 'run /End', 'stop', 'run /Run'], c);
+    assert.deepEqual(kinds(steps, c), ['stop+lanzador?', 'run /Create', 'run /End', 'stop+lanzador', 'run /Run'], c);
     const stop = steps.find((s) => s.kind === 'stop' && s.component === c && !s.onlyIf);
-    assert.equal(stop.launcher, undefined, 'el lanzador de la tarea lo corta schtasks /End');
+    assert.equal(stop.launcher, `${ANA_OWN}\\${c}.vbs`, 'si schtasks /End no cortó el lanzador, no cierra el programa sin cerrarlo antes');
     const end = steps.find((s) => s.kind === 'run' && s.args[0] === '/End' && s.args.includes(`claude-light-${c}`));
     assert.ok(end.ignoreFailure, '/End falla si la tarea no corría');
+    assert.equal(end.cuts.launcher, stop.launcher);
   }
   assert.deepEqual(kinds(buildInstallPlan({ ...ANA_PLAN, method: 'task', widget: 'electron' }), 'daemon'), ['stop+lanzador?', 'run /Create', 'run /Run']);
 });
@@ -603,7 +604,7 @@ test('describePlan muestra con --restart el cierre (lanzador primero) antes de l
 
   const task = describePlan(buildInstallPlan({ ...ANA_PLAN, method: 'task', widget: 'none', restart: true }));
   const end = task.findIndex((l) => /^ejecutar +schtasks \/End \/TN claude-light-daemon +# con --restart/.test(l));
-  const stop = task.findIndex((l) => /^cerrar +el daemon de este repo, si está corriendo +# con --restart/.test(l));
+  const stop = task.findIndex((l) => /^cerrar +el lanzador del daemon y después el daemon de este repo, si están corriendo +# con --restart/.test(l));
   const run = task.findIndex((l) => /^ejecutar +schtasks \/Run /.test(l));
   assert.ok(end !== -1 && end < stop && stop < run, task.join('\n'));
   assert.match(task.find((l) => /^cerrar +el lanzador del daemon/.test(l)), /\(solo si existe C:\\Users\\ana\\.*\\Startup\\claude-light-daemon\.vbs\) +# deja el método startup/);

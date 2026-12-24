@@ -97,23 +97,46 @@ const PREVIEW = {
 
 const firstLine = (r) => (r.stderr || r.stdout || `código ${r.status}`).trim().split('\n')[0];
 
+function listProcesses(list, effects) {
+  const listed = effects.run(list.cmd, list.args);
+  if (listed.status !== 0) throw new Error(firstLine(listed));
+  return parseProcessList(listed.stdout);
+}
+
+/** Para un paso con cuts: anota en stats.cutting los lanzadores que corren antes de cortarlos. */
+function noteLauncher({ component, launcher, list }, effects, log, stats) {
+  try {
+    (stats.cutting ??= {})[component] = runningLaunchers(listProcesses(list, effects), launcher);
+  } catch (err) {
+    log(`  aviso     no se pudo ver si el lanzador del ${component} corría (${err.message})`);
+    stats.stopFailed = true;
+  }
+}
+
 /**
  * Paso 'stop': lista los procesos, elige los de este repo que son s.component y
- * los cierra; con s.launcher, primero los lanzadores que corren ese .vbs. Nunca
- * corta el plan: si algo falla, lo avisa. Anota en `stats` cuántos intentó cerrar
- * (stopped), si cerró el daemon o el widget y no solo un lanzador (programClosed) y
- * si no pudo ver o cerrar alguno (stopFailed).
+ * los cierra; con s.launcher, primero los lanzadores que corren ese .vbs (los que
+ * ya cortó un paso con cuts también cuentan como cerrados). Nunca corta el plan: si
+ * algo falla, lo avisa. Anota en `stats` cuántos cerró o intentó cerrar (stopped),
+ * si cerró el daemon o el widget y no solo un lanzador (programClosed) y si no pudo
+ * ver o cerrar alguno (stopFailed).
  * Devuelve true si intentó cerrar algo.
  */
 function stopProcesses(s, effects, log, stats) {
   const c = s.component;
   let launchers;
   let programs;
+  const seen = (s.launcher && stats.cutting?.[c]) || [];
   try {
-    const listed = effects.run(s.list.cmd, s.list.args);
-    if (listed.status !== 0) throw new Error(firstLine(listed));
-    const procs = parseProcessList(listed.stdout);
+    let procs = listProcesses(s.list, effects);
     launchers = s.launcher ? runningLaunchers(procs, s.launcher) : [];
+    if (launchers.some((t) => seen.some((x) => x.pid === t.pid))) {
+      // schtasks /End vuelve antes de que el wscript termine de morir, y cerrar uno
+      // que ya murió da error: parecería que no se pudo.
+      effects.sleep(1000);
+      procs = listProcesses(s.list, effects);
+      launchers = runningLaunchers(procs, s.launcher);
+    }
     programs = processesToStop(procs, s.repoDir).filter((t) => t.component === c);
   } catch (err) {
     const what = s.launcher ? `el lanzador o el ${c} siguen abiertos` : `el ${c} sigue abierto`;
@@ -121,7 +144,12 @@ function stopProcesses(s, effects, log, stats) {
     stats.stopFailed = true;
     return false;
   }
+  const label = (what, t) => `${what} (${t.name}, PID ${t.pid})`;
+  const cut = seen.filter((x) => !launchers.some((t) => t.pid === x.pid));
+  for (const t of cut) log(`  cerrado   ${label(`lanzador del ${c}`, t)}`);
+  stats.stopped = (stats.stopped ?? 0) + cut.length;
   if (launchers.length === 0 && programs.length === 0) {
+    if (cut.length) return true;
     const what = s.launcher ? `lanzador ni ${c}` : c;
     log(`  cerrar    no había ${what} de este repo corriendo`);
     return false;
@@ -129,7 +157,7 @@ function stopProcesses(s, effects, log, stats) {
   const stop = (targets) => {
     const kill = stopProcessesCommand(targets.map((t) => t.pid));
     const r = effects.run(kill.cmd, kill.args);
-    stats.stopped = (stats.stopped ?? 0) + targets.length;
+    stats.stopped += targets.length;
     if (r.status === 0) {
       for (const t of targets) log(`  cerrado   ${t.label}`);
       return true;
@@ -138,7 +166,6 @@ function stopProcesses(s, effects, log, stats) {
     stats.stopFailed = true;
     return false;
   };
-  const label = (what, t) => `${what} (${t.name}, PID ${t.pid})`;
   let closed = false;
   if (launchers.length) {
     closed = stop(launchers.map((t) => ({ ...t, label: label(`lanzador del ${c}`, t) })));
@@ -165,11 +192,7 @@ function stopProcesses(s, effects, log, stats) {
  */
 function launcherAlreadyRunning(s, effects, log, stats) {
   const u = s.unlessRunning;
-  const list = () => {
-    const listed = effects.run(u.list.cmd, u.list.args);
-    if (listed.status !== 0) throw new Error(firstLine(listed));
-    return runningLaunchers(parseProcessList(listed.stdout), u.launcher);
-  };
+  const list = () => runningLaunchers(listProcesses(u.list, effects), u.launcher);
   let running;
   try {
     running = list();
@@ -258,6 +281,7 @@ export function executePlan(steps, effects, log, stats = {}) {
         break;
       case 'run':
         if (s.unlessRunning && launcherAlreadyRunning(s, effects, log, stats)) break;
+        if (s.cuts) noteLauncher(s.cuts, effects, log, stats);
         if (!runStep(s).ok && s.unlessRunning) (stats.notStarted ??= []).push(s.unlessRunning.component);
         break;
       case 'stop':
