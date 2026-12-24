@@ -27,6 +27,8 @@ export default {
   icon: '../dist/icon.png',
   npmRebuild: false,
   publish: null,
+  // Lo que va dentro de los ejecutables y no trae su aviso: el runtime de Go y piezas de NSIS.
+  extraResources: [{ from: '../THIRD_PARTY_NOTICES', to: 'THIRD_PARTY_NOTICES' }],
 
   // El macro ${platform} de electron-builder es el sistema donde se compila, no el de destino.
   mac: {
