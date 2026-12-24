@@ -153,6 +153,6 @@ vuelve a pedir algo (un permiso, por ejemplo), sus herramientas cuentan otra vez
 
 - Una sesión sin eventos durante `sessionTimeoutMs` (30 min) se elimina.
 - Una sesión en `working` sin eventos durante `staleWorkingMs` (10 min) pasa a
-  `idle`. Hace falta porque **`Stop` no se dispara si interrumpes con Esc**, y
+  `idle`. Hace falta porque **`Stop` no se dispara si interrumpís con Esc**, y
   sin `Interrupt` (versiones de Claude Code anteriores a 2.1.335) la luz se quedaría azul para siempre. Los `PostToolUse` hacen de latido
   mientras la sesión trabaja de verdad.

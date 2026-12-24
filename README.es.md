@@ -3,7 +3,7 @@
 [English](README.md) · **Español**
 
 Una luz de estado para las sesiones de Claude Code. Muestra en pantalla, y si
-quieres también en hardware RGB, si una sesión está trabajando, esperando tu
+querés también en hardware RGB, si una sesión está trabajando, esperando tu
 respuesta o terminó. Funciona en macOS y Windows.
 
 <p align="center">
@@ -21,7 +21,7 @@ respuesta o terminó. Funciona en macOS y Windows.
 | `idle`    | gris tenue      | reposo |
 
 Con varias sesiones abiertas, la luz muestra la más urgente
-(`waiting > working > done > idle`), o solo las de un proyecto si se lo pides.
+(`waiting > working > done > idle`), o solo las de un proyecto si se lo pedís.
 
 > Proyecto comunitario no oficial. No está afiliado ni avalado por Anthropic.
 
@@ -80,7 +80,7 @@ docs/                contrato HTTP, hooks, hardware, arranque automático, empaq
 
 ## Requisitos
 
-Con la [app para descargar](#descargar) solo necesitas Claude Code: Node.js no
+Con la [app para descargar](#descargar) solo necesitás Claude Code: Node.js no
 hace falta. Para usarlo desde el repo:
 
 - Node.js 20 o superior para el daemon y los instaladores.
@@ -106,15 +106,15 @@ ejecutables están desde la 0.5.0.
 Cada versión de Mac está también como `.zip`, con la misma app.
 
 **Los ejecutables no están firmados** con un certificado de desarrollador, así que
-el sistema avisa la primera vez. Abre solo archivos bajados de la página de
+el sistema avisa la primera vez. Abrí solo archivos bajados de la página de
 releases.
 
 - **Windows**, «Windows protegió su PC»: **Más información → Ejecutar de todas
   formas**.
 - **macOS 14 o anterior**: clic derecho (o Control-clic) sobre la app → **Abrir**
   → **Abrir**.
-- **macOS 15 o posterior**: intenta abrir la app una vez y después ve a
-  **Configuración del Sistema → Privacidad y seguridad** y pulsa **Abrir
+- **macOS 15 o posterior**: intentá abrir la app una vez y después andá a
+  **Configuración del Sistema → Privacidad y seguridad** y pulsá **Abrir
   igualmente** (Open Anyway).
 
 Más detalles: [docs/problemas-frecuentes.md](docs/problemas-frecuentes.md#windows-protegió-su-pc).
@@ -122,7 +122,7 @@ Más detalles: [docs/problemas-frecuentes.md](docs/problemas-frecuentes.md#windo
 La app no tiene ventana principal ni ícono en el Dock o en la barra de tareas: muestra la
 luz y un ícono en la barra de menú (macOS) o en la bandeja (Windows). En el primer
 arranque pregunta **¿Conectar con Claude Code?**, con **Ahora no** y
-**Conectar**. No agrega hooks si no aceptas, y no pregunta si ya hay hooks de
+**Conectar**. No agrega hooks si no aceptás, y no pregunta si ya hay hooks de
 claude-light.
 
 También se puede hacer después desde el menú:
@@ -158,13 +158,13 @@ hook y el aviso se va. Más en
 [problemas frecuentes](docs/problemas-frecuentes.md#la-luz-queda-azul-después-de-interrumpir-con-esc).
 
 Las sesiones de Claude Code que ya estaban abiertas pueden necesitar un
-reinicio. En la Mac, mueve la app a Aplicaciones antes de activar **Abrir al
+reinicio. En la Mac, mové la app a Aplicaciones antes de activar **Abrir al
 iniciar sesión**. Dónde guarda sus datos y cómo desinstalarla:
 [docs/empaquetado.md](docs/empaquetado.md).
 
 ### Desde el repo
 
-Clona el repo (o baja el código fuente de un
+Cloná el repo (o bajá el código fuente de un
 [release](https://github.com/rapabru/claude-light/releases)) y, desde su
 carpeta:
 
@@ -175,7 +175,7 @@ npm run widget:install     # 3. una sola vez: instala Electron dentro de widget-
 npm run widget             #    y muestra la luz
 ```
 
-Abre una sesión nueva de Claude Code y manda un mensaje: la luz se pone azul.
+Abrí una sesión nueva de Claude Code y mandá un mensaje: la luz se pone azul.
 
 Para probarlo sin hooks:
 
@@ -184,7 +184,7 @@ curl http://127.0.0.1:7777/state/working
 curl http://127.0.0.1:7777/state
 ```
 
-La luz también es una página web: abre `http://127.0.0.1:7777/widget` en el navegador.
+La luz también es una página web: abrí `http://127.0.0.1:7777/widget` en el navegador.
 
 ### Hooks
 
@@ -198,7 +198,7 @@ npm run uninstall-hooks    # quita solo lo que agregó
 Opciones: `--dry-run` (muestra qué cambiaría), `--settings <ruta>` y
 `--port <n>`. El backup queda junto al archivo, como
 `settings.json.claude-light-<fecha>.bak`. Los hooks ejecutan
-`node installer/claude-light-hook.mjs`: si mueves el repo, vuelve a correr
+`node installer/claude-light-hook.mjs`: si movés el repo, volvé a correr
 `npm run install-hooks`.
 
 ## CLI
@@ -216,7 +216,7 @@ npm run cli -- test                      # idle → working → waiting → done
 ```
 
 `test` pasa por el daemon con una sesión propia (`cli-test`), así que todos los
-widgets y las luces de hardware muestran cada color. Al terminar, o si pulsas
+widgets y las luces de hardware muestran cada color. Al terminar, o si pulsás
 Ctrl+C, cierra esa sesión y deja todo como estaba. `set` usa la sesión `manual`
 salvo que pases `--session-id <id>` (y `--cwd <ruta>` para darle un proyecto);
 como cualquier sesión, desaparece tras 30 minutos sin eventos, o en el momento
@@ -323,7 +323,7 @@ Detalle de cada adaptador y qué probar con el hardware real:
 
 El daemon también puede mostrar una notificación del sistema y tocar un sonido
 cuando una sesión pasa a `waiting` o `done`, por ejemplo «mi-proyecto: necesita
-tu respuesta». Viene apagado; actívalo en `config.json`:
+tu respuesta». Viene apagado; activalo en `config.json`:
 
 ```json
 "notify": { "enabled": true, "states": ["waiting", "done"], "lang": "es", "sound": true, "banner": true, "cooldownMs": 10000 }
@@ -345,7 +345,7 @@ macOS, la primera notificación puede pedir permiso para Script Editor u
 
 ## Arranque automático
 
-Con la app para descargar, usa **Abrir al iniciar sesión** en su menú. Estos
+Con la app para descargar, usá **Abrir al iniciar sesión** en su menú. Estos
 comandos son para el repo:
 
 ```bash
@@ -362,20 +362,20 @@ defecto `none`), `--node <ruta>` y, en Windows, `--restart` (cierra lo que está
 corriendo y lanza lo nuevo ya, sin cerrar sesión). El daemon escribe `logs/daemon.log` y lo
 rota por tamaño (`--log-file`), errores incluidos; lo que falle antes de abrir
 ese log (node que no arranca, una opción mal escrita) va a
-`logs/daemon-salida.log`. El widget anota en `logs/widget.log`. Instálalo desde la carpeta donde va a quedar el repo, y
-reinstálalo si lo mueves o cambias de versión de Node. Hammerspoon y AutoHotkey
+`logs/daemon-salida.log`. El widget anota en `logs/widget.log`. Instalalo desde la carpeta donde va a quedar el repo, y
+reinstalalo si lo movés o cambiás de versión de Node. Hammerspoon y AutoHotkey
 se arrancan con su propio mecanismo.
 
 Más detalles: [docs/autostart.md](docs/autostart.md).
 
 ## Configuración
 
-Copia `config.example.json` a `config.json` y ajústalo. `config.json` no se
+Copiá `config.example.json` a `config.json` y ajustalo. `config.json` no se
 versiona, porque puede contener IPs o tokens de tu red.
 
 La app para descargar no lee el `config.json` del repo: tiene el suyo, en su
-carpeta de datos. No se crea solo y no se migra nada; parte de
-[config.example.json](config.example.json). Vuelve a abrir la app después de
+carpeta de datos. No se crea solo y no se migra nada; partí de
+[config.example.json](config.example.json). Volvé a abrir la app después de
 editarlo.
 
 | Clave | Por defecto | Qué es |
@@ -430,20 +430,20 @@ los hooks en estados: [docs/hooks-reference.md](docs/hooks-reference.md).
 ## Problemas frecuentes
 
 Los comandos de abajo son para el repo. Para la app (avisos del sistema,
-antivirus, puerto ocupado), mira
+antivirus, puerto ocupado), mirá
 [docs/problemas-frecuentes.md](docs/problemas-frecuentes.md#windows-protegió-su-pc).
 
-- **La luz queda gris.** Revisa que el daemon esté andando
+- **La luz queda gris.** Revisá que el daemon esté andando
   (`curl http://127.0.0.1:7777/health`) y que los hooks estén instalados
   (`npm run install-hooks -- --dry-run`). Las sesiones que ya estaban abiertas
   al instalar los hooks pueden necesitar un reinicio.
-- **La luz está atenuada.** El widget no llega al daemon. Levántalo con
-  `npm start` o configura el arranque automático.
-- **El puerto 7777 está ocupado.** Elige otro en `config.json` o con
-  `CLAUDE_LIGHT_PORT`, y vuelve a correr `npm run install-hooks`.
-- **No pasa nada en el hardware.** Corre el daemon en una terminal y lee el log:
-  cada adaptador dice por qué se salteó. Prueba primero con `scripts/fake-hardware.js`.
-- **Si mueves el repo**, vuelve a correr `npm run install-hooks` y, si lo usas,
+- **La luz está atenuada.** El widget no llega al daemon. Levantalo con
+  `npm start` o configurá el arranque automático.
+- **El puerto 7777 está ocupado.** Elegí otro en `config.json` o con
+  `CLAUDE_LIGHT_PORT`, y volvé a correr `npm run install-hooks`.
+- **No pasa nada en el hardware.** Corré el daemon en una terminal y leé el log:
+  cada adaptador dice por qué se salteó. Probá primero con `scripts/fake-hardware.js`.
+- **Si movés el repo**, volvé a correr `npm run install-hooks` y, si lo usás,
   `npm run install-autostart`.
 
 Más casos, con síntomas y soluciones: [docs/problemas-frecuentes.md](docs/problemas-frecuentes.md).

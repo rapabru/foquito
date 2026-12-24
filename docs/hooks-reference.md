@@ -55,7 +55,7 @@ versión vieja o si no pudo saberlo. La app lo comprueba en cada arranque y al
 conectar y, mientras se ve el aviso, también al pasar el mouse por el ícono, como
 mucho una vez por minuto; cuando se puede, lo suma sola a quien ya estaba
 conectado. Con el repo, hay que volver a correr `npm run install-hooks`. No se revisan otras instalaciones, como la que trae
-la extensión de VS Code: si usas una vieja, actualízala.
+la extensión de VS Code: si usás una vieja, actualizala.
 
 La [app empaquetada](empaquetado.md) no usa Node: ejecuta el mismo hook escrito
 en Go (`hook/`), con la ruta del ejecutable en `command`:
@@ -138,7 +138,7 @@ bloquea, pero los eventos pueden llegar fuera de orden.
 
 `Interrupt` existe desde Claude Code 2.1.335 (fila consultada el 2026-12-23). Se
 dispara cuando una interrupción termina el turno del agente principal. No corre
-mientras Claude Code se está cerrando, ni cuando interrumpes mandando los
+mientras Claude Code se está cerrando, ni cuando interrumpís mandando los
 mensajes en cola con Ctrl+Enter.
 
 ## Códigos de salida (hooks `command`)
