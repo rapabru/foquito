@@ -58,6 +58,14 @@ test('según settings.json se ofrece conectar, desconectar o las dos', () => {
   assert.deepEqual(m.calls, [['disconnect'], ['setOpenAtLogin', false]]);
 });
 
+test('si falta Interrupt, lo dice justo debajo de la línea de la conexión', () => {
+  const notice = 'Al cancelar, la luz tarda en apagarse: actualizá Claude Code a la 2.1.335 o más nueva';
+  const m = embeddedMenu({ hooks: 'connected', lacksInterrupt: true });
+  assert.equal(m.labels[m.labels.indexOf('Claude Code: conectado') + 1], notice);
+  assert.equal(m.find(notice).enabled, false);
+  assert.equal(embeddedMenu({ hooks: 'connected', lacksInterrupt: false }).find(notice), undefined);
+});
+
 test('sin empaquetar no se ofrece abrir al iniciar sesión', () => {
   assert.equal(embeddedMenu({ openAtLogin: null }).find('Abrir al iniciar sesión'), undefined);
 });
