@@ -51,8 +51,8 @@ docs/autostart.md.`,
 
 Quita todo el autoarranque de claude-light (daemon y widget, y en Windows los dos
 métodos). En Windows, además, cierra el daemon y el widget de este repo que estén
-corriendo, como hace launchd en macOS. No toca nada más y no falla si no había
-nada instalado.`,
+corriendo (primero su lanzador), como hace launchd en macOS. No toca nada más y no
+falla si no había nada instalado.`,
 };
 
 export function parseArgs(mode, argv) {
@@ -97,38 +97,67 @@ const PREVIEW = {
 
 const firstLine = (r) => (r.stderr || r.stdout || `código ${r.status}`).trim().split('\n')[0];
 
+function listProcesses(list, effects) {
+  const listed = effects.run(list.cmd, list.args);
+  if (listed.status !== 0) throw new Error(firstLine(listed));
+  return parseProcessList(listed.stdout);
+}
+
+/** Para un paso con cuts: anota en stats.cutting los lanzadores que corren antes de cortarlos. */
+function noteLauncher({ component, launcher, list }, effects, log, stats) {
+  try {
+    (stats.cutting ??= {})[component] = runningLaunchers(listProcesses(list, effects), launcher);
+  } catch (err) {
+    log(`  aviso     no se pudo ver si el lanzador del ${component} corría (${err.message})`);
+    stats.stopFailed = true;
+  }
+}
+
 /**
- * Paso 'stop': lista los procesos, elige los de este repo (solo los de
- * s.component, si viene) y los cierra; con s.launcher, primero los lanzadores que
- * corren ese .vbs. Nunca corta el plan: si algo falla, lo avisa. Anota en `stats`
- * cuántos intentó cerrar (stopped) y si no pudo ver o cerrar alguno (stopFailed).
+ * Paso 'stop': lista los procesos, elige los de este repo que son s.component y
+ * los cierra; con s.launcher, primero los lanzadores que corren ese .vbs (los que
+ * ya cortó un paso con cuts también cuentan como cerrados). Nunca corta el plan: si
+ * algo falla, lo avisa. Anota en `stats` cuántos cerró o intentó cerrar (stopped),
+ * si cerró el daemon o el widget y no solo un lanzador (programClosed) y si no pudo
+ * ver o cerrar alguno (stopFailed).
  * Devuelve true si intentó cerrar algo.
  */
 function stopProcesses(s, effects, log, stats) {
   const c = s.component;
   let launchers;
   let programs;
+  const seen = (s.launcher && stats.cutting?.[c]) || [];
   try {
-    const listed = effects.run(s.list.cmd, s.list.args);
-    if (listed.status !== 0) throw new Error(firstLine(listed));
-    const procs = parseProcessList(listed.stdout);
+    let procs = listProcesses(s.list, effects);
     launchers = s.launcher ? runningLaunchers(procs, s.launcher) : [];
-    programs = processesToStop(procs, s.repoDir).filter((t) => !c || t.component === c);
+    if (launchers.some((t) => seen.some((x) => x.pid === t.pid))) {
+      // schtasks /End vuelve antes de que el wscript termine de morir, y cerrar uno
+      // que ya murió da error: parecería que no se pudo.
+      effects.sleep(1000);
+      procs = listProcesses(s.list, effects);
+      launchers = runningLaunchers(procs, s.launcher);
+    }
+    programs = processesToStop(procs, s.repoDir).filter((t) => t.component === c);
   } catch (err) {
-    const what = !c ? 'el daemon o el widget siguen abiertos' : s.launcher ? `el lanzador o el ${c} siguen abiertos` : `el ${c} sigue abierto`;
+    const what = s.launcher ? `el lanzador o el ${c} siguen abiertos` : `el ${c} sigue abierto`;
     log(`  aviso     no se pudo ver si ${what} (${err.message})`);
     stats.stopFailed = true;
     return false;
   }
+  const label = (what, t) => `${what} (${t.name}, PID ${t.pid})`;
+  const cut = seen.filter((x) => !launchers.some((t) => t.pid === x.pid));
+  for (const t of cut) log(`  cerrado   ${label(`lanzador del ${c}`, t)}`);
+  stats.stopped = (stats.stopped ?? 0) + cut.length;
   if (launchers.length === 0 && programs.length === 0) {
-    const what = !c ? 'daemon ni widget' : s.launcher ? `lanzador ni ${c}` : c;
+    if (cut.length) return true;
+    const what = s.launcher ? `lanzador ni ${c}` : c;
     log(`  cerrar    no había ${what} de este repo corriendo`);
     return false;
   }
   const stop = (targets) => {
     const kill = stopProcessesCommand(targets.map((t) => t.pid));
     const r = effects.run(kill.cmd, kill.args);
-    stats.stopped = (stats.stopped ?? 0) + targets.length;
+    stats.stopped += targets.length;
     if (r.status === 0) {
       for (const t of targets) log(`  cerrado   ${t.label}`);
       return true;
@@ -137,20 +166,22 @@ function stopProcesses(s, effects, log, stats) {
     stats.stopFailed = true;
     return false;
   };
-  const label = (what, t) => `${what} (${t.name}, PID ${t.pid})`;
   let closed = false;
   if (launchers.length) {
-    if (!stop(launchers.map((t) => ({ ...t, label: label(`lanzador del ${c}`, t) })))) {
+    closed = stop(launchers.map((t) => ({ ...t, label: label(`lanzador del ${c}`, t) })));
+    if (!closed && !s.vbsRemoved) {
       if (programs.length) log(`  aviso     el ${c} queda como estaba: si se cerrara, su lanzador lo volvería a lanzar`);
       return true;
     }
+  }
+  if (programs.length && stop(programs.map((t) => ({ ...t, label: label(t.component, t) })))) {
+    stats.programClosed = true;
     closed = true;
   }
-  if (programs.length) closed = stop(programs.map((t) => ({ ...t, label: label(t.component, t) }))) || closed;
   // Stop-Process vuelve antes de que el proceso termine de morir. Un widget nuevo
   // que todavía encuentra el lock del viejo cede y sale con 0, y su lanzador no lo
   // reintenta: se espera un momento antes del paso que lanza.
-  if (closed && c) effects.sleep(1000);
+  if (closed) effects.sleep(1000);
   return true;
 }
 
@@ -161,11 +192,7 @@ function stopProcesses(s, effects, log, stats) {
  */
 function launcherAlreadyRunning(s, effects, log, stats) {
   const u = s.unlessRunning;
-  const list = () => {
-    const listed = effects.run(u.list.cmd, u.list.args);
-    if (listed.status !== 0) throw new Error(firstLine(listed));
-    return runningLaunchers(parseProcessList(listed.stdout), u.launcher);
-  };
+  const list = () => runningLaunchers(listProcesses(u.list, effects), u.launcher);
   let running;
   try {
     running = list();
@@ -188,8 +215,8 @@ function launcherAlreadyRunning(s, effects, log, stats) {
 
 /**
  * Ejecuta el plan. Devuelve cuántos pasos cambiaron algo; `stats` junta lo que
- * hizo el paso 'stop' y qué lanzadores no se lanzaron porque ya corrían
- * (alreadyRunning).
+ * hizo el paso 'stop', qué lanzadores no se lanzaron porque ya corrían
+ * (alreadyRunning) y cuáles no se pudieron lanzar (notStarted).
  */
 export function executePlan(steps, effects, log, stats = {}) {
   let changed = 0;
@@ -254,7 +281,8 @@ export function executePlan(steps, effects, log, stats = {}) {
         break;
       case 'run':
         if (s.unlessRunning && launcherAlreadyRunning(s, effects, log, stats)) break;
-        runStep(s);
+        if (s.cuts) noteLauncher(s.cuts, effects, log, stats);
+        if (!runStep(s).ok && s.unlessRunning) (stats.notStarted ??= []).push(s.unlessRunning.component);
         break;
       case 'stop':
         if (holds(s.onlyIf) && stopProcesses(s, effects, log, stats)) changed++;
@@ -320,7 +348,7 @@ function summary(mode, { platform, opts, repoDir, uid, stats = {} }) {
   const comps = opts.widget === 'electron' ? 'daemon y widget Electron' : 'daemon';
   if (mode === 'uninstall') {
     lines.push('Autoarranque de claude-light quitado.');
-    if (platform === 'win32' && stats.stopped) {
+    if (platform === 'win32' && stats.programClosed) {
       lines.push('Se cerró el daemon o widget de este repo que estaba corriendo (arriba, «cerrado»), aunque lo hubieras abierto a mano.');
     }
     if (platform === 'win32' && stats.stopFailed) {
@@ -337,7 +365,8 @@ function summary(mode, { platform, opts, repoDir, uid, stats = {} }) {
   } else {
     const how = (opts.method ?? 'task') === 'task' ? `tarea programada «${TASK_NAMES.daemon}»` : 'lanzador en la carpeta Inicio';
     const already = stats.alreadyRunning ?? [];
-    const when = already.length === 0 ? 'Se lanzó ahora y arranca' : 'Arranca';
+    const failed = stats.notStarted ?? [];
+    const when = already.length === 0 && failed.length === 0 ? 'Se lanzó ahora y arranca' : 'Arranca';
     lines.push(`Autoarranque instalado (${how}): ${comps}. ${when} solo en cada inicio de sesión.`);
     if (already.length) {
       const next = opts.restart ? 'No se pudo cerrar: ver el aviso de arriba.' : 'Usá --restart para relanzarlo ahora.';
@@ -345,12 +374,18 @@ function summary(mode, { platform, opts, repoDir, uid, stats = {} }) {
         `El lanzador del ${already.join(' y del ')} ya estaba corriendo: no se lanzó otro y sigue con lo de antes; lo nuevo vale desde el próximo inicio de sesión. ${next}`,
       );
     } else if (opts.restart) {
+      const [what, launched] = stats.stopFailed
+        ? ['no se pudo cerrar todo lo que corría (ver los avisos de arriba)', '; lo nuevo se lanzó igual']
+        : stats.stopped
+          ? ['se cerró lo que corría (arriba, «cerrado»)', ' y se lanzó lo nuevo']
+          : ['no había nada de este repo corriendo', '; se lanzó lo nuevo'];
+      lines.push(`Con --restart: ${what}${failed.length ? '' : launched}.`);
+    }
+    if (failed.length) {
+      const started = (opts.widget === 'electron' ? ['daemon', 'widget'] : ['daemon']).filter((c) => !already.includes(c) && !failed.includes(c));
+      const retry = failed.map((c) => `schtasks /Run /TN ${TASK_NAMES[c]}`).join(' y ');
       lines.push(
-        stats.stopFailed
-          ? 'Con --restart: no se pudo cerrar todo lo que corría (ver los avisos de arriba); lo nuevo se lanzó igual.'
-          : stats.stopped
-            ? 'Con --restart: se cerró lo que corría (arriba, «cerrado») y se lanzó lo nuevo.'
-            : 'Con --restart: no había nada de este repo corriendo; se lanzó lo nuevo.',
+        `No se pudo lanzar ahora el ${failed.join(' ni el ')} (arriba, «sin efecto»): arranca en el próximo inicio de sesión.${started.length ? ` El ${started[0]} sí se lanzó ahora.` : ''} Para reintentarlo sin cerrar sesión: ${retry}`,
       );
     }
     lines.push(

@@ -8,21 +8,25 @@
 //   { kind: 'write', path, content, encoding: 'utf8' | 'utf16le', mode? }
 //   { kind: 'remove', path }                 borra si existe
 //   { kind: 'rmdir', path }                  borra la carpeta solo si quedó vacía
-//   { kind: 'run', cmd, args, why?, onlyIf?, unlessRunning?, ignoreFailure?, quiet?, retries?, fallback?, hint? }
+//   { kind: 'run', cmd, args, why?, onlyIf?, unlessRunning?, cuts?, ignoreFailure?, quiet?, retries?, fallback?, hint? }
 //     quiet: si falla y se ignora, no lo informa (fallas esperables, como descargar
 //     algo que no estaba cargado).
+//     cuts: { component, launcher, list }: el comando corta ese lanzador; antes mira si
+//     corre, para que el paso 'stop' que sigue pueda decir que se cerró.
 //   { kind: 'spawn', cmd, args, why?, unlessRunning? }   proceso suelto, sin esperar
 //     unlessRunning (en 'spawn' y en el schtasks /Run; solo Windows):
 //     { component, launcher, list: { cmd, args }, recheck? }: no lo lanza si `list` muestra
 //     un wscript o cscript con ese .vbs (ver runningLaunchers()); si no se puede saber,
 //     avisa y lo lanza igual. recheck: se acaba de cortar ese lanzador, así que antes de
 //     darlo por vivo espera y vuelve a mirar.
-//   { kind: 'stop', repoDir, list: { cmd, args }, component?, launcher?, why?, onlyIf? }
-//     cierra el daemon y el widget de repoDir que estén corriendo (solo Windows):
-//     `list` los enumera y processesToStop() elige cuáles; si algo falla, avisa y sigue.
-//     component: solo ese ('daemon' o 'widget'); sin él, los dos.
+//   { kind: 'stop', repoDir, list: { cmd, args }, component, launcher?, vbsRemoved?, why?, onlyIf? }
+//     cierra el `component` ('daemon' o 'widget') de repoDir si está corriendo (solo
+//     Windows): `list` enumera los procesos y processesToStop() elige cuáles; si algo
+//     falla, avisa y sigue.
 //     launcher: antes cierra los wscript o cscript que corren ese .vbs (ver
 //     runningLaunchers()); si no puede, deja el programa como estaba.
+//     vbsRemoved: el plan borra ese .vbs después de los cierres, así que el lanzador
+//     ya no relanzaría nada: aunque no lo pueda cerrar, cierra el programa.
 // onlyIf: { exists: <ruta> }, { anyExists: [<ruta>, …] } o { cmd, args } (el paso
 // corre solo si sale con 0).
 
@@ -480,10 +484,10 @@ function winInstall({ components, method, restart = false, repoDir, nodePath, ho
       );
       if (restart) {
         steps.push(
-          { kind: 'run', cmd: 'schtasks', args: ['/End', '/TN', TASK_NAMES[c]], why: 'con --restart: corta el lanzador de la tarea', ignoreFailure: true, quiet: true },
+          { kind: 'run', cmd: 'schtasks', args: ['/End', '/TN', TASK_NAMES[c]], why: 'con --restart: corta el lanzador de la tarea', ignoreFailure: true, quiet: true, cuts: { component: c, launcher: paths.launcher(c), list: LIST_PROCESSES } },
           // Con IgnoreNew, /Run no hace nada mientras la tarea corre; y /End no cierra
           // el programa que lanzó, que seguiría ocupando el puerto o el widget.
-          winStop(c, { repoDir, why: 'con --restart: lo que dejó corriendo la tarea' }),
+          winStop(c, { repoDir, launcher: paths.launcher(c), why: 'con --restart: lo que dejó corriendo la tarea' }),
         );
       }
       steps.push({
@@ -520,18 +524,16 @@ function winUninstall({ repoDir, home, env }) {
   const paths = winPaths({ home, repoDir, env });
   const launchers = COMPONENTS.flatMap((c) => [paths.launcher(c), paths.startupLauncher(c)]);
   return [
-    // schtasks /End mata el wscript de la tarea; el del método startup sigue vivo y,
-    // si el programa muere con error, duerme THROTTLE_SECONDS y lo relanza solo si
-    // su .vbs sigue ahí. Por eso: cerrar y enseguida borrar los .vbs, antes de
-    // schtasks /Delete, que puede fallar y cortar el plan.
+    // schtasks /End mata el wscript de la tarea; el del método startup hay que
+    // cerrarlo acá: si no, duerme THROTTLE_SECONDS y una reinstalación enseguida lo
+    // ve corriendo y no lanza otro. Los .vbs se borran después de los dos cierres,
+    // que dependen de que exista alguno, y antes de schtasks /Delete, que puede
+    // fallar y cortar el plan.
     ...COMPONENTS.map(winEndTask),
-    {
-      kind: 'stop',
-      repoDir,
-      list: LIST_PROCESSES,
-      why: 'antes de borrar los .vbs, para que el lanzador no los vuelva a lanzar',
-      onlyIf: { anyExists: launchers },
-    },
+    ...COMPONENTS.map((c) => ({
+      ...winStop(c, { repoDir, launcher: paths.startupLauncher(c), onlyIf: { anyExists: launchers }, why: 'antes de borrar los .vbs, y primero el lanzador, para que no lo vuelva a lanzar' }),
+      vbsRemoved: true,
+    })),
     ...launchers.map((p) => ({ kind: 'remove', path: p })),
     ...COMPONENTS.flatMap((c) => [winDeleteTask(c), { kind: 'remove', path: paths.taskXml(c) }]),
     ...winRemoveOwnDirs(paths),
@@ -720,6 +722,13 @@ export function describePlan(steps, { showContent = true } = {}) {
             `    cuáles:       wscript.exe o cscript.exe con ${u.launcher} en su línea de comandos`,
           );
         }
+        if (s.cuts) {
+          out.push(
+            `comprobar       si corre el lanzador del ${s.cuts.component}   # antes de cortarlo, para poder decir si se cerró`,
+            `    buscar:       ${formatCommand(s.cuts.list.cmd, s.cuts.list.args)}`,
+            `    cuáles:       wscript.exe o cscript.exe con ${s.cuts.launcher} en su línea de comandos`,
+          );
+        }
         const tail = [s.why, s.unlessRunning ? 'si no corría ya' : '', s.ignoreFailure ? 'si falla, sigue' : ''].filter(Boolean).join('; ');
         out.push(`${s.kind === 'run' ? 'ejecutar' : 'lanzar  '}        ${formatCommand(s.cmd, s.args)}${formatCondition(s.onlyIf)}${tail ? `   # ${tail}` : ''}`);
         if (s.fallback) out.push(`    si falla:     ${formatCommand(s.fallback.cmd, s.fallback.args)}${formatCondition(s.fallback.onlyIf)}`);
@@ -733,13 +742,7 @@ export function describePlan(steps, { showContent = true } = {}) {
         };
         const why = s.why ? `   # ${s.why}; si falla, sigue` : '';
         const c = s.component;
-        if (!c) {
-          out.push(
-            `cerrar          daemon y widget de este repo que estén corriendo${formatCondition(s.onlyIf)}${why}`,
-            `    buscar:       ${formatCommand(s.list.cmd, s.list.args)}`,
-            `    cuáles:       ${programs.daemon} y ${programs.widget} en su línea de comandos`,
-          );
-        } else if (s.launcher) {
+        if (s.launcher) {
           out.push(
             `cerrar          el lanzador del ${c} y después el ${c} de este repo, si están corriendo${formatCondition(s.onlyIf)}${why}`,
             `    buscar:       ${formatCommand(s.list.cmd, s.list.args)}`,

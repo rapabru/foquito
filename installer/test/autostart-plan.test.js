@@ -303,27 +303,24 @@ test('comandos de PowerShell: sin shell, un solo argumento sin comillas dobles y
 
 const WIN_PLAN = { platform: 'win32', repoDir: WIN_REPO, nodePath: WIN_NODE, home: 'C:\\Users\\Ana Pérez', env: WIN_ENV };
 
-test('desinstalar en Windows: cierra después de schtasks /End y antes de borrar los .vbs de los dos métodos', () => {
+test('desinstalar en Windows: cierra después de schtasks /End, primero el lanzador, y antes de borrar los .vbs de los dos métodos', () => {
   const steps = buildUninstallPlan(WIN_PLAN);
   const stops = steps.filter((s) => s.kind === 'stop');
-  assert.equal(stops.length, 1);
-  const stop = steps.indexOf(stops[0]);
-  assert.equal(stops[0].repoDir, WIN_REPO);
-  assert.deepEqual(stops[0].list, { cmd: POWERSHELL, args: ['-NoProfile', '-NonInteractive', '-Command', LIST_PROCESSES_SCRIPT] });
-
-  const vbs = steps.map((s, i) => [s, i]).filter(([s]) => s.kind === 'remove' && s.path.endsWith('.vbs'));
-  const vbsPaths = vbs.map(([s]) => s.path);
-  for (const c of ['daemon', 'widget']) {
-    assert.ok(vbsPaths.includes(`C:\\Users\\Ana Pérez\\AppData\\Local\\claude-light\\autostart\\${c}.vbs`), `método task: ${c}`);
-    assert.ok(vbsPaths.some((p) => p.endsWith(`\\Startup\\claude-light-${c}.vbs`)), `método startup: ${c}`);
-  }
-  for (const [, i] of vbs) assert.ok(stop < i, 'el cierre va antes de borrar cada .vbs');
-
+  assert.deepEqual(stops.map((s) => s.component), ['daemon', 'widget']);
   const at = (verb) => steps.map((s, i) => [s, i]).filter(([s]) => s.kind === 'run' && s.args[0] === verb).map(([, i]) => i);
+  const vbs = steps.filter((s) => s.kind === 'remove' && s.path.endsWith('.vbs'));
+  assert.equal(vbs.length, 4);
   assert.equal(at('/End').length, 2);
-  for (const i of at('/End')) assert.ok(i < stop, 'schtasks /End va antes');
-  for (const i of at('/Delete')) assert.ok(i > Math.max(...vbs.map(([, j]) => j)), 'los .vbs se borran antes de schtasks /Delete');
-  assert.deepEqual(stops[0].onlyIf, { anyExists: vbsPaths });
+  for (const s of stops) {
+    const stop = steps.indexOf(s);
+    assert.equal(s.repoDir, WIN_REPO);
+    assert.deepEqual(s.list, { cmd: POWERSHELL, args: ['-NoProfile', '-NonInteractive', '-Command', LIST_PROCESSES_SCRIPT] });
+    assert.ok(s.launcher.endsWith(`\\Startup\\claude-light-${s.component}.vbs`), 'el de la tarea lo corta /End');
+    for (const v of vbs) assert.ok(stop < steps.indexOf(v), 'los dos cierres van antes de borrar cualquier .vbs');
+    for (const i of at('/End')) assert.ok(i < stop, 'schtasks /End va antes');
+    assert.deepEqual(s.onlyIf, { anyExists: vbs.map((v) => v.path) });
+  }
+  for (const i of at('/Delete')) assert.ok(i > steps.indexOf(vbs.at(-1)), 'los .vbs se borran antes de schtasks /Delete');
 });
 
 test('sin --restart, instalar solo cierra lo del otro método (y solo si está), y en macOS nunca', () => {
@@ -347,8 +344,9 @@ test('sin --restart, instalar solo cierra lo del otro método (y solo si está),
 
 test('describePlan muestra el cierre: qué busca, cuáles cierra y con qué', () => {
   const text = describePlan(buildUninstallPlan(WIN_PLAN)).join('\n');
-  assert.match(text, /^cerrar +daemon y widget de este repo que estén corriendo \(solo si existe alguno de los lanzadores \.vbs\)/m);
-  assert.ok(text.includes(`node.exe con ${WIN_REPO}\\daemon\\index.js y electron.exe con ${WIN_REPO}\\widget-electron`));
+  assert.match(text, /^cerrar +el lanzador del daemon y después el daemon de este repo, si están corriendo \(solo si existe alguno de los lanzadores \.vbs\) +# antes de borrar los \.vbs/m);
+  assert.ok(text.includes(`node.exe con ${WIN_REPO}\\daemon\\index.js en su línea`));
+  assert.ok(text.includes(`electron.exe con ${WIN_REPO}\\widget-electron en su línea`));
   assert.match(text, /buscar: +powershell\.exe -NoProfile -NonInteractive -Command "\$ErrorActionPreference/);
   assert.match(text, /cerrar con: +powershell\.exe -NoProfile -NonInteractive -Command "Stop-Process -Force -Id <PID>,…"/);
   assert.ok(text.indexOf('cerrar ') < text.indexOf('daemon.vbs (si existe)'));
@@ -491,7 +489,7 @@ test('Windows real: la lista de PowerShell encuentra el wscript que corre un .vb
     const all = parseProcessList(listed.stdout);
     assert.deepEqual(runningLaunchers(all, vbs).map((p) => p.pid), [child.pid]);
     assert.deepEqual(runningLaunchers(all, path.join(dir, 'claude-light-widget.vbs')), []);
-    assert.deepEqual(processesToStop(all, root), [], 'el cierre al desinstalar no toca los wscript');
+    assert.deepEqual(processesToStop(all, root), [], 'processesToStop no toca los wscript');
   } finally {
     if (child.pid && child.exitCode === null && child.signalCode === null) {
       child.kill();
@@ -536,11 +534,12 @@ test('--restart con el método startup: cierra el lanzador y el programa de cada
 test('--restart con el método tarea: /Create, /End, cerrar el programa y /Run', () => {
   const steps = buildInstallPlan({ ...ANA_PLAN, method: 'task', widget: 'electron', restart: true });
   for (const c of ['daemon', 'widget']) {
-    assert.deepEqual(kinds(steps, c), ['stop+lanzador?', 'run /Create', 'run /End', 'stop', 'run /Run'], c);
+    assert.deepEqual(kinds(steps, c), ['stop+lanzador?', 'run /Create', 'run /End', 'stop+lanzador', 'run /Run'], c);
     const stop = steps.find((s) => s.kind === 'stop' && s.component === c && !s.onlyIf);
-    assert.equal(stop.launcher, undefined, 'el lanzador de la tarea lo corta schtasks /End');
+    assert.equal(stop.launcher, `${ANA_OWN}\\${c}.vbs`, 'si schtasks /End no cortó el lanzador, no cierra el programa sin cerrarlo antes');
     const end = steps.find((s) => s.kind === 'run' && s.args[0] === '/End' && s.args.includes(`claude-light-${c}`));
     assert.ok(end.ignoreFailure, '/End falla si la tarea no corría');
+    assert.equal(end.cuts.launcher, stop.launcher);
   }
   assert.deepEqual(kinds(buildInstallPlan({ ...ANA_PLAN, method: 'task', widget: 'electron' }), 'daemon'), ['stop+lanzador?', 'run /Create', 'run /Run']);
 });
@@ -604,7 +603,7 @@ test('describePlan muestra con --restart el cierre (lanzador primero) antes de l
 
   const task = describePlan(buildInstallPlan({ ...ANA_PLAN, method: 'task', widget: 'none', restart: true }));
   const end = task.findIndex((l) => /^ejecutar +schtasks \/End \/TN claude-light-daemon +# con --restart/.test(l));
-  const stop = task.findIndex((l) => /^cerrar +el daemon de este repo, si está corriendo +# con --restart/.test(l));
+  const stop = task.findIndex((l) => /^cerrar +el lanzador del daemon y después el daemon de este repo, si están corriendo +# con --restart/.test(l));
   const run = task.findIndex((l) => /^ejecutar +schtasks \/Run /.test(l));
   assert.ok(end !== -1 && end < stop && stop < run, task.join('\n'));
   assert.match(task.find((l) => /^cerrar +el lanzador del daemon/.test(l)), /\(solo si existe C:\\Users\\ana\\.*\\Startup\\claude-light-daemon\.vbs\) +# deja el método startup/);
