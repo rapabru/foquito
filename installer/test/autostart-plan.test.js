@@ -313,13 +313,12 @@ test('desinstalar en Windows: cierra después de schtasks /End, primero el lanza
   assert.equal(at('/End').length, 2);
   for (const s of stops) {
     const stop = steps.indexOf(s);
-    const own = `C:\\Users\\Ana Pérez\\AppData\\Local\\claude-light\\autostart\\${s.component}.vbs`;
     assert.equal(s.repoDir, WIN_REPO);
     assert.deepEqual(s.list, { cmd: POWERSHELL, args: ['-NoProfile', '-NonInteractive', '-Command', LIST_PROCESSES_SCRIPT] });
     assert.ok(s.launcher.endsWith(`\\Startup\\claude-light-${s.component}.vbs`), 'el de la tarea lo corta /End');
-    assert.deepEqual(steps.slice(stop + 1, stop + 3), [{ kind: 'remove', path: own }, { kind: 'remove', path: s.launcher }]);
+    for (const v of vbs) assert.ok(stop < steps.indexOf(v), 'los dos cierres van antes de borrar cualquier .vbs');
     for (const i of at('/End')) assert.ok(i < stop, 'schtasks /End va antes');
-    assert.equal(s.onlyIf, undefined, 'también cierra lo abierto a mano, sin nada instalado');
+    assert.deepEqual(s.onlyIf, { anyExists: vbs.map((v) => v.path) });
   }
   for (const i of at('/Delete')) assert.ok(i > steps.indexOf(vbs.at(-1)), 'los .vbs se borran antes de schtasks /Delete');
 });
@@ -345,7 +344,7 @@ test('sin --restart, instalar solo cierra lo del otro método (y solo si está),
 
 test('describePlan muestra el cierre: qué busca, cuáles cierra y con qué', () => {
   const text = describePlan(buildUninstallPlan(WIN_PLAN)).join('\n');
-  assert.match(text, /^cerrar +el lanzador del daemon y después el daemon de este repo, si están corriendo +# antes de borrar los \.vbs/m);
+  assert.match(text, /^cerrar +el lanzador del daemon y después el daemon de este repo, si están corriendo \(solo si existe alguno de los lanzadores \.vbs\) +# antes de borrar los \.vbs/m);
   assert.ok(text.includes(`node.exe con ${WIN_REPO}\\daemon\\index.js en su línea`));
   assert.ok(text.includes(`electron.exe con ${WIN_REPO}\\widget-electron en su línea`));
   assert.match(text, /buscar: +powershell\.exe -NoProfile -NonInteractive -Command "\$ErrorActionPreference/);

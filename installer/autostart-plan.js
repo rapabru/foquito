@@ -25,8 +25,8 @@
 //     falla, avisa y sigue.
 //     launcher: antes cierra los wscript o cscript que corren ese .vbs (ver
 //     runningLaunchers()); si no puede, deja el programa como estaba.
-//     vbsRemoved: enseguida se borra el .vbs, así que ese lanzador ya no relanzaría
-//     nada: aunque no lo pueda cerrar, cierra el programa.
+//     vbsRemoved: el plan borra ese .vbs después de los cierres, así que el lanzador
+//     ya no relanzaría nada: aunque no lo pueda cerrar, cierra el programa.
 // onlyIf: { exists: <ruta> }, { anyExists: [<ruta>, …] } o { cmd, args } (el paso
 // corre solo si sale con 0).
 
@@ -522,21 +522,19 @@ function winInstall({ components, method, restart = false, repoDir, nodePath, ho
 
 function winUninstall({ repoDir, home, env }) {
   const paths = winPaths({ home, repoDir, env });
+  const launchers = COMPONENTS.flatMap((c) => [paths.launcher(c), paths.startupLauncher(c)]);
   return [
     // schtasks /End mata el wscript de la tarea; el del método startup hay que
     // cerrarlo acá: si no, duerme THROTTLE_SECONDS y una reinstalación enseguida lo
-    // ve corriendo y no lanza otro. Sin condición: cierra también lo abierto a mano y
-    // un lanzador que quedó vivo después de borrarse su .vbs. Los .vbs se borran
-    // apenas se cierra, antes de schtasks /Delete, que puede fallar y cortar el plan.
+    // ve corriendo y no lanza otro. Los .vbs se borran después de los dos cierres,
+    // que dependen de que exista alguno, y antes de schtasks /Delete, que puede
+    // fallar y cortar el plan.
     ...COMPONENTS.map(winEndTask),
-    ...COMPONENTS.flatMap((c) => [
-      {
-        ...winStop(c, { repoDir, launcher: paths.startupLauncher(c), why: 'antes de borrar los .vbs, y primero el lanzador, para que no lo vuelva a lanzar' }),
-        vbsRemoved: true,
-      },
-      { kind: 'remove', path: paths.launcher(c) },
-      { kind: 'remove', path: paths.startupLauncher(c) },
-    ]),
+    ...COMPONENTS.map((c) => ({
+      ...winStop(c, { repoDir, launcher: paths.startupLauncher(c), onlyIf: { anyExists: launchers }, why: 'antes de borrar los .vbs, y primero el lanzador, para que no lo vuelva a lanzar' }),
+      vbsRemoved: true,
+    })),
+    ...launchers.map((p) => ({ kind: 'remove', path: p })),
     ...COMPONENTS.flatMap((c) => [winDeleteTask(c), { kind: 'remove', path: paths.taskXml(c) }]),
     ...winRemoveOwnDirs(paths),
   ];

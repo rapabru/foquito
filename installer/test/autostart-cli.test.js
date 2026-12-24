@@ -425,7 +425,7 @@ for (const method of ['task', 'startup']) {
     const removals = sys.calls.map((c, i) => [c, i]).filter(([c]) => isVbsRemoval(c));
     assert.equal(removals.length, 2);
     assert.ok(list !== -1 && list < sys.calls.indexOf(stops[0]));
-    for (const [n, [, i]] of removals.entries()) assert.ok(sys.calls.indexOf(stops[n]) < i, 'se cierra antes de borrar el .vbs');
+    for (const [, i] of removals) assert.ok(sys.calls.indexOf(stops.at(-1)) < i, 'se cierran los dos antes de borrar los .vbs');
     if (method === 'task') {
       const end = sys.calls.findLastIndex((c) => c[2] === '/End');
       assert.ok(end !== -1 && end < list, 'schtasks /End va primero');
@@ -473,17 +473,12 @@ test('Windows: si PowerShell falla, avisa y la desinstalación sigue', () => {
   assert.doesNotMatch(broken.out.join('\n'), /Se cerró el daemon/, 'no dice que cerró lo que no pudo');
 });
 
-test('Windows: sin autoarranque instalado cierra igual lo abierto a mano y un lanzador que quedó sin su .vbs', () => {
-  const sys = fakeSystem({ processes: [...RUNNING, wscriptProc(700, STARTUP_VBS('daemon'))] });
+test('Windows: sin autoarranque instalado no cierra nada, aunque el daemon esté abierto', () => {
+  const sys = fakeSystem({ processes: RUNNING });
   assert.equal(run('uninstall', [], deps(WIN, sys)), 0);
-  assert.deepEqual([...sys.procs.keys()].sort(), [5013, 6000, 6001, 6002]);
-  assert.deepEqual(sys.calls.filter(isStop).map(stopIds), ['700', '4120', '5012']);
-  assert.match(sys.out.join('\n'), /aunque lo hubieras abierto a mano/);
-
-  const failing = fakeSystem({ processes: RUNNING, failCommands: [(cmd) => cmd === 'powershell.exe'] });
-  assert.equal(run('uninstall', [], deps(WIN, failing)), 0);
-  assert.doesNotMatch(failing.out.join('\n'), /Nada que hacer/);
-  assert.match(failing.out.at(-1), /No se pudo comprobar/);
+  assert.ok(!sys.calls.some((c) => c[1] === 'powershell.exe'));
+  assert.equal(sys.procs.size, RUNNING.length);
+  assert.match(sys.out.at(-1), /Nada que hacer/);
 });
 
 test('macOS: desinstalar no usa PowerShell', () => {

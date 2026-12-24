@@ -52,7 +52,7 @@ docs/autostart.md.`,
 Quita todo el autoarranque de claude-light (daemon y widget, y en Windows los dos
 métodos). En Windows, además, cierra el daemon y el widget de este repo que estén
 corriendo (primero su lanzador), como hace launchd en macOS. No toca nada más y no
-falla si no había nada instalado (igual cierra lo que esté abierto).`,
+falla si no había nada instalado.`,
 };
 
 export function parseArgs(mode, argv) {
@@ -343,8 +343,6 @@ export function nodeWarning(nodePath, { platform, env, exists, suggest = true })
   return lines;
 }
 
-const UNVERIFIED_STOP = 'No se pudo comprobar que el daemon y el widget quedaran cerrados: ver «Cerrar el daemon que quedó corriendo» en docs/autostart.md.';
-
 function summary(mode, { platform, opts, repoDir, uid, stats = {} }) {
   const lines = [];
   const comps = opts.widget === 'electron' ? 'daemon y widget Electron' : 'daemon';
@@ -354,7 +352,7 @@ function summary(mode, { platform, opts, repoDir, uid, stats = {} }) {
       lines.push('Se cerró el daemon o widget de este repo que estaba corriendo (arriba, «cerrado»), aunque lo hubieras abierto a mano.');
     }
     if (platform === 'win32' && stats.stopFailed) {
-      lines.push(UNVERIFIED_STOP);
+      lines.push('No se pudo comprobar que el daemon y el widget quedaran cerrados: ver «Cerrar el daemon que quedó corriendo» en docs/autostart.md.');
     }
     return lines;
   }
@@ -488,8 +486,7 @@ export function run(mode, argv, deps = {}) {
     const stats = {};
     const changed = executePlan(steps, effects, log, stats);
     if (mode === 'uninstall' && changed === 0) {
-      log(`No había autoarranque de claude-light instalado.${stats.stopFailed ? '' : ' Nada que hacer.'}`);
-      if (stats.stopFailed) log(UNVERIFIED_STOP);
+      log('No había autoarranque de claude-light instalado. Nada que hacer.');
       return 0;
     }
     for (const line of summary(mode, { platform, opts, repoDir: ctx.repoDir, uid: ctx.uid, stats })) log(line);
