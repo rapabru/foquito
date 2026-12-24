@@ -90,7 +90,11 @@ Hoja de ruta por fases. Los cambios de cada versión están en
 - [x] El daemon apaga la luz al cancelar un pedido (evento `Interrupt`), probado con una sesión real
 - [x] El hook `Interrupt` se instala solo si se detecta Claude Code 2.1.335 o más nuevo; la app lo suma a quien ya estaba conectado
 - [x] La bandeja avisa cuando cancelar no apaga la luz enseguida, porque falta ese hook
-- [x] El hook en Node no usa el proxy de `NODE_USE_ENV_PROXY`
+- [x] El hook en Node no usa el proxy de `NODE_USE_ENV_PROXY`; el CLI, el widget y la app, tampoco
+- [x] El aviso de la bandeja dice la causa y vuelve a consultar la versión sin reabrir la app
+- [ ] Probar en Windows las dos líneas anteriores
 - [x] CI con Node 20, 22, 24 y 26
+- [x] Para publicar el repo: `THIRD_PARTY_NOTICES` en los ejecutables, `SECURITY.md` y acciones fijadas por SHA
+- [ ] Al publicar el repo: activar el reporte privado de vulnerabilidades, que es adonde manda `SECURITY.md`
 - [ ] Probar a mano en Windows: SmartScreen, el menú de la bandeja y «Abrir al iniciar sesión»
 - [ ] Probar a mano en macOS: abrir el dmg bajado (Gatekeeper), «Abrir al iniciar sesión», cerrar sesión con la app abierta, y la app x64 en una Intel
