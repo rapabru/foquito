@@ -79,6 +79,16 @@ export function hooksStatus({ settingsFile, exe, port, interrupt }) {
   }
 }
 
+/**
+ * Si los hooks están conectados sin Interrupt porque no se puede agregar. Con `interrupt: null`
+ * (la versión de Claude Code todavía se está consultando) es false.
+ */
+export function lacksInterrupt(hooks) {
+  if (hooks.interrupt !== false || hooksStatus(hooks) !== 'connected') return false;
+  // Conectado si no se pide Interrupt y a medias si se pide: es lo único que falta.
+  return hooksStatus({ ...hooks, interrupt: true }) === 'partial';
+}
+
 /** Devuelve lo que dice `copyHook`. Si settings.json no se entiende, lanza un error y no toca nada. */
 export function connectHooks({ settingsFile, source, exe, port, interrupt }) {
   const { exists, settings } = readSettings(settingsFile);

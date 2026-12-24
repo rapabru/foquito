@@ -99,6 +99,8 @@ const HOOKS_LABELS = {
   unreadable: 'Claude Code: no pude leer settings.json',
 };
 
+const INTERRUPT_NOTE = 'Al cancelar, la luz tarda en apagarse: actualizá Claude Code a la 2.1.335 o más nueva';
+
 /** Avisos sobre el daemon de adentro, para poner debajo de la línea de estado. */
 export function daemonNotes({ mode, port, error, lost, configError }) {
   const notes = [];
@@ -116,8 +118,9 @@ export function daemonNotes({ mode, port, error, lost, configError }) {
 }
 
 /** Opciones que solo tiene la app con el daemon adentro. */
-export function appItems({ mode, hooks, openAtLogin }, act) {
+export function appItems({ mode, hooks, lacksInterrupt, openAtLogin }, act) {
   const items = [{ label: HOOKS_LABELS[hooks], enabled: false }];
+  if (lacksInterrupt) items.push({ label: INTERRUPT_NOTE, enabled: false });
   if (hooks !== 'connected') {
     // Sin daemon, los hooks le mandarían los eventos a quien tenga el puerto.
     const enabled = mode === 'own' || mode === 'external';
@@ -142,8 +145,9 @@ export function appItems({ mode, hooks, openAtLogin }, act) {
  * `ctx`: { online, snapshot (sin filtrar), view (filtrado), prefs, displays: [{id, label}], version,
  *          configColors, swatch?, embedded? }.
  * `act`: { set(patch), quit(), pickColor?(state) }.
- * `embedded`, solo con el daemon adentro: { mode, port, error?, lost, configError, hooks, openAtLogin
- * (null = no se ofrece) }; `act` lleva además connect(), disconnect(), setOpenAtLogin(bool) y openDataDir().
+ * `embedded`, solo con el daemon adentro: { mode, port, error?, lost, configError, hooks, lacksInterrupt,
+ * openAtLogin (null = no se ofrece) }; `act` lleva además connect(), disconnect(), setOpenAtLogin(bool) y
+ * openDataDir().
  */
 export function buildMenuTemplate(ctx, act) {
   const { prefs, displays = [] } = ctx;

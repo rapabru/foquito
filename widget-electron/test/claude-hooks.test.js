@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { hookPaths, copyHook, hooksStatus, connectHooks, disconnectHooks, syncHooks } from '../lib/claude-hooks.js';
+import { hookPaths, copyHook, hooksStatus, lacksInterrupt, connectHooks, disconnectHooks, syncHooks } from '../lib/claude-hooks.js';
 import { addHooks, EVENTS } from '../../installer/settings-hooks.js';
 
 const FOREIGN = { hooks: { Stop: [{ hooks: [{ type: 'command', command: 'otro' }] }] }, model: 'x' };
@@ -174,4 +174,45 @@ test('syncHooks: si falta otro hook, tampoco agrega Interrupt', (t) => {
   writeFileSync(h.settingsFile, JSON.stringify(settings));
   assert.equal(syncHooks(h).updated, false);
   assert.deepEqual(h.read(), settings);
+});
+
+test('lacksInterrupt: conectado sin Interrupt, y solo cuando ya se sabe que no se puede agregar', (t) => {
+  const h = setup(t, { settings: FOREIGN });
+  connectHooks({ ...h, interrupt: null });
+  assert.equal(Object.keys(h.read().hooks).length, 9);
+  assert.equal(lacksInterrupt({ ...h, interrupt: false }), true);
+
+  const pending = { ...h, interrupt: null };
+  assert.equal(lacksInterrupt(pending), false);
+  assert.equal(hooksStatus(pending), 'connected');
+  assert.equal(syncHooks(pending).updated, false);
+
+  assert.equal(syncHooks(h).updated, true, 'de 9 a 10 hooks cuando se sabe que se puede');
+  assert.equal(lacksInterrupt(h), false);
+});
+
+test('lacksInterrupt: cuenta el Interrupt de esta app, no uno ajeno', (t) => {
+  const h = setup(t, { settings: { hooks: { Interrupt: FOREIGN.hooks.Stop } } });
+  connectHooks({ ...h, interrupt: false });
+  assert.equal(lacksInterrupt({ ...h, interrupt: false }), true);
+  connectHooks(h);
+  assert.equal(lacksInterrupt({ ...h, interrupt: false }), false);
+});
+
+test('lacksInterrupt: sin conectar, a medias, de otra instalación o ilegible, no', (t) => {
+  const h = { ...setup(t), interrupt: false };
+  const check = (status) => {
+    assert.equal(hooksStatus(h), status);
+    assert.equal(lacksInterrupt(h), false, status);
+  };
+  check('disconnected');
+  connectHooks(h);
+  const settings = h.read();
+  delete settings.hooks.Stop;
+  writeFileSync(h.settingsFile, JSON.stringify(settings));
+  check('partial');
+  writeFileSync(h.settingsFile, JSON.stringify(addHooks({}, { exe: '/Users/ana/otra/claude-light-hook' }).settings));
+  check('other');
+  writeFileSync(h.settingsFile, '{ roto');
+  check('unreadable');
 });
