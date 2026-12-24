@@ -41,7 +41,8 @@ function askVersion(file) {
     execFile(
       shell ? `"${file}"` : file,
       ['--version'],
-      { env, shell, timeout: TIMEOUT_MS, windowsHide: true },
+      // SIGKILL: con uno que ignore SIGTERM, la consulta no terminaría nunca.
+      { env, shell, timeout: TIMEOUT_MS, killSignal: 'SIGKILL', windowsHide: true },
       (err, stdout) => resolve(err ? null : parseVersion(stdout)),
     ).stdin?.end();
   });
@@ -53,11 +54,20 @@ function atLeast(version, min) {
 }
 
 /**
+ * 'yes' si se puede agregar el hook Interrupt, 'old' si hay alguna versión vieja, o 'unknown'
+ * si no se encontró ninguna o alguna no contestó.
+ */
+export async function interruptSupport({ files = findClaude(), ask = askVersion } = {}) {
+  const versions = await Promise.all(files.map(ask));
+  if (versions.some((v) => v !== null && !atLeast(v, INTERRUPT_SINCE))) return 'old';
+  return versions.length > 0 && !versions.includes(null) ? 'yes' : 'unknown';
+}
+
+/**
  * Si se puede agregar el hook Interrupt. Las versiones anteriores a 2.1.101 ignoran todo
  * settings.json cuando tiene un evento que no conocen, y todas las instalaciones leen el mismo
  * archivo: alcanza con una vieja, o con una que no se pueda consultar, para que sea false.
  */
-export async function supportsInterrupt({ files = findClaude(), ask = askVersion } = {}) {
-  const versions = await Promise.all(files.map(ask));
-  return versions.length > 0 && versions.every((v) => v !== null && atLeast(v, INTERRUPT_SINCE));
+export async function supportsInterrupt(options) {
+  return (await interruptSupport(options)) === 'yes';
 }
