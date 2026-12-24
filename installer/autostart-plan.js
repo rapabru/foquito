@@ -422,7 +422,8 @@ function winStop(c, { repoDir, launcher, why, onlyIf }) {
 /**
  * Pasos para dejar el método que no se pidió. Si el componente se va a lanzar con
  * el otro método, primero cierra lo que corre con este, para que no convivan dos
- * lanzadores.
+ * lanzadores. También atiende el componente que no se pidió (wanted false): quita
+ * su tarea y su .vbs de Inicio y, si estaba instalado, cierra lo que corre.
  */
 function winLeaveMethod(c, { method, wanted, paths, repoDir }) {
   if (!wanted) {
