@@ -43,7 +43,7 @@ misma.
 
 | Archivo | Qué es |
 |---------|--------|
-| `config.json` | configuración del daemon. No se crea solo: parte de [config.example.json](../config.example.json) |
+| `config.json` | configuración del daemon. No se crea solo: partí de [config.example.json](../config.example.json) |
 | `prefs.json` | lo que elegís en el menú (esquina, tamaño, colores…) |
 | `logs/daemon.log` | el log |
 | `bin/claude-light-hook` (`.exe` en Windows) | la copia del hook que ejecuta Claude Code |
