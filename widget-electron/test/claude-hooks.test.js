@@ -4,6 +4,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, s
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { hookPaths, copyHook, hooksStatus, lacksInterrupt, connectHooks, disconnectHooks, syncHooks } from '../lib/claude-hooks.js';
+import { createInterruptCheck } from '../lib/interrupt-check.js';
 import { addHooks, EVENTS } from '../../installer/settings-hooks.js';
 
 const FOREIGN = { hooks: { Stop: [{ hooks: [{ type: 'command', command: 'otro' }] }] }, model: 'x' };
@@ -215,4 +216,20 @@ test('lacksInterrupt: sin conectar, a medias, de otra instalación o ilegible, n
   check('other');
   writeFileSync(h.settingsFile, '{ roto');
   check('unreadable');
+});
+
+test('desconectar mientras se consulta la versión no repone los hooks', async (t) => {
+  const h = setup(t, { settings: FOREIGN });
+  connectHooks({ ...h, interrupt: false });
+  let answer;
+  const check = createInterruptCheck({
+    query: () => new Promise((resolve) => (answer = resolve)),
+    onChange: () => syncHooks(h),
+  });
+  const done = check.run(() => connectHooks(h));
+  check.cancelPending();
+  disconnectHooks(h);
+  answer('yes');
+  await done;
+  assert.deepEqual(h.read(), FOREIGN);
 });
