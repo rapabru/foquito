@@ -8,14 +8,30 @@ All notable changes to this project are listed here. The format follows
 
 ### Added
 - The app's tray menu now says when cancelling will not turn the light off right
-  away: it is connected to Claude Code but without the `Interrupt` hook, because
-  no Claude Code 2.1.335 or later was found, or an older one is installed too.
-  The note is not shown while the version is still being checked.
+  away because it is connected to Claude Code without the `Interrupt` hook, with
+  one note for an older Claude Code and another when it found no `claude` or one
+  did not answer. The note is not shown until the first check ends. While it
+  shows, hovering the tray icon checks again, at most once a minute, so there is
+  no need to reopen the app after updating.
+- The packaged apps include a `THIRD_PARTY_NOTICES` file with the license notices
+  of the Go runtime in the hook and of the Windows installer components.
+- A security policy (`SECURITY.md`): report vulnerabilities privately through
+  GitHub.
 
 ### Changed
 - CI also runs the tests on Node 24 and 26.
+- The GitHub Actions used by CI and releases are pinned to commit SHAs.
+- The documentation in Spanish now uses `vos` (Rioplatense Spanish).
 
 ### Fixed
+- The CLI, the widget and the app no longer talk to the local daemon through an
+  HTTP proxy when Node's built-in proxy support is on (`NODE_USE_ENV_PROXY=1` or
+  `--use-env-proxy` with `HTTP_PROXY`, Node 22.21 / 24.5 or later): the CLI and
+  the widget could not reach the daemon.
+- A `claude` that does not answer and ignores SIGTERM no longer keeps the version
+  check waiting for more than 5 s.
+- Disconnecting or quitting the app while it checks the version no longer lets a
+  pending connection write `settings.json` afterwards.
 - The Node event hook no longer sends the event to an HTTP proxy when Node's
   built-in proxy support is on (`NODE_USE_ENV_PROXY=1` or `--use-env-proxy` with
   `HTTP_PROXY`, Node 22.21 / 24.5 or later): the text of your prompts was
