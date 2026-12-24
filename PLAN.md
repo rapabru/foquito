@@ -65,6 +65,8 @@ Hoja de ruta por fases. Los cambios de cada versión están en
 - [x] Tests con `node:test` (105 en total; plist validado con `plutil -lint`)
 - [ ] Prueba real en macOS (instalar, reiniciar sesión, desinstalar) y en Windows: lista en `docs/autostart.md`
 - [x] En Windows, reinstalar sin el widget también lo cierra, y el resumen no dice que lanzó una tarea que ya corría
+- [x] Probar en Windows lo de la línea anterior (2026-12-23)
+- [x] En Windows, desinstalar cierra también el lanzador de la carpeta Inicio, y el resumen dice si no se pudo lanzar
 - [ ] Probar en Windows lo de la línea anterior
 
 ## Fase 7: Pulido y documentación
@@ -80,12 +82,15 @@ Hoja de ruta por fases. Los cambios de cada versión están en
 - [x] App empaquetada, un solo proceso con el daemon adentro: conectar y desconectar desde la bandeja, primer arranque, «Abrir al iniciar sesión»
 - [x] `packaging/` con electron-builder: dmg y zip (arm64 y x64) en macOS, instalador NSIS y portable (x64) en Windows, sin certificado
 - [x] Probada en macOS arm64 la app empaquetada: `/health`, conectar, eventos por el ejecutable, puerto ocupado y cierre
-- [ ] Workflow Release con los ejecutables: correrlo de verdad con la primera etiqueta
+- [x] Workflow Release con los ejecutables: corrió con la etiqueta v0.5.0
 - [x] Prueba en Windows 11 (2026-12-22): `dist:win`, instalador, portable, puerto ocupado, desinstalar y Defender, sin fallas de la app
 - [x] Una sesión real en Windows con la app conectada (2026-12-23): anda bien y no se abre una ventana de consola por evento
 - [x] El hook confirma con `/health` que escucha claude-light antes de mandar un evento
 - [x] Un `settings.json` que es un enlace simbólico se conserva
 - [x] El daemon apaga la luz al cancelar un pedido (evento `Interrupt`), probado con una sesión real
 - [x] El hook `Interrupt` se instala solo si se detecta Claude Code 2.1.335 o más nuevo; la app lo suma a quien ya estaba conectado
+- [x] La bandeja avisa cuando cancelar no apaga la luz enseguida, porque falta ese hook
+- [x] El hook en Node no usa el proxy de `NODE_USE_ENV_PROXY`
+- [x] CI con Node 20, 22, 24 y 26
 - [ ] Probar a mano en Windows: SmartScreen, el menú de la bandeja y «Abrir al iniciar sesión»
 - [ ] Probar a mano en macOS: abrir el dmg bajado (Gatekeeper), «Abrir al iniciar sesión», cerrar sesión con la app abierta, y la app x64 en una Intel
