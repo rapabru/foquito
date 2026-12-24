@@ -187,6 +187,10 @@ Por qué así:
 - Al instalar, la tarea se lanza enseguida con `schtasks /Run`, salvo que su
   lanzador ya esté corriendo: se revisa igual que con el método `startup` (abajo),
   porque con `IgnoreNew` `/Run` sale bien aunque no lance nada.
+- Si `/Run` falla, la salida lo marca con «sin efecto», no dice que lo lanzó y
+  agrega: «No se pudo lanzar ahora el daemon (arriba, «sin efecto»): arranca en el
+  próximo inicio de sesión. Para reintentarlo sin cerrar sesión: schtasks /Run /TN
+  claude-light-daemon». Si el otro componente sí se lanzó, también lo dice.
 
 ### Método `startup`
 
@@ -232,8 +236,10 @@ lanzarlo:
   el `electron.exe` del widget) de este repo, y recién ahí lanza el `.vbs` nuevo.
   El orden importa: si se cerrara primero el programa, el lanzador lo vería morir
   con error y lo volvería a lanzar a los 30 s, con la línea de comandos vieja.
-- **Método `task`**: `schtasks /End` de la tarea (corta su `wscript.exe`), cierra
-  el programa de ese componente, que `/End` deja corriendo, y `schtasks /Run`.
+- **Método `task`**: se fija si el lanzador de la tarea está corriendo y hace
+  `schtasks /End`, que corta ese `wscript.exe`. Si un segundo después sigue vivo,
+  lo cierra con `Stop-Process`. Después cierra el programa de ese componente, que
+  `/End` deja corriendo, y recién ahí hace `schtasks /Run`.
 
 Si cerró algo, espera un segundo antes de lanzar: `Stop-Process` vuelve antes de
 que el proceso termine de morir, y un widget nuevo que todavía encuentra al viejo
@@ -253,18 +259,18 @@ Con el método `task`:
 
 ```
   ok        schtasks /End /TN claude-light-daemon
+  cerrado   lanzador del daemon (wscript.exe, PID 3816)
   cerrado   daemon (node.exe, PID 4120)
   ok        schtasks /Run /TN claude-light-daemon
 ```
 
 Si no había nada corriendo, dice `no había lanzador ni daemon de este repo
 corriendo` y lanza igual. Si PowerShell no puede listar los procesos o no puede
-cerrar el daemon o el widget, lo avisa y lanza igual. Con el método `startup`, si
-no puede cerrar el lanzador, no cierra el programa (el lanzador lo volvería a lanzar) ni lanza otro:
-queda lo de antes y la salida termina con «No se pudo cerrar: ver el aviso de
-arriba». Con el método `task`, si el lanzador sigue vivo un segundo después de
-`/End`, avisa, no lanza otro y la salida termina igual. Como al desinstalar, se cierra el daemon o el widget de este repo aunque
-lo hayas abierto a mano.
+cerrar el daemon o el widget, lo avisa y lanza igual. Con los dos métodos, si no
+puede cerrar el lanzador, no cierra el programa (el lanzador lo volvería a lanzar)
+ni lanza otro: queda lo de antes y la salida termina con «No se pudo cerrar: ver
+el aviso de arriba». Como al desinstalar, se cierra el daemon o el widget de este
+repo aunque se haya abierto a mano.
 
 Sin `--restart` no se cierra lo que corre de los componentes pedidos con el mismo
 método: si el lanzador ya
@@ -299,18 +305,20 @@ como `launchctl bootout` en macOS. Solo lo hace si hay algún lanzador `.vbs`
 instalado, en este orden:
 
 1. `schtasks /End` de cada tarea, que corta el `wscript.exe` del lanzador.
-2. Busca con PowerShell (`Get-CimInstance Win32_Process`) los `node.exe` que
-   tienen `<repo>\daemon\index.js` en su línea de comandos y los `electron.exe` que
-   tienen `<repo>\widget-electron`, y los cierra con `Stop-Process`. La ruta se
-   compara entera, sin distinguir mayúsculas ni el tipo de barra, así que no
-   toca el daemon de otra copia del repo (`…\claude-light-otro`) ni otros
-   programas de node.
-3. Enseguida borra los `.vbs`, y después las tareas.
+2. Para cada componente, busca con PowerShell (`Get-CimInstance Win32_Process`) el
+   `wscript.exe` (o `cscript.exe`) que corre su `.vbs` de la carpeta Inicio y lo
+   cierra con `Stop-Process`. Después cierra el programa: los `node.exe` que tienen
+   `<repo>\daemon\index.js` en su línea de comandos o los `electron.exe` que tienen
+   `<repo>\widget-electron`. La ruta se compara entera, sin distinguir mayúsculas
+   ni el tipo de barra, así que no toca el daemon de otra copia del repo
+   (`…\claude-light-otro`) ni otros programas de node.
+3. Borra los `.vbs`, y después las tareas.
 
-El orden importa con el método `startup`, donde nadie corta el `wscript.exe`:
-cuando el programa muere con error, el lanzador espera 30 s y solo lo vuelve a
-lanzar si su `.vbs` sigue existiendo. Como el `.vbs` se borra un instante después
-de cerrar, el lanzador termina sin relanzar nada.
+El orden importa con el método `startup`, donde `/End` no corta nada. Si solo se
+cerrara el programa, el lanzador quedaría dormido hasta 30 s, y una reinstalación
+enseguida lo vería corriendo y no lanzaría otro. Por eso se cierra primero el
+lanzador. Si no se puede cerrar, el programa se cierra igual: el `.vbs` se borra
+a continuación y, sin él, el lanzador no lo vuelve a lanzar.
 
 Desde la lista de procesos no se distingue con seguridad cuáles lanzó el
 autoarranque, así que también se cierran un daemon o un widget de este repo que
@@ -430,3 +438,8 @@ Lo que no se puede probar con los tests porque necesita el sistema real.
     luz se apaga, `curl http://127.0.0.1:7777/health` ya no responde y no quedan
     tareas ni `.vbs`. Pasado un minuto siguen cerrados. Correrlo de nuevo dice
     «Nada que hacer». Repetirlo instalado con `--method startup`.
+11. Reinstalar enseguida: con `--method startup --widget electron` instalado,
+    correr `npm run uninstall-autostart` y, sin esperar, `npm run
+    install-autostart -- --method startup --widget electron`. La salida no dice
+    «ya estaba corriendo» y `curl http://127.0.0.1:7777/health` responde en unos
+    segundos.

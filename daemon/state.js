@@ -174,7 +174,7 @@ export class StateStore extends EventEmitter {
   /**
    * Limpieza: elimina las sesiones sin eventos durante `sessionTimeoutMs` y pasa a
    * `idle` las que llevan `staleWorkingMs` en `working` sin eventos (p. ej. tras
-   * interrumpir con Esc, que no dispara `Stop`).
+   * Esc en un Claude Code anterior a 2.1.335: no dispara `Stop` y ahí no hay `Interrupt`).
    */
   sweep() {
     const now = this.#now();
