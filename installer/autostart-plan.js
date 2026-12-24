@@ -17,12 +17,14 @@
 //     un wscript o cscript con ese .vbs (ver runningLaunchers()); si no se puede saber,
 //     avisa y lo lanza igual. recheck: se acaba de cortar ese lanzador, así que antes de
 //     darlo por vivo espera y vuelve a mirar.
-//   { kind: 'stop', repoDir, list: { cmd, args }, component?, launcher?, why?, onlyIf? }
-//     cierra el daemon y el widget de repoDir que estén corriendo (solo Windows):
-//     `list` los enumera y processesToStop() elige cuáles; si algo falla, avisa y sigue.
-//     component: solo ese ('daemon' o 'widget'); sin él, los dos.
+//   { kind: 'stop', repoDir, list: { cmd, args }, component, launcher?, vbsRemoved?, why?, onlyIf? }
+//     cierra el `component` ('daemon' o 'widget') de repoDir si está corriendo (solo
+//     Windows): `list` enumera los procesos y processesToStop() elige cuáles; si algo
+//     falla, avisa y sigue.
 //     launcher: antes cierra los wscript o cscript que corren ese .vbs (ver
 //     runningLaunchers()); si no puede, deja el programa como estaba.
+//     vbsRemoved: enseguida se borra el .vbs, así que ese lanzador ya no relanzaría
+//     nada: aunque no lo pueda cerrar, cierra el programa.
 // onlyIf: { exists: <ruta> }, { anyExists: [<ruta>, …] } o { cmd, args } (el paso
 // corre solo si sale con 0).
 
@@ -518,21 +520,21 @@ function winInstall({ components, method, restart = false, repoDir, nodePath, ho
 
 function winUninstall({ repoDir, home, env }) {
   const paths = winPaths({ home, repoDir, env });
-  const launchers = COMPONENTS.flatMap((c) => [paths.launcher(c), paths.startupLauncher(c)]);
   return [
-    // schtasks /End mata el wscript de la tarea; el del método startup sigue vivo y,
-    // si el programa muere con error, duerme THROTTLE_SECONDS y lo relanza solo si
-    // su .vbs sigue ahí. Por eso: cerrar y enseguida borrar los .vbs, antes de
-    // schtasks /Delete, que puede fallar y cortar el plan.
+    // schtasks /End mata el wscript de la tarea; el del método startup hay que
+    // cerrarlo acá: si no, duerme THROTTLE_SECONDS y una reinstalación enseguida lo
+    // ve corriendo y no lanza otro. Sin condición: cierra también lo abierto a mano y
+    // un lanzador que quedó vivo después de borrarse su .vbs. Los .vbs se borran
+    // apenas se cierra, antes de schtasks /Delete, que puede fallar y cortar el plan.
     ...COMPONENTS.map(winEndTask),
-    {
-      kind: 'stop',
-      repoDir,
-      list: LIST_PROCESSES,
-      why: 'antes de borrar los .vbs, para que el lanzador no los vuelva a lanzar',
-      onlyIf: { anyExists: launchers },
-    },
-    ...launchers.map((p) => ({ kind: 'remove', path: p })),
+    ...COMPONENTS.flatMap((c) => [
+      {
+        ...winStop(c, { repoDir, launcher: paths.startupLauncher(c), why: 'antes de borrar los .vbs, y primero el lanzador, para que no lo vuelva a lanzar' }),
+        vbsRemoved: true,
+      },
+      { kind: 'remove', path: paths.launcher(c) },
+      { kind: 'remove', path: paths.startupLauncher(c) },
+    ]),
     ...COMPONENTS.flatMap((c) => [winDeleteTask(c), { kind: 'remove', path: paths.taskXml(c) }]),
     ...winRemoveOwnDirs(paths),
   ];
@@ -733,13 +735,7 @@ export function describePlan(steps, { showContent = true } = {}) {
         };
         const why = s.why ? `   # ${s.why}; si falla, sigue` : '';
         const c = s.component;
-        if (!c) {
-          out.push(
-            `cerrar          daemon y widget de este repo que estén corriendo${formatCondition(s.onlyIf)}${why}`,
-            `    buscar:       ${formatCommand(s.list.cmd, s.list.args)}`,
-            `    cuáles:       ${programs.daemon} y ${programs.widget} en su línea de comandos`,
-          );
-        } else if (s.launcher) {
+        if (s.launcher) {
           out.push(
             `cerrar          el lanzador del ${c} y después el ${c} de este repo, si están corriendo${formatCondition(s.onlyIf)}${why}`,
             `    buscar:       ${formatCommand(s.list.cmd, s.list.args)}`,

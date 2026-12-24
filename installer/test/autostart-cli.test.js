@@ -419,14 +419,13 @@ for (const method of ['task', 'startup']) {
     assert.equal(run('uninstall', [], deps(WIN, sys)), 0);
     assert.deepEqual([...sys.procs.keys()].sort(), [5013, 6000, 6001, 6002], 'solo se cerraron el daemon y el widget principal');
     const stops = sys.calls.filter(isStop);
-    assert.deepEqual(stops.map((c) => c.at(-1)), ['Stop-Process -Force -Id 4120,5012']);
+    assert.deepEqual(stops.map((c) => c.at(-1)), ['Stop-Process -Force -Id 4120', 'Stop-Process -Force -Id 5012']);
 
     const list = sys.calls.findIndex(isList);
-    const stop = sys.calls.findIndex(isStop);
     const removals = sys.calls.map((c, i) => [c, i]).filter(([c]) => isVbsRemoval(c));
     assert.equal(removals.length, 2);
-    assert.ok(list !== -1 && list < stop);
-    for (const [, i] of removals) assert.ok(stop < i, 'se cierra antes de borrar el .vbs');
+    assert.ok(list !== -1 && list < sys.calls.indexOf(stops[0]));
+    for (const [n, [, i]] of removals.entries()) assert.ok(sys.calls.indexOf(stops[n]) < i, 'se cierra antes de borrar el .vbs');
     if (method === 'task') {
       const end = sys.calls.findLastIndex((c) => c[2] === '/End');
       assert.ok(end !== -1 && end < list, 'schtasks /End va primero');
@@ -449,7 +448,8 @@ test('Windows: desinstalar sin nada corriendo lo dice y no corre Stop-Process', 
   assert.ok(!sys.calls.some(isStop));
   assert.equal(sys.procs.size, 2);
   const out = sys.out.join('\n');
-  assert.match(out, /no había daemon ni widget de este repo corriendo/);
+  assert.match(out, /no había lanzador ni daemon de este repo corriendo/);
+  assert.match(out, /no había lanzador ni widget de este repo corriendo/);
   assert.match(sys.out.at(-1), /quitado/);
 });
 
@@ -460,7 +460,7 @@ test('Windows: si PowerShell falla, avisa y la desinstalación sigue', () => {
   assert.deepEqual(snapshot(sys).files, {});
   assert.equal(sys.procs.size, RUNNING.length);
   const out = sys.out.join('\n');
-  assert.match(out, /aviso +no se pudo ver si el daemon o el widget siguen abiertos \(error simulado/);
+  assert.match(out, /aviso +no se pudo ver si el lanzador o el daemon siguen abiertos \(error simulado/);
   assert.match(out, /Autoarranque de claude-light quitado/);
   assert.match(sys.out.at(-1), /docs\/autostart\.md/);
 
@@ -468,15 +468,22 @@ test('Windows: si PowerShell falla, avisa y la desinstalación sigue', () => {
   assert.equal(run('install', [], deps(WIN, broken)), 0);
   assert.equal(run('uninstall', [], deps(WIN, broken)), 0);
   assert.deepEqual(snapshot(broken).files, {});
-  assert.match(broken.out.join('\n'), /aviso +no se pudo cerrar alguno de: daemon \(node\.exe, PID 4120\), widget \(electron\.exe, PID 5012\)/);
+  assert.match(broken.out.join('\n'), /aviso +no se pudo cerrar alguno de: daemon \(node\.exe, PID 4120\)/);
+  assert.match(broken.out.join('\n'), /aviso +no se pudo cerrar alguno de: widget \(electron\.exe, PID 5012\)/);
+  assert.doesNotMatch(broken.out.join('\n'), /Se cerró el daemon/, 'no dice que cerró lo que no pudo');
 });
 
-test('Windows: sin autoarranque instalado no cierra nada, aunque el daemon esté abierto', () => {
-  const sys = fakeSystem({ processes: RUNNING });
+test('Windows: sin autoarranque instalado cierra igual lo abierto a mano y un lanzador que quedó sin su .vbs', () => {
+  const sys = fakeSystem({ processes: [...RUNNING, wscriptProc(700, STARTUP_VBS('daemon'))] });
   assert.equal(run('uninstall', [], deps(WIN, sys)), 0);
-  assert.ok(!sys.calls.some((c) => c[1] === 'powershell.exe'));
-  assert.equal(sys.procs.size, RUNNING.length);
-  assert.match(sys.out.at(-1), /Nada que hacer/);
+  assert.deepEqual([...sys.procs.keys()].sort(), [5013, 6000, 6001, 6002]);
+  assert.deepEqual(sys.calls.filter(isStop).map(stopIds), ['700', '4120', '5012']);
+  assert.match(sys.out.join('\n'), /aunque lo hubieras abierto a mano/);
+
+  const failing = fakeSystem({ processes: RUNNING, failCommands: [(cmd) => cmd === 'powershell.exe'] });
+  assert.equal(run('uninstall', [], deps(WIN, failing)), 0);
+  assert.doesNotMatch(failing.out.join('\n'), /Nada que hacer/);
+  assert.match(failing.out.at(-1), /No se pudo comprobar/);
 });
 
 test('macOS: desinstalar no usa PowerShell', () => {
@@ -492,7 +499,7 @@ test('--dry-run de desinstalar en Windows muestra el cierre antes de borrar los 
   assert.deepEqual(sys.calls, []);
   const lines = sys.out;
   assert.match(lines[0], /Windows \(tarea programada y carpeta Inicio\)/);
-  const stop = lines.findIndex((l) => /^ +cerrar +daemon y widget/.test(l));
+  const stop = lines.findIndex((l) => /^ +cerrar +el lanzador del daemon y después el daemon/.test(l));
   const firstVbs = lines.findIndex((l) => /^ +borrar +.*\.vbs \(si existe\)$/.test(l));
   assert.ok(stop !== -1 && stop < firstVbs);
   assert.equal(sys.procs.size, RUNNING.length);
@@ -676,6 +683,51 @@ test('Windows (startup) --restart: si no puede cerrar el lanzador, no cierra el 
   assert.match(out, /aviso +el daemon queda como estaba: si se cerrara, su lanzador lo volvería a lanzar/);
   assert.match(out, /ya estaba corriendo: no se lanzó otro .*No se pudo cerrar: ver el aviso de arriba\./);
   assert.doesNotMatch(out, /Usá --restart/);
+});
+
+test('Windows (startup): desinstalar cierra primero cada lanzador, y reinstalar enseguida lanza de nuevo', () => {
+  const sys = fakeSystem({ files: [ELECTRON], processes: RUNNING, launchersRun: true });
+  const install = ['--widget', 'electron', '--method', 'startup'];
+  assert.equal(run('install', install, deps(WIN, sys)), 0);
+  const [dLauncher, wLauncher] = [...sys.procs.values()].filter((p) => p.Name === 'wscript.exe').map((p) => p.ProcessId);
+  sys.calls.length = 0;
+  sys.out.length = 0;
+
+  assert.equal(run('uninstall', [], deps(WIN, sys)), 0);
+  assert.deepEqual(timeline(sys), ['listar', `cerrar ${dLauncher}`, 'cerrar 4120', 'esperar', 'listar', `cerrar ${wLauncher}`, 'cerrar 5012', 'esperar']);
+  assert.deepEqual([...sys.procs.keys()].sort(), [5013, 6000, 6001, 6002]);
+  assert.match(sys.out.join('\n'), new RegExp(`cerrado +lanzador del daemon \\(wscript\\.exe, PID ${dLauncher}\\)\\n +cerrado +daemon `));
+  sys.calls.length = 0;
+  sys.out.length = 0;
+
+  assert.equal(run('install', install, deps(WIN, sys)), 0);
+  assert.equal(sys.calls.filter(isSpawn).length, 2);
+  assert.doesNotMatch(sys.out.join('\n'), /ya estaba corriendo/);
+});
+
+test('Windows (startup): desinstalar con solo el lanzador vivo lo cierra y no dice que cerró el daemon', () => {
+  const sys = fakeSystem({ launchersRun: true });
+  assert.equal(run('install', ['--method', 'startup'], deps(WIN, sys)), 0);
+  sys.out.length = 0;
+  assert.equal(run('uninstall', [], deps(WIN, sys)), 0);
+  assert.equal(sys.procs.size, 0);
+  const out = sys.out.join('\n');
+  assert.match(out, /cerrado +lanzador del daemon \(wscript\.exe/);
+  assert.doesNotMatch(out, /Se cerró el daemon/);
+});
+
+test('Windows (startup): desinstalar cierra el daemon aunque no pueda cerrar su lanzador, porque borra el .vbs', () => {
+  const sys = fakeSystem({
+    files: [STARTUP_VBS('daemon')],
+    processes: [...RUNNING, wscriptProc(700, STARTUP_VBS('daemon'))],
+    failCommands: [(cmd, args) => cmd === 'powershell.exe' && args.at(-1) === 'Stop-Process -Force -Id 700'],
+  });
+  assert.equal(run('uninstall', [], deps(WIN, sys)), 0);
+  assert.ok(!sys.procs.has(4120) && !sys.fs.has(STARTUP_VBS('daemon')));
+  const out = sys.out.join('\n');
+  assert.match(out, /aviso +no se pudo cerrar alguno de: lanzador del daemon \(wscript\.exe, PID 700\)/);
+  assert.doesNotMatch(out, /queda como estaba/);
+  assert.match(sys.out.at(-1), /No se pudo comprobar/);
 });
 
 test('Windows (tarea) --restart: /End de la tarea, cierra el node y /Run', () => {
