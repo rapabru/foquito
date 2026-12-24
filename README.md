@@ -94,7 +94,7 @@ required. To run it from the repo:
 
 The app is for people who do not have Node.js. Get it from the
 [releases page](https://github.com/rapabru/claude-light/releases). The
-executables are there from the first version after 0.4.0 that includes them.
+executables are there since 0.5.0.
 
 | File | For |
 |------|-----|
@@ -141,12 +141,21 @@ A line above them shows the connection:
 | **Claude Code: sin conectar** | not connected |
 | **Claude Code: no pude leer settings.json** | `settings.json` could not be read |
 
-If it is connected but without the `Interrupt` hook, another line shows below:
-**Al cancelar, la luz tarda en apagarse: actualizá Claude Code a la 2.1.335 o más nueva**
-(cancelling takes a while to turn the light off: update Claude Code to 2.1.335 or
-later). The version is checked when the app opens and when it connects, so open
-the app again after updating. The line also shows if no `claude` was found, or
-one did not answer: see
+If it is connected but without the `Interrupt` hook, another line shows below,
+depending on the cause:
+
+- There is an old version: **Al cancelar, la luz tarda en apagarse: actualizá Claude Code a la 2.1.335 o más nueva**
+  (cancelling takes a while to turn the light off: update Claude Code to 2.1.335
+  or later).
+- No `claude` was found, or one did not answer (and none is old):
+  **Al cancelar, la luz tarda en apagarse: no pude ver qué versión de Claude Code tenés**
+  (cancelling takes a while to turn the light off: I could not tell which version
+  of Claude Code you have).
+
+The version is checked when the app opens and when it connects. You do not need
+to reopen the app after updating: while the line shows, hovering the icon checks
+again, at most once a minute, and once the hook can be added the app adds it and
+the line goes away. More in
 [troubleshooting](docs/en/troubleshooting.md#the-light-stays-blue-after-i-interrupted-with-esc).
 
 Claude Code sessions that were already open may need a restart. On a Mac, move
@@ -418,6 +427,7 @@ Full contract: [docs/en/http-contract.md](docs/en/http-contract.md). How the hoo
   downloadable app.
 - The downloadable builds are not signed with a developer certificate.
 - Hooks never block or break a session: short timeout, and they always exit 0.
+- Report security problems privately: see [SECURITY.md](SECURITY.md).
 
 ## Troubleshooting
 
@@ -457,8 +467,8 @@ check by hand on Windows: the tray menu, a real click and a real session start.
 
 Versions follow [Semantic Versioning](https://semver.org). Each version is a git
 tag (`v0.2.0`) and a [GitHub release](../../releases) whose notes come from
-[CHANGELOG.md](CHANGELOG.md). From the first version after 0.4.0 that includes
-them, releases also carry the downloadable app.
+[CHANGELOG.md](CHANGELOG.md). Since 0.5.0, releases also carry the downloadable
+app.
 
 ## License
 

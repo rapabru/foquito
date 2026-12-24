@@ -4,6 +4,8 @@
    `## [X.Y.Z] - AAAA-MM-DD` y actualizar los enlaces del final.
 2. Subir la versión en `package.json`, en `widget-electron/package.json` y en
    `packaging/package.json` (los dos últimos, con su `package-lock.json`).
+   Si cambió la versión de Go, de electron-builder o de los plugins de NSIS,
+   rehacer `THIRD_PARTY_NOTICES` (nada lo controla).
 3. `npm test`, commit (`Versión X.Y.Z`) y merge a `main`.
 4. Etiquetar y subir la etiqueta:
    ```

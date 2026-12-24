@@ -3,7 +3,7 @@
 # Arranque automático
 
 `npm run install-autostart` deja el daemon (y, si se pide, el widget Electron)
-arrancando solo cada vez que inicias sesión. `npm run uninstall-autostart` lo
+arrancando solo cada vez que iniciás sesión. `npm run uninstall-autostart` lo
 quita. Los dos comandos escriben solo archivos propios de claude-light y no
 tocan nada más.
 
@@ -19,7 +19,7 @@ npm run uninstall-autostart                        # quita todo lo instalado
 | `--widget electron\|none` | Arranca también el widget Electron. Por defecto `none`: qué widget usa cada uno lo decide el usuario. |
 | `--method task\|startup` | Solo Windows: tarea programada (por defecto) o lanzador en la carpeta Inicio. |
 | `--node <ruta>` | El `node` que se usa para el daemon. Por defecto, el que corre el comando. |
-| `--restart` | Solo Windows: cierra lo que está corriendo de cada componente pedido (primero el lanzador, después el daemon o el widget) y lanza lo nuevo, sin cerrar sesión. Mira [Aplicar un cambio sin cerrar sesión](#aplicar-un-cambio-sin-cerrar-sesión). En macOS no hace falta. |
+| `--restart` | Solo Windows: cierra lo que está corriendo de cada componente pedido (primero el lanzador, después el daemon o el widget) y lanza lo nuevo, sin cerrar sesión. Mirá [Aplicar un cambio sin cerrar sesión](#aplicar-un-cambio-sin-cerrar-sesión). En macOS no hace falta. |
 | `--dry-run` | Muestra cada archivo con su contenido y cada comando, sin escribir ni ejecutar nada. |
 | `--platform darwin\|win32` | Junto con `--dry-run`: vista previa para el otro sistema (con rutas de ejemplo). |
 | `-h`, `--help` | Ayuda. |
@@ -34,11 +34,11 @@ Reglas comunes:
   y, antes de lanzar el nuevo, cierra lo que corría con él.
 - **Desinstalar quita todo lo propio** (daemon y widget, y en Windows los dos
   métodos) y cierra el daemon y el widget que estén corriendo: en macOS lo hace
-  `launchctl bootout`, y en Windows el propio comando (mira
+  `launchctl bootout`, y en Windows el propio comando (mirá
   [Al desinstalar](#al-desinstalar)). Si no había nada, lo dice y sale con 0.
 - **Rutas fijas.** Se guarda la ruta absoluta del repo y la de `node` al momento
-  de instalar. Si mueves el repo o cambias de versión de node, y la ruta de node
-  cambia (nvm, Homebrew Cellar), vuelve a correr `install-autostart`. Instala
+  de instalar. Si movés el repo o cambiás de versión de node, y la ruta de node
+  cambia (nvm, Homebrew Cellar), volvé a correr `install-autostart`. Instalá
   desde la copia del repo que vas a usar siempre. Si el node que lo corre depende
   de la versión (nvm, fnm, Volta, asdf, mise, nodenv, n o Homebrew Cellar), el
   instalador lo avisa, también con `--dry-run`, y sugiere un node que no cambie si
@@ -96,7 +96,7 @@ se acepta, pero en macOS no cambia nada (la salida lo dice).
 
 Desde macOS 13 aparece la notificación «Se añadió un ítem en segundo plano» y el
 ítem queda en **Ajustes del Sistema → General → Ítems de inicio** (puede figurar
-como `node` o `Electron`). Si lo desactivas ahí, launchd no lo arranca.
+como `node` o `Electron`). Si lo desactivás ahí, launchd no lo arranca.
 
 ### Verificar
 
@@ -133,7 +133,7 @@ rm -f ~/Library/LaunchAgents/local.claude-light.daemon.plist ~/Library/LaunchAge
 > instaladores y la CLI lo detectan. Las opciones sin valor (`--dry-run`, `--json`,
 > `--all`) se aplican igual, con una nota. Si se pierde una con valor (`--widget`,
 > `--method`, `--port`…), el comando corta sin tocar nada y dice qué correr. Para
-> evitarlo, usa `npm.cmd run …` o `node installer/install-autostart.js --dry-run`.
+> evitarlo, usá `npm.cmd run …` o `node installer/install-autostart.js --dry-run`.
 
 ### Método `task` (por defecto)
 
@@ -178,7 +178,7 @@ Por qué así:
 - `ExecutionTimeLimit = PT0S`: sin límite. Por defecto Windows detiene las tareas
   a las 72 horas.
 - `MultipleInstancesPolicy = IgnoreNew`: si ya está corriendo, no arranca otra.
-  Por eso, para aplicar un cambio ya, se reinstala con `--restart` (mira
+  Por eso, para aplicar un cambio ya, se reinstala con `--restart` (mirá
   [Aplicar un cambio sin cerrar sesión](#aplicar-un-cambio-sin-cerrar-sesión)).
 - No se detiene con la batería ni al salir de inactividad.
 - El `.vbs` y el `.xml` se escriben en UTF-16 con BOM, así funcionan rutas con
@@ -208,9 +208,9 @@ imita: antes de lanzar el `.vbs` se fija con PowerShell si ya hay un
 Si lo hay, escribe el `.vbs` nuevo pero no lanza otro, y la salida dice «ya
 estaba corriendo; lo nuevo vale desde el próximo inicio de sesión. Usá --restart
 para relanzarlo ahora». El que corre sigue con la línea de comandos que leyó al
-arrancar: para usar ya lo nuevo (otro `--node`, por ejemplo), vuelve a instalar
-con `--restart` (mira [Aplicar un cambio sin cerrar sesión](#aplicar-un-cambio-sin-cerrar-sesión)),
-o cierra sesión y vuelve a entrar. Si PowerShell falla, avisa y lo lanza igual. Sin
+arrancar: para usar ya lo nuevo (otro `--node`, por ejemplo), volvé a instalar
+con `--restart` (mirá [Aplicar un cambio sin cerrar sesión](#aplicar-un-cambio-sin-cerrar-sesión)),
+o cerrá sesión y volvé a entrar. Si PowerShell falla, avisa y lo lanza igual. Sin
 este chequeo, instalar dos veces seguidas dejaba dos lanzadores: el segundo no
 arrancaba nada útil y se rendía solo a los dos minutos y medio. El método `task`
 hace el mismo chequeo antes de `schtasks /Run`, con el mismo mensaje, así la salida
@@ -221,7 +221,7 @@ no dice que lanzó algo que ya estaba corriendo.
 Con los dos métodos, un lanzador que ya corre sigue con lo que leyó al arrancar:
 la tarea tiene `IgnoreNew` y el método `startup` lo imita. Para que un cambio
 (otro `--node`, `--widget electron`, una versión nueva del repo) valga ya, sin
-cerrar sesión, agrega `--restart`:
+cerrar sesión, agregá `--restart`:
 
 ```
 npm run install-autostart -- --restart
@@ -280,7 +280,7 @@ de `schtasks /Run`). En macOS `--restart` se acepta pero no cambia nada:
 reinstalar ya reinicia siempre (`bootout` + `bootstrap`), y la salida lo dice.
 
 **Cambiar de método** (`--method task` a `startup`, o al revés) hace lo mismo
-con el método que dejas, con o sin `--restart`: primero corta su lanzador y
+con el método que dejás, con o sin `--restart`: primero corta su lanzador y
 cierra su daemon o widget, después borra la tarea o el `.vbs` de Inicio, y recién
 entonces lanza el nuevo, así no conviven dos lanzadores.
 
@@ -293,7 +293,7 @@ entonces lanza el nuevo, así no conviven dos lanzadores.
   `wscript.exe` no está, ninguno de los dos métodos arranca. Habría que cambiar
   el lanzador por otro.
 - Al desinstalar se cierran el daemon y el widget de este repo aunque los hayas
-  abierto a mano (mira [Al desinstalar](#al-desinstalar)). Lo mismo al instalar
+  abierto a mano (mirá [Al desinstalar](#al-desinstalar)). Lo mismo al instalar
   con `--restart` o al cambiar de método, con los componentes que se lanzan, y al
   reinstalar sin un componente que estaba instalado (por ejemplo, sin
   `--widget electron`).
@@ -324,7 +324,7 @@ Desde la lista de procesos no se distingue con seguridad cuáles lanzó el
 autoarranque, así que también se cierran un daemon o un widget de este repo que
 hayas abierto a mano (un `npm start` no, porque usa una ruta relativa). La salida
 dice qué cerró (`cerrado   daemon (node.exe, PID …)`) o que no había nada. Si
-PowerShell falla, lo avisa y la desinstalación sigue; en ese caso, ciérralos como
+PowerShell falla, lo avisa y la desinstalación sigue; en ese caso, cerralos como
 se explica abajo.
 
 ### Verificar
@@ -336,7 +336,7 @@ curl http://127.0.0.1:7777/health
 
 En el Programador de tareas (`taskschd.msc`), la tarea aparece en la Biblioteca.
 «Resultado de la última ejecución» `0x41301` significa que está corriendo. Con el
-método `startup`, mira `shell:startup` y **Administrador de tareas → Inicio**.
+método `startup`, mirá `shell:startup` y **Administrador de tareas → Inicio**.
 
 ### Logs
 
@@ -355,14 +355,14 @@ a `daemon-salida.log`, que solo recibe errores de antes de que arranque el log.
 desinstalar, o si el comando avisó que no pudo.
 
 Con el autoarranque instalado, el lanzador vuelve a lanzar el daemon a los 30 s si
-lo matas. Primero corta el lanzador: con la tarea, `schtasks /End /TN claude-light-daemon`;
+lo matás. Primero cortá el lanzador: con la tarea, `schtasks /End /TN claude-light-daemon`;
 con el método `startup`, el `wscript.exe` que corre `claude-light-daemon.vbs`:
 
 ```
 powershell "Get-CimInstance Win32_Process | ? { $_.Name -eq 'wscript.exe' -and $_.CommandLine -like '*claude-light*' } | % { Stop-Process -Id $_.ProcessId }"
 ```
 
-Después cierra el daemon:
+Después cerrá el daemon:
 
 ```
 powershell "Get-NetTCPConnection -LocalPort 7777 -State Listen | % { Stop-Process -Id $_.OwningProcess }"
@@ -370,7 +370,7 @@ powershell "Get-NetTCPConnection -LocalPort 7777 -State Listen | % { Stop-Proces
 
 ### Desinstalar a mano (si el comando falla)
 
-Primero cierra el daemon y el widget como en la sección anterior. Estos comandos
+Primero cerrá el daemon y el widget como en la sección anterior. Estos comandos
 son para `cmd.exe`: en PowerShell o en Git Bash, `%LOCALAPPDATA%` y `%APPDATA%` no
 se expanden.
 
@@ -386,10 +386,10 @@ del "%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\claude-light-*.vbs"
 `install-autostart` no los arranca: cada uno tiene su propio mecanismo y basta
 con el daemon instalado.
 
-- **Hammerspoon (Mac):** en las Preferencias de Hammerspoon, marca **Launch
+- **Hammerspoon (Mac):** en las Preferencias de Hammerspoon, marcá **Launch
   Hammerspoon at login**. Hammerspoon carga `~/.hammerspoon/init.lua` al
   arrancar, y con eso arranca la luz.
-- **AutoHotkey (Windows):** crea un acceso directo al script `.ahk` de
+- **AutoHotkey (Windows):** creá un acceso directo al script `.ahk` de
   `widget-native/win/` dentro de `shell:startup` (`Win+R → shell:startup`, clic
   derecho → Nuevo → Acceso directo).
 
@@ -399,9 +399,9 @@ Lo que no se puede probar con los tests porque necesita el sistema real.
 
 ### macOS
 
-1. Detén el daemon que tengas corriendo a mano (Ctrl+C en su terminal), si hay
+1. Detené el daemon que tengas corriendo a mano (Ctrl+C en su terminal), si hay
    uno: si no, el de launchd encuentra el puerto ocupado y reintenta cada 30 s.
-2. `npm run install-autostart -- --dry-run --widget electron` y revisa rutas y comandos.
+2. `npm run install-autostart -- --dry-run --widget electron` y revisá rutas y comandos.
 3. `npm run install-autostart -- --widget electron`. Debería decir `ok` en los dos
    `bootstrap` y la luz debería aparecer en unos segundos.
 4. `launchctl list | grep claude-light` muestra los dos con PID, y

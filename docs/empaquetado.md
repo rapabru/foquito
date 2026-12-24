@@ -17,6 +17,10 @@ una Mac Intel, los avisos de Gatekeeper y de SmartScreen con una descarga, y
   (`widget-electron/`), `package.json` y `LICENSE`. No entran `config.json`, los
   tests ni `node_modules`.
 - El hook en Go (`hook/`), ya compilado. No necesita Node.
+- `THIRD_PARTY_NOTICES`, en la carpeta de recursos: los avisos de licencia del
+  runtime de Go del hook y de los componentes del instalador de Windows. Se rehace
+  a mano cuando cambia la versión de Go, de electron-builder o de los plugins de
+  NSIS; nada lo controla.
 
 Si al arrancar ya hay un daemon de claude-light en el puerto, la app usa ese.
 
@@ -39,42 +43,42 @@ misma.
 
 | Archivo | Qué es |
 |---------|--------|
-| `config.json` | configuración del daemon. No se crea solo: parte de [config.example.json](../config.example.json) |
-| `prefs.json` | lo que eliges en el menú (esquina, tamaño, colores…) |
+| `config.json` | configuración del daemon. No se crea solo: partí de [config.example.json](../config.example.json) |
+| `prefs.json` | lo que elegís en el menú (esquina, tamaño, colores…) |
 | `logs/daemon.log` | el log |
 | `bin/claude-light-hook` (`.exe` en Windows) | la copia del hook que ejecuta Claude Code |
 
 Son aparte de los del repo y no se migran. La CLI del repo e `install-hooks` leen
-el `config.json` del repo, no el de la app. Si cambias el puerto en el de la app,
+el `config.json` del repo, no el de la app. Si cambiás el puerto en el de la app,
 sus hooks se actualizan al volver a abrirla.
 
 ## Actualizar
 
-La app no se actualiza sola. Elige **Salir**, baja la versión nueva e instálala
-encima o reemplaza la anterior. Los datos quedan. Con el portable, si cambia el
-nombre o la carpeta del archivo, vuelve a activar **Abrir al iniciar sesión**.
+La app no se actualiza sola. Elegí **Salir**, bajá la versión nueva e instalala
+encima o reemplazá la anterior. Los datos quedan. Con el portable, si cambia el
+nombre o la carpeta del archivo, volvé a activar **Abrir al iniciar sesión**.
 
 ## Desinstalar
 
-Desinstalar no toca `settings.json`. Antes de nada, elige **Desconectar**.
+Desinstalar no toca `settings.json`. Antes de nada, elegí **Desconectar**.
 
 1. **Desconectar**.
-2. Desmarca **Abrir al iniciar sesión** y elige **Salir**.
-3. Quita la app:
-   - macOS: arrástrala a la Papelera.
+2. Desmarcá **Abrir al iniciar sesión** y elegí **Salir**.
+3. Quitá la app:
+   - macOS: arrastrala a la Papelera.
    - Windows con instalador: **Configuración → Aplicaciones → Aplicaciones
      instaladas → Claude Light → Desinstalar**. El desinstalador también quita la
      entrada de inicio de sesión.
-   - Windows portable: borra el `.exe`.
-4. Si quieres, borra la carpeta de datos.
+   - Windows portable: borrá el `.exe`.
+4. Si querés, borrá la carpeta de datos.
 
 Los backups `settings.json.claude-light-<fecha>.bak` quedan junto a
 `settings.json`.
 
 Si desinstalaste sin desconectar, los hooks siguen apuntando al ejecutable de la
-carpeta de datos, que sale con 0 sin escribir nada. Si además borras esa carpeta,
-los hooks fallan en cada evento. Para quitarlos, vuelve a instalar la app y elige
-**Desconectar**, o usa `npm run uninstall-hooks` desde el repo.
+carpeta de datos, que sale con 0 sin escribir nada. Si además borrás esa carpeta,
+los hooks fallan en cada evento. Para quitarlos, volvé a instalar la app y elegí
+**Desconectar**, o usá `npm run uninstall-hooks` desde el repo.
 
 ## Cómo se construye
 

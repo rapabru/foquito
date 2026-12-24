@@ -50,10 +50,12 @@ y en las carpetas de instalación habituales) son la versión 2.1.335 o una más
 nueva. Las anteriores a 2.1.101 ignoran el `settings.json` entero si tiene un
 evento que no conocen, y las que siguen avisan en cada sesión interactiva. Si no
 se encuentra ninguno, o uno no contesta, no se agrega; si la app queda conectada
-sin él, lo avisa en el menú de la bandeja. La app lo comprueba en cada
-arranque y lo suma sola a quien ya estaba conectado; con el repo, hay que volver a
-correr `npm run install-hooks`. No se revisan otras instalaciones, como la que trae
-la extensión de VS Code: si usas una vieja, actualízala.
+sin él, lo avisa en el menú de la bandeja, con un texto distinto si hay una
+versión vieja o si no pudo saberlo. La app lo comprueba en cada arranque y al
+conectar y, mientras se ve el aviso, también al pasar el mouse por el ícono, como
+mucho una vez por minuto; cuando se puede, lo suma sola a quien ya estaba
+conectado. Con el repo, hay que volver a correr `npm run install-hooks`. No se revisan otras instalaciones, como la que trae
+la extensión de VS Code: si usás una vieja, actualizala.
 
 La [app empaquetada](empaquetado.md) no usa Node: ejecuta el mismo hook escrito
 en Go (`hook/`), con la ruta del ejecutable en `command`:
@@ -136,7 +138,7 @@ bloquea, pero los eventos pueden llegar fuera de orden.
 
 `Interrupt` existe desde Claude Code 2.1.335 (fila consultada el 2026-12-23). Se
 dispara cuando una interrupción termina el turno del agente principal. No corre
-mientras Claude Code se está cerrando, ni cuando interrumpes mandando los
+mientras Claude Code se está cerrando, ni cuando interrumpís mandando los
 mensajes en cola con Ctrl+Enter.
 
 ## Códigos de salida (hooks `command`)

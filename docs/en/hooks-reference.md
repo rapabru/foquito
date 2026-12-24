@@ -50,8 +50,11 @@ in the usual install folders) is version 2.1.335 or later. Versions before 2.1.1
 ignore the whole `settings.json` if it has an event they do not know, and the ones
 after that warn in every interactive session. If none is found, or one does not
 answer, it is not added; if the app ends up connected without it, the tray menu
-says so. The app checks on every start and adds it on its own for
-people who were already connected; with the repo, run `npm run install-hooks` again.
+says so, with a different note for an old version and for one it could not tell.
+The app checks on every start and when it connects and, while the note shows, also
+when you hover the icon, at most once a minute; once it can, it adds the hook on
+its own for people who were already connected. With the repo, run
+`npm run install-hooks` again.
 Other installs, such as the one bundled with the VS Code extension, are not
 checked: if you use an old one, update it.
 
