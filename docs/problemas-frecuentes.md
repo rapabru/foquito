@@ -297,13 +297,21 @@ enseguida, pero su hook falta: tienes una versión anterior (o más de una
 instalación, y alguna es vieja), o instalaste los hooks antes de que existiera.
 
 **Qué hacer.** Actualiza Claude Code (`claude --version` tiene que decir 2.1.335 o
-más). Después, con la app, ciérrala y vuelve a abrirla; con el repo, corre otra vez
+más). Después, con la app, pasa el mouse por su ícono; con el repo, corre otra vez
 `npm run install-hooks`. Las sesiones abiertas pueden necesitar un reinicio.
 
-Si la app está conectada sin ese hook, el menú de la bandeja lo avisa:
-«Al cancelar, la luz tarda en apagarse: actualizá Claude Code a la 2.1.335 o más nueva». La app consulta la
-versión al abrirse y al conectar. El aviso sale también si no encontró ningún
-`claude`, o si alguno no contestó; en esos casos puede no alcanzar con actualizar.
+Si la app está conectada sin ese hook, el menú de la bandeja lo avisa, con un
+texto según la causa:
+
+- Hay una versión vieja: «Al cancelar, la luz tarda en apagarse: actualizá Claude Code a la 2.1.335 o más nueva».
+- No encontró ningún `claude`, o alguno no contestó (y ninguno es viejo):
+  «Al cancelar, la luz tarda en apagarse: no pude ver qué versión de Claude Code tenés».
+  En este caso puede no alcanzar con actualizar.
+
+La app consulta la versión al abrirse y al conectar. No hace falta cerrarla y
+abrirla después de actualizar: mientras se ve el aviso, al pasar el mouse por el
+ícono vuelve a consultar, como mucho una vez por minuto, y si ya se puede agrega
+el hook y el aviso se va.
 
 Sin ese hook, la luz igual se apaga sola: el daemon pasa a `idle` una sesión en `working` que lleva
 `staleWorkingMs` sin eventos (10 minutos por defecto). Puedes cambiar ese tiempo

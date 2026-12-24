@@ -308,15 +308,24 @@ off right away, but its hook is missing: you have an older version (or more than
 one install, and one of them is old), or you installed the hooks before it existed.
 
 **What to do.** Update Claude Code (`claude --version` must say 2.1.335 or later).
-Then, with the app, quit it and open it again; with the repo, run
-`npm run install-hooks` again. Open sessions may need a restart.
+Then, with the app, hover its icon; with the repo, run `npm run install-hooks`
+again. Open sessions may need a restart.
 
-If the app is connected without that hook, its tray menu says so:
-«Al cancelar, la luz tarda en apagarse: actualizá Claude Code a la 2.1.335 o más nueva»
-(cancelling takes a while to turn the light off: update Claude Code to 2.1.335 or
-later). The app checks the version when it opens and when it connects. The note
-also shows if it found no `claude`, or one did not answer; in those cases updating
-may not be enough.
+If the app is connected without that hook, its tray menu says so, with a note
+that depends on the cause:
+
+- There is an old version: «Al cancelar, la luz tarda en apagarse: actualizá Claude Code a la 2.1.335 o más nueva»
+  (cancelling takes a while to turn the light off: update Claude Code to 2.1.335
+  or later).
+- It found no `claude`, or one did not answer (and none is old):
+  «Al cancelar, la luz tarda en apagarse: no pude ver qué versión de Claude Code tenés»
+  (cancelling takes a while to turn the light off: I could not tell which version
+  of Claude Code you have). In this case updating may not be enough.
+
+The app checks the version when it opens and when it connects. You do not need to
+quit and reopen it after updating: while the note shows, hovering the icon checks
+again, at most once a minute, and once the hook can be added the app adds it and
+the note goes away.
 
 Without that hook the light still turns off on its own: the daemon sets a `working` session with no events for
 `staleWorkingMs` (10 minutes by default) back to `idle`. You can change that time

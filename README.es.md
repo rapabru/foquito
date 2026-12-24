@@ -94,8 +94,7 @@ hace falta. Para usarlo desde el repo:
 
 La app es para quien no tiene Node.js. Se baja de la
 [página de releases](https://github.com/rapabru/claude-light/releases). Los
-ejecutables están a partir de la primera versión posterior a la 0.4.0 que los
-incluya.
+ejecutables están desde la 0.5.0.
 
 | Archivo | Para qué |
 |---------|----------|
@@ -145,11 +144,17 @@ Una línea arriba de esas opciones muestra la conexión:
 | **Claude Code: sin conectar** | no hay hooks de claude-light |
 | **Claude Code: no pude leer settings.json** | no se pudo leer `settings.json` |
 
-Si está conectada pero sin el hook `Interrupt`, debajo aparece otra línea:
-**Al cancelar, la luz tarda en apagarse: actualizá Claude Code a la 2.1.335 o más nueva**.
-La versión se consulta al abrir la app y al conectar, así que después de
-actualizar hay que volver a abrirla. También sale si no se encontró ningún
-`claude`, o si alguno no contestó: ver
+Si está conectada pero sin el hook `Interrupt`, debajo aparece otra línea, según
+la causa:
+
+- Hay una versión vieja: **Al cancelar, la luz tarda en apagarse: actualizá Claude Code a la 2.1.335 o más nueva**.
+- No encontró ningún `claude`, o alguno no contestó (y ninguno es viejo):
+  **Al cancelar, la luz tarda en apagarse: no pude ver qué versión de Claude Code tenés**.
+
+La versión se consulta al abrir la app y al conectar. Después de actualizar no
+hace falta cerrarla: mientras se ve el aviso, al pasar el mouse por el ícono
+vuelve a consultar, como mucho una vez por minuto, y si ya se puede agrega el
+hook y el aviso se va. Más en
 [problemas frecuentes](docs/problemas-frecuentes.md#la-luz-queda-azul-después-de-interrumpir-con-esc).
 
 Las sesiones de Claude Code que ya estaban abiertas pueden necesitar un
@@ -420,6 +425,7 @@ los hooks en estados: [docs/hooks-reference.md](docs/hooks-reference.md).
 - Los ejecutables para descargar no están firmados con un certificado de
   desarrollador.
 - Los hooks nunca bloquean ni rompen una sesión: timeout corto y siempre salen con 0.
+- Los problemas de seguridad se avisan en privado: ver [SECURITY.md](SECURITY.md).
 
 ## Problemas frecuentes
 
@@ -461,8 +467,8 @@ de sesión real.
 
 Las versiones siguen [Semantic Versioning](https://semver.org). Cada una es una
 etiqueta de git (`v0.2.0`) y un [release de GitHub](../../releases) con sus notas
-tomadas de [CHANGELOG.md](CHANGELOG.md). A partir de la primera versión posterior
-a la 0.4.0 que la incluya, los releases llevan también la app para descargar.
+tomadas de [CHANGELOG.md](CHANGELOG.md). Desde la 0.5.0, los releases llevan
+también la app para descargar.
 
 ## Licencia
 

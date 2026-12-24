@@ -17,6 +17,10 @@ una Mac Intel, los avisos de Gatekeeper y de SmartScreen con una descarga, y
   (`widget-electron/`), `package.json` y `LICENSE`. No entran `config.json`, los
   tests ni `node_modules`.
 - El hook en Go (`hook/`), ya compilado. No necesita Node.
+- `THIRD_PARTY_NOTICES`, en la carpeta de recursos: los avisos de licencia del
+  runtime de Go del hook y de los componentes del instalador de Windows. Se rehace
+  a mano cuando cambia la versión de Go, de electron-builder o de los plugins de
+  NSIS; nada lo controla.
 
 Si al arrancar ya hay un daemon de claude-light en el puerto, la app usa ese.
 
