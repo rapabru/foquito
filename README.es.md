@@ -145,6 +145,13 @@ Una línea arriba de esas opciones muestra la conexión:
 | **Claude Code: sin conectar** | no hay hooks de claude-light |
 | **Claude Code: no pude leer settings.json** | no se pudo leer `settings.json` |
 
+Si está conectada pero sin el hook `Interrupt`, debajo aparece otra línea:
+**Al cancelar, la luz tarda en apagarse: actualizá Claude Code a la 2.1.335 o más nueva**.
+La versión se consulta al abrir la app y al conectar, así que después de
+actualizar hay que volver a abrirla. También sale si no se encontró ningún
+`claude`, o si alguno no contestó: ver
+[problemas frecuentes](docs/problemas-frecuentes.md#la-luz-queda-azul-después-de-interrumpir-con-esc).
+
 Las sesiones de Claude Code que ya estaban abiertas pueden necesitar un
 reinicio. En la Mac, mueve la app a Aplicaciones antes de activar **Abrir al
 iniciar sesión**. Dónde guarda sus datos y cómo desinstalarla:

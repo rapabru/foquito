@@ -35,10 +35,11 @@ Por qué no el hook `http`:
 
 Por qué síncrono y no `async: true`: los procesos en segundo plano pueden llegar
 desordenados (un `PostToolUse` tardío pisaría el `Stop` y la luz quedaría
-azul). Síncrono conserva el orden y cuesta, por evento, unos 40 ms en una Mac con
-Apple Silicon y 80 ms en Windows 11 (5 y 40 ms con el ejecutable de la app).
-Esos tiempos se midieron antes de sumar la comprobación con `/health`: en la Mac
-agrega menos de 3 ms con el daemon andando, y en Windows no se volvió a medir.
+azul). Síncrono conserva el orden y cuesta, por evento y con el daemon andando,
+unos 40 ms en una Mac con Apple Silicon (5 ms con el ejecutable de la app) y unos
+62 ms en Windows 11 (29 ms con el ejecutable). Los de Windows se midieron el
+2026-12-23, ya con la comprobación de `/health`. Los de la Mac son de antes de
+sumarla; allí agrega menos de 3 ms.
 
 Eventos instalados: `SessionStart`, `UserPromptSubmit`, `PermissionRequest`,
 `Notification` (matcher `permission_prompt|idle_prompt|elicitation_dialog|elicitation_url_dialog|agent_needs_input`),
@@ -48,7 +49,8 @@ Eventos instalados: `SessionStart`, `UserPromptSubmit`, `PermissionRequest`,
 y en las carpetas de instalación habituales) son la versión 2.1.335 o una más
 nueva. Las anteriores a 2.1.101 ignoran el `settings.json` entero si tiene un
 evento que no conocen, y las que siguen avisan en cada sesión interactiva. Si no
-se encuentra ninguno, o uno no contesta, no se agrega. La app lo comprueba en cada
+se encuentra ninguno, o uno no contesta, no se agrega; si la app queda conectada
+sin él, lo avisa en el menú de la bandeja. La app lo comprueba en cada
 arranque y lo suma sola a quien ya estaba conectado; con el repo, hay que volver a
 correr `npm run install-hooks`. No se revisan otras instalaciones, como la que trae
 la extensión de VS Code: si usas una vieja, actualízala.

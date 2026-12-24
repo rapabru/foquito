@@ -35,11 +35,11 @@ Why not the `http` hook:
 
 Why synchronous and not `async: true`: background processes can arrive out of
 order (a late `PostToolUse` would overwrite the `Stop` and the light would stay
-blue). Synchronous keeps the order and costs, per event, about 40 ms on an Apple
-Silicon Mac and 80 ms on Windows 11 (5 and 40 ms with the app's executable).
-Those times were measured before the `/health` check was added: on the Mac it
-adds less than 3 ms with the daemon running, and on Windows it has not been
-measured again.
+blue). Synchronous keeps the order and costs, per event and with the daemon
+running, about 40 ms on an Apple Silicon Mac (5 ms with the app's executable) and
+about 62 ms on Windows 11 (29 ms with the executable). The Windows times were
+measured on 2026-12-23, with the `/health` check already in place. The Mac times
+are from before it was added; there it adds less than 3 ms.
 
 Events installed: `SessionStart`, `UserPromptSubmit`, `PermissionRequest`,
 `Notification` (matcher `permission_prompt|idle_prompt|elicitation_dialog|elicitation_url_dialog|agent_needs_input`),
@@ -49,7 +49,8 @@ Events installed: `SessionStart`, `UserPromptSubmit`, `PermissionRequest`,
 in the usual install folders) is version 2.1.335 or later. Versions before 2.1.101
 ignore the whole `settings.json` if it has an event they do not know, and the ones
 after that warn in every interactive session. If none is found, or one does not
-answer, it is not added. The app checks on every start and adds it on its own for
+answer, it is not added; if the app ends up connected without it, the tray menu
+says so. The app checks on every start and adds it on its own for
 people who were already connected; with the repo, run `npm run install-hooks` again.
 Other installs, such as the one bundled with the VS Code extension, are not
 checked: if you use an old one, update it.

@@ -141,6 +141,14 @@ A line above them shows the connection:
 | **Claude Code: sin conectar** | not connected |
 | **Claude Code: no pude leer settings.json** | `settings.json` could not be read |
 
+If it is connected but without the `Interrupt` hook, another line shows below:
+**Al cancelar, la luz tarda en apagarse: actualizá Claude Code a la 2.1.335 o más nueva**
+(cancelling takes a while to turn the light off: update Claude Code to 2.1.335 or
+later). The version is checked when the app opens and when it connects, so open
+the app again after updating. The line also shows if no `claude` was found, or
+one did not answer: see
+[troubleshooting](docs/en/troubleshooting.md#the-light-stays-blue-after-i-interrupted-with-esc).
+
 Claude Code sessions that were already open may need a restart. On a Mac, move
 the app to Applications before you turn on **Abrir al iniciar sesión**. Where the
 app keeps its data and how to uninstall it:

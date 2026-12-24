@@ -300,6 +300,11 @@ instalación, y alguna es vieja), o instalaste los hooks antes de que existiera.
 más). Después, con la app, ciérrala y vuelve a abrirla; con el repo, corre otra vez
 `npm run install-hooks`. Las sesiones abiertas pueden necesitar un reinicio.
 
+Si la app está conectada sin ese hook, el menú de la bandeja lo avisa:
+«Al cancelar, la luz tarda en apagarse: actualizá Claude Code a la 2.1.335 o más nueva». La app consulta la
+versión al abrirse y al conectar. El aviso sale también si no encontró ningún
+`claude`, o si alguno no contestó; en esos casos puede no alcanzar con actualizar.
+
 Sin ese hook, la luz igual se apaga sola: el daemon pasa a `idle` una sesión en `working` que lleva
 `staleWorkingMs` sin eventos (10 minutos por defecto). Puedes cambiar ese tiempo
 en `config.json`. Si no quieres esperar, envía un mensaje nuevo y deja que
