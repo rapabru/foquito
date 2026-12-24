@@ -192,8 +192,8 @@ function launcherAlreadyRunning(s, effects, log, stats) {
 
 /**
  * Ejecuta el plan. Devuelve cuántos pasos cambiaron algo; `stats` junta lo que
- * hizo el paso 'stop' y qué lanzadores no se lanzaron porque ya corrían
- * (alreadyRunning).
+ * hizo el paso 'stop', qué lanzadores no se lanzaron porque ya corrían
+ * (alreadyRunning) y cuáles no se pudieron lanzar (notStarted).
  */
 export function executePlan(steps, effects, log, stats = {}) {
   let changed = 0;
@@ -258,7 +258,7 @@ export function executePlan(steps, effects, log, stats = {}) {
         break;
       case 'run':
         if (s.unlessRunning && launcherAlreadyRunning(s, effects, log, stats)) break;
-        runStep(s);
+        if (!runStep(s).ok && s.unlessRunning) (stats.notStarted ??= []).push(s.unlessRunning.component);
         break;
       case 'stop':
         if (holds(s.onlyIf) && stopProcesses(s, effects, log, stats)) changed++;
@@ -343,7 +343,8 @@ function summary(mode, { platform, opts, repoDir, uid, stats = {} }) {
   } else {
     const how = (opts.method ?? 'task') === 'task' ? `tarea programada «${TASK_NAMES.daemon}»` : 'lanzador en la carpeta Inicio';
     const already = stats.alreadyRunning ?? [];
-    const when = already.length === 0 ? 'Se lanzó ahora y arranca' : 'Arranca';
+    const failed = stats.notStarted ?? [];
+    const when = already.length === 0 && failed.length === 0 ? 'Se lanzó ahora y arranca' : 'Arranca';
     lines.push(`Autoarranque instalado (${how}): ${comps}. ${when} solo en cada inicio de sesión.`);
     if (already.length) {
       const next = opts.restart ? 'No se pudo cerrar: ver el aviso de arriba.' : 'Usá --restart para relanzarlo ahora.';
@@ -351,12 +352,18 @@ function summary(mode, { platform, opts, repoDir, uid, stats = {} }) {
         `El lanzador del ${already.join(' y del ')} ya estaba corriendo: no se lanzó otro y sigue con lo de antes; lo nuevo vale desde el próximo inicio de sesión. ${next}`,
       );
     } else if (opts.restart) {
+      const [what, launched] = stats.stopFailed
+        ? ['no se pudo cerrar todo lo que corría (ver los avisos de arriba)', '; lo nuevo se lanzó igual']
+        : stats.stopped
+          ? ['se cerró lo que corría (arriba, «cerrado»)', ' y se lanzó lo nuevo']
+          : ['no había nada de este repo corriendo', '; se lanzó lo nuevo'];
+      lines.push(`Con --restart: ${what}${failed.length ? '' : launched}.`);
+    }
+    if (failed.length) {
+      const started = (opts.widget === 'electron' ? ['daemon', 'widget'] : ['daemon']).filter((c) => !already.includes(c) && !failed.includes(c));
+      const retry = failed.map((c) => `schtasks /Run /TN ${TASK_NAMES[c]}`).join(' y ');
       lines.push(
-        stats.stopFailed
-          ? 'Con --restart: no se pudo cerrar todo lo que corría (ver los avisos de arriba); lo nuevo se lanzó igual.'
-          : stats.stopped
-            ? 'Con --restart: se cerró lo que corría (arriba, «cerrado») y se lanzó lo nuevo.'
-            : 'Con --restart: no había nada de este repo corriendo; se lanzó lo nuevo.',
+        `No se pudo lanzar ahora el ${failed.join(' ni el ')} (arriba, «sin efecto»): arranca en el próximo inicio de sesión.${started.length ? ` El ${started[0]} sí se lanzó ahora.` : ''} Para reintentarlo sin cerrar sesión: ${retry}`,
       );
     }
     lines.push(

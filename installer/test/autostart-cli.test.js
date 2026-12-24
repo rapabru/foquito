@@ -956,3 +956,54 @@ test('Windows (tarea): si no se puede ver si la tarea corre, lanza como siempre'
   assert.match(out, /aviso +no se pudo ver si el lanzador del daemon ya corría .*; se lanza igual/);
   assert.match(out, /Se lanzó ahora y arranca solo/);
 });
+
+const failRun = (...components) => (cmd, args) => cmd === 'schtasks' && args[0] === '/Run' && components.some((c) => args[2] === TASK_NAMES[c]);
+
+test('Windows (tarea): si schtasks /Run falla, dice que no se pudo lanzar y que arranca en el próximo inicio de sesión', () => {
+  const sys = fakeSystem({ failCommands: [failRun('daemon')] });
+  assert.equal(run('install', [], deps(WIN, sys)), 0);
+  const out = sys.out.join('\n');
+  assert.match(out, /sin efecto schtasks \/Run \/TN claude-light-daemon \(error simulado \(1\)\)/);
+  assert.match(out, /: daemon\. Arranca solo en cada inicio de sesión\./);
+  assert.match(out, /^No se pudo lanzar ahora el daemon \(arriba, «sin efecto»\): arranca en el próximo inicio de sesión\. Para reintentarlo sin cerrar sesión: schtasks \/Run \/TN claude-light-daemon$/m);
+  assert.doesNotMatch(out, /[Ss]e lanzó/);
+});
+
+test('Windows (tarea): si /Run falla para uno solo de los dos, dice cuál se lanzó y cuál no', () => {
+  for (const [bad, good] of [['daemon', 'widget'], ['widget', 'daemon']]) {
+    const sys = fakeSystem({ files: [ELECTRON], failCommands: [failRun(bad)] });
+    assert.equal(run('install', ['--widget', 'electron'], deps(WIN, sys)), 0);
+    const out = sys.out.join('\n');
+    assert.match(out, new RegExp(`No se pudo lanzar ahora el ${bad} \\(.*próximo inicio de sesión\\. El ${good} sí se lanzó ahora\\.`));
+    assert.doesNotMatch(out, /Se lanzó ahora/);
+  }
+  const both = fakeSystem({ files: [ELECTRON], failCommands: [failRun('daemon', 'widget')] });
+  assert.equal(run('install', ['--widget', 'electron'], deps(WIN, both)), 0);
+  assert.match(both.out.join('\n'), /No se pudo lanzar ahora el daemon ni el widget \(/);
+  assert.doesNotMatch(both.out.join('\n'), /[Ss]e lanzó/);
+});
+
+test('Windows (tarea): un componente que ya corría y otro que no se pudo lanzar: dice las dos cosas', () => {
+  const sys = fakeSystem({ files: [ELECTRON], processes: [wscriptProc(700, TASK_VBS('daemon'))], failCommands: [failRun('widget')] });
+  assert.equal(run('install', ['--widget', 'electron'], deps(WIN, sys)), 0);
+  const out = sys.out.join('\n');
+  assert.match(out, /El lanzador del daemon ya estaba corriendo: no se lanzó otro/);
+  assert.match(out, /No se pudo lanzar ahora el widget \(/);
+  assert.doesNotMatch(out, /[Ss]e lanzó ahora/);
+});
+
+test('Windows (tarea) --restart: si /Run falla, no dice que lanzó lo nuevo', () => {
+  const stopFails = (cmd, args) => cmd === 'powershell.exe' && args.at(-1).startsWith('Stop-Process');
+  for (const [processes, extra, what] of [
+    [RUNNING, [], /^Con --restart: se cerró lo que corría \(arriba, «cerrado»\)\.$/m],
+    [[], [], /^Con --restart: no había nada de este repo corriendo\.$/m],
+    [RUNNING, [stopFails], /^Con --restart: no se pudo cerrar todo lo que corría \(ver los avisos de arriba\)\.$/m],
+  ]) {
+    const sys = fakeSystem({ processes, failCommands: [failRun('daemon'), ...extra] });
+    assert.equal(run('install', ['--restart'], deps(WIN, sys)), 0);
+    const out = sys.out.join('\n');
+    assert.match(out, what);
+    assert.match(out, /No se pudo lanzar ahora el daemon/);
+    assert.doesNotMatch(out, /[Ss]e lanzó/);
+  }
+});
