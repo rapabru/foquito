@@ -19,7 +19,7 @@ import { buildMenuTemplate, statusLine, STATE_LABELS } from './lib/menu.js';
 import { effectiveColors, overrideCss, normalizeHex } from './lib/colors.js';
 import { circleBitmap } from './lib/tray-icon.js';
 import { userDataOverride, bringUpDaemon, probeHealth, closeWithin } from './lib/embedded.js';
-import { hookPaths, hooksStatus, connectHooks, disconnectHooks, syncHooks } from './lib/claude-hooks.js';
+import { hookPaths, hooksStatus, lacksInterrupt, connectHooks, disconnectHooks, syncHooks } from './lib/claude-hooks.js';
 import { loginItemOptions, opensAtLogin } from './lib/login-item.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -87,7 +87,7 @@ if (!app.requestSingleInstanceLock()) {
     hooks = {
       settingsFile: defaultSettingsPath(),
       port: config.port,
-      interrupt: false,
+      interrupt: null, // todavía no se sabe: vale como false, pero sin el aviso del menú
       ...hookPaths({ platform, arch, packaged: app.isPackaged, resourcesPath, repoDir: path.join(HERE, '..'), dataDir }),
     };
     starting = bringUpDaemon({
@@ -215,6 +215,7 @@ if (!app.requestSingleInstanceLock()) {
       lost: client.snapshot !== null && !client.online,
       configError,
       hooks: hooksStatus(hooks),
+      lacksInterrupt: lacksInterrupt(hooks),
       // Sin empaquetar, lo que se abriría es Electron a secas.
       openAtLogin: app.isPackaged ? opensAtLogin(app.getLoginItemSettings(loginItem), process.platform) : null,
     };

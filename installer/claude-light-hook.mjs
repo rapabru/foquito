@@ -66,6 +66,9 @@ function sendEvent(body) {
       port,
       path: '/hook',
       method: 'POST',
+      // Con NODE_USE_ENV_PROXY, el agente global manda por HTTP_PROXY también lo que va
+      // a 127.0.0.1; uno propio no.
+      agent: false,
       headers: { 'Content-Type': 'application/json', 'Content-Length': body.length },
     },
     (res) => {

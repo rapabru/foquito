@@ -201,6 +201,12 @@ Why it works this way:
 - On install, the task is started right away with `schtasks /Run`, unless its
   launcher is already running: it is checked as in the `startup` method (below),
   because with `IgnoreNew` `/Run` succeeds even if it starts nothing.
+- If `/Run` fails, the output marks it with «sin efecto» (no effect), does not say
+  it started it, and adds: «No se pudo lanzar ahora el daemon (arriba, «sin
+  efecto»): arranca en el próximo inicio de sesión. Para reintentarlo sin cerrar
+  sesión: schtasks /Run /TN claude-light-daemon» (the daemon could not be started
+  now: it starts at the next login; to retry without logging out, run that
+  command). If the other component did start, it says so too.
 
 ### `startup` method
 
@@ -249,9 +255,10 @@ For each requested component, after writing the new files and before starting it
   `.vbs`. The order matters: if the program were closed first, the launcher would
   see it die with an error and start it again after 30 s, with the old command
   line.
-- **`task` method**: `schtasks /End` for the task (which stops its `wscript.exe`),
-  it closes that component's program, which `/End` leaves running, and
-  `schtasks /Run`.
+- **`task` method**: it checks whether the task's launcher is running and runs
+  `schtasks /End`, which stops that `wscript.exe`. If it is still alive one second
+  later, it closes it with `Stop-Process`. Then it closes that component's program,
+  which `/End` leaves running, and only then runs `schtasks /Run`.
 
 If it closed something, it waits one second before starting: `Stop-Process`
 returns before the process has finished dying, and a new widget that still finds
@@ -272,6 +279,7 @@ With the `task` method:
 
 ```
   ok        schtasks /End /TN claude-light-daemon
+  cerrado   lanzador del daemon (wscript.exe, PID 3816)
   cerrado   daemon (node.exe, PID 4120)
   ok        schtasks /Run /TN claude-light-daemon
 ```
@@ -283,14 +291,12 @@ closed and the new one was started.)
 If nothing was running, it says `no había lanzador ni daemon de este repo
 corriendo` (no launcher or daemon of this repo was running) and starts it anyway.
 If PowerShell cannot list the processes or cannot close the daemon or the widget,
-it warns and starts it anyway. With the `startup` method, if it cannot close the
-launcher, it does not close
-the program (the launcher would start it again) and does not start another one:
-what was there stays, and the output ends with "No se pudo cerrar: ver el aviso
-de arriba" (it could not be closed: see the warning above). With the `task`
-method, if the launcher is still alive one second after `/End`, it warns, does not
-start another one and the output ends the same way. As on uninstall, this
-repo's daemon or widget is closed even if you started it by hand.
+it warns and starts it anyway. With both methods, if it cannot close the
+launcher, it does not close the program (the launcher would start it again) and
+does not start another one: what was there stays, and the output ends with "No se
+pudo cerrar: ver el aviso de arriba" (it could not be closed: see the warning
+above). As on uninstall, this repo's daemon or widget is closed even if you
+started it by hand.
 
 Without `--restart`, what is running for the requested components with the same
 method is not closed: if the
@@ -326,18 +332,22 @@ running, like `launchctl bootout` on macOS. It only does so if some `.vbs`
 launcher is installed, in this order:
 
 1. `schtasks /End` for each task, which stops the launcher's `wscript.exe`.
-2. It looks up with PowerShell (`Get-CimInstance Win32_Process`) the `node.exe`
-   processes with `<repo>\daemon\index.js` in their command line and the
-   `electron.exe` processes with `<repo>\widget-electron`, and closes them with
-   `Stop-Process`. The path is compared whole, ignoring case and the kind of
-   slash, so it does not touch the daemon of another copy of the repo
+2. For each component, it looks up with PowerShell
+   (`Get-CimInstance Win32_Process`) the `wscript.exe` (or `cscript.exe`) running
+   its `.vbs` in the Startup folder and closes it with `Stop-Process`. Then it
+   closes the program: the `node.exe` processes with `<repo>\daemon\index.js` in
+   their command line or the `electron.exe` processes with
+   `<repo>\widget-electron`. The path is compared whole, ignoring case and the
+   kind of slash, so it does not touch the daemon of another copy of the repo
    (`…\claude-light-otro`) or other node programs.
-3. Right after that it deletes the `.vbs` files, and then the tasks.
+3. It deletes the `.vbs` files, and then the tasks.
 
-The order matters with the `startup` method, where nothing stops the
-`wscript.exe`: when the program dies with an error, the launcher waits 30 s and
-only starts it again if its `.vbs` still exists. Since the `.vbs` is deleted a
-moment after closing, the launcher ends without starting anything.
+The order matters with the `startup` method, where `/End` stops nothing. If only
+the program were closed, the launcher would stay asleep for up to 30 s, and a
+reinstall right away would see it running and not start another one. So the
+launcher is closed first. If it cannot be closed, the program is closed anyway:
+the `.vbs` is deleted next and, without it, the launcher does not start the
+program again.
 
 The process list does not reliably show which processes start at login launched,
 so a daemon or widget of this repo that you opened by hand is closed too (not an
@@ -466,3 +476,8 @@ What the tests cannot cover because it needs the real system.
     answers and no tasks or `.vbs` files remain. A minute later they are still
     closed. Running it again says "Nada que hacer" (nothing to do). Repeat it
     with an install made with `--method startup`.
+11. Reinstall right away: with `--method startup --widget electron` installed, run
+    `npm run uninstall-autostart` and, without waiting, `npm run
+    install-autostart -- --method startup --widget electron`. The output does not
+    say "ya estaba corriendo" (it was already running) and
+    `curl http://127.0.0.1:7777/health` answers within a few seconds.

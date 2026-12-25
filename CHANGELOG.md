@@ -6,6 +6,35 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-25
+
+### Added
+- The app's tray menu now says when cancelling will not turn the light off right
+  away: it is connected to Claude Code but without the `Interrupt` hook, because
+  no Claude Code 2.1.335 or later was found, or an older one is installed too.
+  The note is not shown while the version is still being checked.
+
+### Changed
+- CI also runs the tests on Node 24 and 26.
+- Shorter README, in English and Spanish: what it does, how to install it and where
+  to read more. The details moved to `docs/en/usage.md` and `docs/uso.md`.
+
+### Fixed
+- The Node event hook no longer sends the event to an HTTP proxy when Node's
+  built-in proxy support is on (`NODE_USE_ENV_PROXY=1` or `--use-env-proxy` with
+  `HTTP_PROXY`, Node 22.21 / 24.5 or later): the text of your prompts was
+  addressed to 127.0.0.1 but went through the proxy.
+- On Windows, `uninstall-autostart` now closes the Startup folder's launcher
+  before the program it runs. Before, the launcher stayed asleep for up to 30 s,
+  and reinstalling right away with `--method startup` found it "already running"
+  and started nothing.
+- On Windows, when `schtasks /Run` fails, `install-autostart` no longer says it
+  started that component: the summary names it, says it starts at the next login
+  and gives the command to retry.
+- On Windows, `install-autostart --restart` with the `task` method now reports the
+  launcher it closed instead of saying nothing was running, and if it cannot
+  close the launcher it leaves the program running, as with `startup`.
+
 ## [0.5.0] - 2026-12-23
 
 ### Added
@@ -195,7 +224,8 @@ All notable changes to this project are listed here. The format follows
   desktop, with a tray menu for corner, size, display and watched project, saved
   preferences and automatic reconnection.
 
-[Unreleased]: https://github.com/rapabru/claude-light/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/rapabru/claude-light/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/rapabru/claude-light/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/rapabru/claude-light/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/rapabru/claude-light/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/rapabru/claude-light/compare/v0.3.0...v0.3.1
