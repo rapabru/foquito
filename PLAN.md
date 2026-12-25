@@ -67,7 +67,7 @@ Hoja de ruta por fases. Los cambios de cada versión están en
 - [x] En Windows, reinstalar sin el widget también lo cierra, y el resumen no dice que lanzó una tarea que ya corría
 - [x] Probar en Windows lo de la línea anterior (2026-12-23)
 - [x] En Windows, desinstalar cierra también el lanzador de la carpeta Inicio, y el resumen dice si no se pudo lanzar
-- [ ] Probar en Windows lo de la línea anterior
+- [x] Probar en Windows lo de la línea anterior (2026-12-25)
 
 ## Fase 7: Pulido y documentación
 - [x] Sonido o notificación nativa opcional

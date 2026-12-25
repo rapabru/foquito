@@ -6,6 +6,8 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-25
+
 ### Added
 - The app's tray menu now says when cancelling will not turn the light off right
   away: it is connected to Claude Code but without the `Interrupt` hook, because
@@ -14,6 +16,8 @@ All notable changes to this project are listed here. The format follows
 
 ### Changed
 - CI also runs the tests on Node 24 and 26.
+- Shorter README, in English and Spanish: what it does, how to install it and where
+  to read more. The details moved to `docs/en/usage.md` and `docs/uso.md`.
 
 ### Fixed
 - The Node event hook no longer sends the event to an HTTP proxy when Node's
@@ -220,7 +224,8 @@ All notable changes to this project are listed here. The format follows
   desktop, with a tray menu for corner, size, display and watched project, saved
   preferences and automatic reconnection.
 
-[Unreleased]: https://github.com/rapabru/claude-light/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/rapabru/claude-light/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/rapabru/claude-light/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/rapabru/claude-light/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/rapabru/claude-light/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/rapabru/claude-light/compare/v0.3.0...v0.3.1
