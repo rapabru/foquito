@@ -67,6 +67,11 @@ export function request(port, method, path, { body, signal, timeoutMs = DEFAULT_
     });
     req.on('timeout', () => req.destroy(Object.assign(new Error('timeout'), { code: 'TIMEOUT' })));
     req.on('error', (err) => reject(isAbort(err) ? err : new DaemonUnreachableError(port, describe(err))));
+    // Sin esto, ante un 101 node corta el socket sin avisar y la promesa no terminaría nunca.
+    req.on('upgrade', (res, socket) => {
+      socket.destroy();
+      reject(new DaemonResponseError(`lo que responde en http://${HOST}:${port} no parece el daemon de claude-light`, res.statusCode));
+    });
     req.end(data);
   });
 }
