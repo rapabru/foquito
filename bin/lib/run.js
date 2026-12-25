@@ -131,7 +131,7 @@ export async function run(argv, { log = console.log, error = console.error, env 
     opts = parseArgs(npm.argv);
   } catch (err) {
     if (!(err instanceof UsageError)) throw err;
-    error(`claude-light: ${err.message}\nUsa \`claude-light --help\` para ver los comandos y las opciones.`);
+    error(`claude-light: ${err.message}\nUsá \`claude-light --help\` para ver los comandos y las opciones.`);
     return EXIT.USAGE;
   }
   if (opts.help) {
@@ -162,7 +162,7 @@ export async function run(argv, { log = console.log, error = console.error, env 
       return EXIT.INTERRUPTED;
     }
     if (err instanceof DaemonUnreachableError) {
-      error(`claude-light: ${err.message}. ¿Está corriendo? Inícialo con \`npm start\`.`);
+      error(`claude-light: ${err.message}. ¿Está corriendo? Inicialo con \`npm start\`.`);
       return EXIT.ERROR;
     }
     error(`claude-light: ${err.message}`);

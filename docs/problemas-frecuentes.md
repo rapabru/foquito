@@ -154,7 +154,7 @@ correr `npm start`, el daemon se detiene con este mensaje:
 
 ```
 claude-light: el puerto 7777 ya está en uso. ¿Hay otro daemon corriendo?
-Cambia "port" en <archivo de configuración> o usa la variable CLAUDE_LIGHT_PORT.
+Cambiá "port" en <archivo de configuración> o usá la variable CLAUDE_LIGHT_PORT.
 ```
 
 **Causa probable.**
@@ -249,7 +249,7 @@ guarda la ruta absoluta del repo y la de `node`.
 
 ```bash
 npm run install-hooks
-npm run install-autostart       # solo si usas el arranque automático
+npm run install-autostart       # solo si usás el arranque automático
 ```
 
 Lo mismo vale si cambiás de versión de Node y la ruta de `node` cambia (nvm,
