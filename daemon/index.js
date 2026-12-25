@@ -87,7 +87,7 @@ try {
   if (err.code === 'EADDRINUSE') {
     error(
       `el puerto ${config.port} ya está en uso. ¿Hay otro daemon corriendo?\n` +
-        `Cambia "port" en ${configFile} o usa la variable CLAUDE_LIGHT_PORT.`,
+        `Cambiá "port" en ${configFile} o usá la variable CLAUDE_LIGHT_PORT.`,
     );
   } else {
     error(`no se pudo escuchar en ${HOST}:${config.port}: ${err.message}`);
