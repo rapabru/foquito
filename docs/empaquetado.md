@@ -20,7 +20,8 @@ una Mac Intel, los avisos de Gatekeeper y de SmartScreen con una descarga, y
 - `THIRD_PARTY_NOTICES`, en la carpeta de recursos: los avisos de licencia del
   runtime de Go del hook y de los componentes del instalador de Windows. Se rehace
   a mano cuando cambia la versión de Go, de electron-builder o de los plugins de
-  NSIS; nada lo controla.
+  NSIS. Un test falla si la versión de Go o de electron-builder no es la que
+  nombra el aviso; los plugins de NSIS no los controla nada.
 
 Si al arrancar ya hay un daemon de claude-light en el puerto, la app usa ese.
 
@@ -49,8 +50,10 @@ misma.
 | `bin/claude-light-hook` (`.exe` en Windows) | la copia del hook que ejecuta Claude Code |
 
 Son aparte de los del repo y no se migran. La CLI del repo e `install-hooks` leen
-el `config.json` del repo, no el de la app. Si cambiás el puerto en el de la app,
-sus hooks se actualizan al volver a abrirla.
+el `config.json` del repo, no el de la app. La excepción: si no elegiste puerto y
+el de defecto rechaza la conexión, la CLI prueba el de la app (ver
+[CLI](../README.es.md#cli)). Si cambiás el puerto en el de la app, sus hooks se
+actualizan al volver a abrirla.
 
 ## Actualizar
 

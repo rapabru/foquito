@@ -227,6 +227,13 @@ comandos aceptan `--port <n>`; si no, usan el puerto del daemon (`config.json`
 o `CLAUDE_LIGHT_PORT`). Si el daemon no está corriendo, lo dicen y salen con
 código 1.
 
+La CLI también llega a la [app empaquetada](docs/empaquetado.md) en macOS y
+Windows. Si no elegiste puerto (ni `--port`, ni `CLAUDE_LIGHT_PORT`, ni
+`CLAUDE_LIGHT_CONFIG`, ni `port` en el `config.json` del repo) y el de defecto
+rechaza la conexión, prueba el puerto del `config.json` de la app, comprueba que
+ahí conteste claude-light y lo dice en una línea por stderr. No encuentra una app
+abierta con `--user-data-dir`.
+
 ## Widget de escritorio (Electron)
 
 <p align="center">

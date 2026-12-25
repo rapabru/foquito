@@ -158,7 +158,7 @@ the program prints it):
 
 ```
 claude-light: el puerto 7777 ya está en uso. ¿Hay otro daemon corriendo?
-Cambia "port" en <config file> o usa la variable CLAUDE_LIGHT_PORT.
+Cambiá "port" en <config file> o usá la variable CLAUDE_LIGHT_PORT.
 ```
 
 It means: "the port 7777 is already in use. Is another daemon running? Change

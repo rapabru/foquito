@@ -227,6 +227,13 @@ sessions come back with their next event. All commands take `--port <n>`; by def
 (`config.json` or `CLAUDE_LIGHT_PORT`). If the daemon is not running, they say
 so and exit with code 1.
 
+The CLI also reaches the [packaged app](docs/en/packaging.md) on macOS and
+Windows. If you chose no port (no `--port`, `CLAUDE_LIGHT_PORT`,
+`CLAUDE_LIGHT_CONFIG` or `port` in the repo's `config.json`) and the default one
+refuses the connection, it tries the port in the app's `config.json`, checks that
+claude-light answers there and says so in one line on stderr. It does not find an
+app opened with `--user-data-dir`.
+
 ## Desktop widget (Electron)
 
 <p align="center">

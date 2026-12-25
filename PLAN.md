@@ -93,8 +93,16 @@ Hoja de ruta por fases. Los cambios de cada versión están en
 - [x] El hook en Node no usa el proxy de `NODE_USE_ENV_PROXY`; el CLI, el widget y la app, tampoco
 - [x] El aviso de la bandeja dice la causa y vuelve a consultar la versión sin reabrir la app
 - [ ] Probar en Windows las dos líneas anteriores
+- [x] La CLI encuentra el daemon de la app empaquetada cuando nadie eligió puerto
+- [x] Los mensajes de consola que seguían en tuteo, en voseo
+- [x] El instalador y el portable de Windows ya no llevan `elevate.exe`
+- [ ] Probar en Windows la CLI con la app abierta, y el instalador y el portable sin `elevate.exe`
+- [ ] Probar en macOS la CLI con la app abierta
 - [x] CI con Node 20, 22, 24 y 26
 - [x] Para publicar el repo: `THIRD_PARTY_NOTICES` en los ejecutables, `SECURITY.md` y acciones fijadas por SHA
+- [x] Un test avisa si `THIRD_PARTY_NOTICES` nombra otra versión de Go o de electron-builder
+- [x] Workflow manual `Package`: arma los ejecutables sin publicar nada
+- [ ] Correr el workflow `Package`: GitHub solo deja lanzarlo cuando el archivo esté en `main`
 - [ ] Al publicar el repo: activar el reporte privado de vulnerabilidades, que es adonde manda `SECURITY.md`
 - [ ] Probar a mano en Windows: SmartScreen, el menú de la bandeja y «Abrir al iniciar sesión»
 - [ ] Probar a mano en macOS: abrir el dmg bajado (Gatekeeper), «Abrir al iniciar sesión», cerrar sesión con la app abierta, y la app x64 en una Intel
