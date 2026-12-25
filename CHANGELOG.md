@@ -17,13 +17,25 @@ All notable changes to this project are listed here. The format follows
   of the Go runtime in the hook and of the Windows installer components.
 - A security policy (`SECURITY.md`): report vulnerabilities privately through
   GitHub.
+- The CLI (`status`, `set`, `clear`, `test`) finds the packaged app's daemon on
+  macOS and Windows: if no port was chosen and the default one refuses the
+  connection, it tries the port in the app's own `config.json`, checks that a
+  claude-light answers there and says so in one line on stderr.
+- A manual `Package` workflow that builds the macOS and Windows executables
+  without publishing anything.
 
 ### Changed
 - CI also runs the tests on Node 24 and 26.
 - The GitHub Actions used by CI and releases are pinned to commit SHAs.
 - The documentation in Spanish now uses `vos` (Rioplatense Spanish).
+- The Windows installer and portable executable no longer include `elevate.exe`,
+  which the app did not use.
+- Spanish console messages that still used «tú» forms now use «vos» (port
+  already in use, usage error, daemon not running).
 
 ### Fixed
+- The CLI no longer hangs if what listens on the port answers with a
+  `101 Switching Protocols`.
 - The CLI, the widget and the app no longer talk to the local daemon through an
   HTTP proxy when Node's built-in proxy support is on (`NODE_USE_ENV_PROXY=1` or
   `--use-env-proxy` with `HTTP_PROXY`, Node 22.21 / 24.5 or later): the CLI and
