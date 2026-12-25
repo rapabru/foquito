@@ -7,12 +7,6 @@ All notable changes to this project are listed here. The format follows
 ## [Unreleased]
 
 ### Added
-- The app's tray menu now says when cancelling will not turn the light off right
-  away because it is connected to Claude Code without the `Interrupt` hook, with
-  one note for an older Claude Code and another when it found no `claude` or one
-  did not answer. The note is not shown until the first check ends. While it
-  shows, hovering the tray icon checks again, at most once a minute, so there is
-  no need to reopen the app after updating.
 - The packaged apps include a `THIRD_PARTY_NOTICES` file with the license notices
   of the Go runtime in the hook and of the Windows installer components.
 - A security policy (`SECURITY.md`): report vulnerabilities privately through
@@ -25,7 +19,10 @@ All notable changes to this project are listed here. The format follows
   without publishing anything.
 
 ### Changed
-- CI also runs the tests on Node 24 and 26.
+- The tray menu's note about cancelling now gives the cause: an older Claude Code,
+  or no `claude` found or one that did not answer. While it shows, hovering the
+  tray icon checks again, at most once a minute, so there is no need to reopen the
+  app after updating.
 - The GitHub Actions used by CI and releases are pinned to commit SHAs.
 - The documentation in Spanish now uses `vos` (Rioplatense Spanish).
 - The Windows installer and portable executable no longer include `elevate.exe`,
@@ -44,6 +41,21 @@ All notable changes to this project are listed here. The format follows
   check waiting for more than 5 s.
 - Disconnecting or quitting the app while it checks the version no longer lets a
   pending connection write `settings.json` afterwards.
+
+## [0.5.1] - 2026-12-25
+
+### Added
+- The app's tray menu now says when cancelling will not turn the light off right
+  away: it is connected to Claude Code but without the `Interrupt` hook, because
+  no Claude Code 2.1.335 or later was found, or an older one is installed too.
+  The note is not shown while the version is still being checked.
+
+### Changed
+- CI also runs the tests on Node 24 and 26.
+- Shorter README, in English and Spanish: what it does, how to install it and where
+  to read more. The details moved to `docs/en/usage.md` and `docs/uso.md`.
+
+### Fixed
 - The Node event hook no longer sends the event to an HTTP proxy when Node's
   built-in proxy support is on (`NODE_USE_ENV_PROXY=1` or `--use-env-proxy` with
   `HTTP_PROXY`, Node 22.21 / 24.5 or later): the text of your prompts was
@@ -248,7 +260,8 @@ All notable changes to this project are listed here. The format follows
   desktop, with a tray menu for corner, size, display and watched project, saved
   preferences and automatic reconnection.
 
-[Unreleased]: https://github.com/rapabru/claude-light/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/rapabru/claude-light/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/rapabru/claude-light/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/rapabru/claude-light/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/rapabru/claude-light/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/rapabru/claude-light/compare/v0.3.0...v0.3.1

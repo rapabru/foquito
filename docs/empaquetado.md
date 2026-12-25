@@ -52,7 +52,7 @@ misma.
 Son aparte de los del repo y no se migran. La CLI del repo e `install-hooks` leen
 el `config.json` del repo, no el de la app. La excepción: si no elegiste puerto y
 el de defecto rechaza la conexión, la CLI prueba el de la app (ver
-[CLI](../README.es.md#cli)). Si cambiás el puerto en el de la app, sus hooks se
+[CLI](uso.md#cli)). Si cambiás el puerto en el de la app, sus hooks se
 actualizan al volver a abrirla.
 
 ## Actualizar

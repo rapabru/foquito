@@ -1,6 +1,6 @@
 {
   "name": "claude-light-widget",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "private": true,
   "description": "Widget de escritorio (Electron) para la luz de estado: ventana transparente, siempre encima, con menú en la bandeja",
   "type": "module",

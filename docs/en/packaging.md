@@ -55,7 +55,7 @@ portable build and the installer use the same one.
 They are separate from the repo's and are not migrated. The repo's CLI and
 `install-hooks` read the repo's `config.json`, not the app's. The exception: if
 you chose no port and the default one refuses the connection, the CLI tries the
-app's (see [CLI](../../README.md#cli)). If you change the port in the app's one,
+app's (see [CLI](usage.md#cli)). If you change the port in the app's one,
 its hooks are updated when you open the app again.
 
 ## Updating
