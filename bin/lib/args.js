@@ -14,7 +14,8 @@ Comandos:
   test                recorre idle → working → waiting → done con una sesión de prueba
 
 Opciones:
-  --port <n>          puerto del daemon (por defecto el de config.json o CLAUDE_LIGHT_PORT)
+  --port <n>          puerto del daemon (por defecto el de config.json o CLAUDE_LIGHT_PORT;
+                      si no elegiste ninguno y el 7777 no contesta, prueba el de la app)
   --json              status, set y clear: imprime el JSON del daemon tal cual
   --project <nombre>  status: solo las sesiones de ese proyecto
   --session-id <id>   set y clear: sesión que cambia o se quita (por defecto "manual")
