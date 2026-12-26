@@ -23,9 +23,12 @@ All notable changes to this project are listed here. The format follows
   or no `claude` found or one that did not answer. While it shows, hovering the
   tray icon checks again, at most once a minute, so there is no need to reopen the
   app after updating.
-- The light and its tray icon are visible on dark backgrounds: at rest they have a
-  light grey border, and with no daemon they show an empty ring (dashed, except
-  for the 16 px tray icon), the same when the app starts as when the daemon stops.
+- The light is visible on dark backgrounds: at rest it has a light grey border, and
+  with no daemon it is an empty dashed ring, the same when the app starts as when
+  the daemon stops.
+- The menu bar and tray icon is now a light bulb: violet at rest, the colour of the
+  state when something is going on, and empty and grey with no daemon. The app icon
+  is the same violet bulb.
 - On Windows, `install-autostart` without `--widget electron` now says so when it
   removes a widget that was installed, and gives the exact command to keep it.
 - The GitHub Actions used by CI and releases are pinned to commit SHAs.

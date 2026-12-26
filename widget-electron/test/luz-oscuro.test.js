@@ -1,11 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { renderWidget } from '../../daemon/widget.js';
 import { DEFAULTS } from '../../daemon/config.js';
-import { circleBitmap, hexToRgb, trayLook, RING } from '../lib/tray-icon.js';
+import { bulbBitmap, hexToRgb, trayLook, BULB, RING } from '../lib/tray-icon.js';
 
 const offline = readFileSync(new URL('../offline.html', import.meta.url), 'utf8');
 const widget = renderWidget({ size: 32, colors: DEFAULTS.colors });
@@ -65,40 +64,46 @@ test('«sin conexión»: el mismo aro punteado en /widget y en offline.html', ()
 const pixel = (buf, px, x, y) => [...buf.subarray((y * px + x) * 4, (y * px + x) * 4 + 4)];
 const bgra = (hex) => [...hexToRgb(hex).reverse(), 255];
 
-test('bandeja: en reposo lleva el borde; sin conexión es un aro sin relleno', () => {
-  assert.equal(RING, '#8a8a8a');
-  const colors = DEFAULTS.colors;
+const tray = (px, look) => {
+  const { hex, options } = trayLook({ colors: DEFAULTS.colors, ...look });
+  return bulbBitmap(px, hex, options);
+};
+
+test('bandeja: un foquito violeta en reposo, del color del estado cuando pasa algo', () => {
   for (const px of [16, 32]) {
-    const mid = px / 2;
-    // radio 0,4·px desde (px-1)/2: el primer píxel pleno desde la izquierda
-    const edge = Math.ceil((px - 1) / 2 - px * 0.4 + 0.5);
-
-    const idle = trayLook({ online: true, state: 'idle', colors });
-    const idleBuf = circleBitmap(px, idle.hex, idle.options);
-    assert.deepEqual(pixel(idleBuf, px, mid, mid), bgra(colors.idle));
-    assert.deepEqual(pixel(idleBuf, px, edge, mid), bgra(RING));
-
-    const off = trayLook({ online: false, state: 'working', colors });
-    const offBuf = circleBitmap(px, off.hex, off.options);
-    assert.deepEqual(pixel(offBuf, px, mid, mid), [0, 0, 0, 0]);
-    // el aro puede ser punteado: se busca el píxel más cubierto de la franja
-    let best = [0, 0, 0, 0];
-    for (let y = 0; y < px; y++) {
-      for (let x = 0; x < px; x++) if (pixel(offBuf, px, x, y)[3] > best[3]) best = pixel(offBuf, px, x, y);
+    const glass = [px / 2, Math.round(px * 0.4)];
+    const base = [px / 2, Math.round(px * 0.87)];
+    for (const [state, hex] of [['idle', BULB], [undefined, BULB], ...['working', 'waiting', 'done'].map((s) => [s, DEFAULTS.colors[s]])]) {
+      const buf = tray(px, { online: true, state });
+      assert.deepEqual(pixel(buf, px, ...glass), bgra(hex), `${px} ${state}`);
+      assert.deepEqual(pixel(buf, px, ...base), bgra(hex), `${px} ${state}`);
+      assert.equal(pixel(buf, px, 0, 0)[3], 0);
+      assert.equal(pixel(buf, px, px / 2, px * 0.78)[3], 0, 'el corte entre el vidrio y la rosca');
     }
-    assert.deepEqual(best, bgra(RING));
   }
 });
 
-test('bandeja: trabajando, esperando y terminó quedan como estaban', () => {
-  for (const state of ['working', 'waiting', 'done']) {
-    const look = trayLook({ online: true, state, colors: DEFAULTS.colors });
-    assert.deepEqual(look, { hex: DEFAULTS.colors[state], options: {} });
+test('bandeja: sin conexión, el foquito queda vacío y gris, sea cual sea el último estado', () => {
+  for (const px of [16, 32]) {
+    const buf = tray(px, { online: false, state: 'working' });
+    assert.deepEqual(pixel(buf, px, px / 2, Math.round(px * 0.4)), [0, 0, 0, 0]);
+    assert.deepEqual(pixel(buf, px, px / 2, Math.round(px * 0.87)), bgra(RING));
   }
-  assert.equal(trayLook({ online: true, state: undefined, colors: DEFAULTS.colors }).hex, DEFAULTS.colors.idle);
 });
 
-test('el dibujo del ícono de la app no cambia', () => {
-  const sum = createHash('sha256').update(circleBitmap(1024, '#2f7bff')).digest('hex');
-  assert.equal(sum, '469173415190f98dfe73871d627409fdc5768a68ed9b4786906cecd083833eed');
+test('bandeja: un color propio de reposo manda, con borde claro', () => {
+  const colors = { ...DEFAULTS.colors, idle: '#204080' };
+  assert.deepEqual(trayLook({ online: true, state: 'idle', colors }), { hex: '#204080', options: { border: RING } });
+  const buf = tray(32, { online: true, state: 'idle', colors });
+  assert.deepEqual(pixel(buf, 32, 16, 13), bgra('#204080'));
+  assert.deepEqual(pixel(buf, 32, 16, 28), bgra(RING));
+});
+
+test('el violeta del foquito se ve en una barra clara y en una oscura', () => {
+  const luminance = (hex) => {
+    const [r, g, b] = hexToRgb(hex).map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contrast = (a, b) => (Math.max(luminance(a), luminance(b)) + 0.05) / (Math.min(luminance(a), luminance(b)) + 0.05);
+  for (const bar of ['#1e1e1e', '#ffffff', '#f5f5f5']) assert.ok(contrast(BULB, bar) >= 3, bar);
 });

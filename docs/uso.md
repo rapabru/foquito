@@ -69,8 +69,11 @@ lo que hay debajo.
 
 En reposo es gris, con un borde claro. Si no llega al daemon, al arrancar o
 porque se cayó, queda un aro punteado, sin relleno, y se reconecta sola cuando
-vuelve. El ícono de la bandeja sigue lo mismo (a 16 px el aro es continuo). Los
-[widgets nativos](../widget-native/README.md), en cambio, se atenúan.
+vuelve. Los [widgets nativos](../widget-native/README.md), en cambio, se atenúan.
+
+El ícono de la barra es un foquito: violeta en reposo, del color del estado cuando
+pasa algo, y vacío y gris sin conexión. Si elegís un color propio para el reposo,
+usa ese.
 
 Todo se configura desde su ícono en la barra de menú (macOS) o en la bandeja (Windows):
 

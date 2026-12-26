@@ -1,5 +1,7 @@
-// Ícono de la bandeja: un círculo del color del estado (un aro sin conexión), como bitmap BGRA
+// Íconos de la bandeja (un foquito del color del estado) y del menú, como bitmap BGRA
 // (lo que acepta nativeImage.createFromBitmap), con borde suavizado.
+
+import { DEFAULTS } from '../../daemon/config.js';
 
 export function hexToRgb(hex) {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex ?? '');
@@ -7,46 +9,59 @@ export function hexToRgb(hex) {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
+/** Violeta del foquito: el ícono de la app, y la bandeja en reposo. Llega a 3:1 en una barra clara y en una oscura. */
+export const BULB = '#8b5cf6';
 /** El borde de la luz en reposo y sin conexión (el mismo de /widget y offline.html). */
 export const RING = '#8a8a8a';
-const DASHES = 8;
-const DASH_DUTY = 0.6;
 
 const clamp = (v) => Math.max(0, Math.min(1, v));
 
-/** Qué dibujar en la bandeja; `options` son las de circleBitmap. */
-export function trayLook({ online, state, colors }) {
-  if (!online) return { hex: colors.idle, options: { border: RING, hollow: true } };
-  const key = state in colors ? state : 'idle';
-  return { hex: colors[key], options: key === 'idle' ? { border: RING } : {} };
+/** `px` de lado: un círculo, para las muestras del menú Colores. */
+export function circleBitmap(px, hex) {
+  const c = (px - 1) / 2;
+  const rgb = hexToRgb(hex);
+  return draw(px, (x, y) => [rgb, clamp(px * 0.4 + 0.5 - Math.hypot(x - c, y - c))]);
 }
 
-/** `px` de lado; `border` es el color del borde y `hollow` deja solo el aro. */
-export function circleBitmap(px, hex, { border = null, hollow = false } = {}) {
+/** Qué foquito dibujar en la bandeja; `options` son las de bulbBitmap. */
+export function trayLook({ online, state, colors }) {
+  if (!online) return { hex: RING, options: { hollow: true } };
+  if (state in colors && state !== 'idle') return { hex: colors[state], options: {} };
+  // El gris de reposo de la luz no dice nada en la barra; uno elegido por la persona, sí.
+  if (colors.idle === DEFAULTS.colors.idle) return { hex: BULB, options: {} };
+  return { hex: colors.idle, options: { border: RING } };
+}
+
+/** `px` de lado; `border` es el color del borde y `hollow` deja el vidrio vacío. */
+export function bulbBitmap(px, hex, { border = null, hollow = false } = {}) {
   const fill = hexToRgb(hex);
   const edge = border && hexToRgb(border);
+  const unit = px / 16;
+  return draw(px, (x, y) => {
+    const [glass, base] = bulbDistance(Math.abs((x + 0.5) / unit - 8), (y + 0.5) / unit);
+    const cover = (d) => clamp(0.5 - d * unit);
+    const rim = cover(-glass - 1.4);
+    const alpha = Math.max(cover(glass) * (hollow ? rim : 1), cover(base));
+    return [edge ? fill.map((v, i) => v + (edge[i] - v) * rim) : fill, alpha];
+  });
+}
+
+// Distancia con signo al vidrio y a la rosca, en una grilla de 16: a 16 px los bordes de la
+// rosca y el corte que la separa del vidrio caen justo en píxeles. `x` va desde el eje.
+function bulbDistance(x, y) {
+  const globe = Math.hypot(x, y - 6.4) - 5.4;
+  const neck = Math.max(9.9 - y, y - 12, ((x - 4.1) * 2.1 + (y - 9.9) * 1.6) / Math.hypot(2.1, 1.6));
+  const qx = x - 1.9;
+  const qy = Math.abs(y - 14) - 0.4;
+  const base = Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - 0.6;
+  return [Math.min(globe, neck), base];
+}
+
+function draw(px, at) {
   const buf = Buffer.alloc(px * px * 4);
-  const c = (px - 1) / 2;
-  const radius = px * 0.4;
-  // El aro solo va más grueso, como en la luz: a 16 px uno fino se pierde en el suavizado.
-  const width = px * (hollow ? 0.12 : 0.09);
-  // A 16 px el punteado se vuelve ruido: el aro va continuo.
-  const period = hollow && px >= 32 ? (2 * Math.PI * (radius - width / 2)) / DASHES : 0;
   for (let y = 0; y < px; y++) {
     for (let x = 0; x < px; x++) {
-      const d = Math.hypot(x - c, y - c);
-      let a = clamp(radius + 0.5 - d);
-      const inRing = edge ? clamp(d - (radius - width) + 0.5) : 0;
-      if (hollow) {
-        a *= inRing;
-        if (period) {
-          const along = (Math.atan2(y - c, x - c) + Math.PI) * (radius - width / 2);
-          a *= clamp((period * DASH_DUTY) / 2 - Math.abs((along % period) - period / 2) + 0.5);
-        }
-      }
-      // En el aro solo no hay relleno con el que mezclar: el suavizado queda en el alfa.
-      const mix = hollow ? 1 : inRing;
-      const [r, g, b] = edge ? fill.map((v, i) => v + (edge[i] - v) * mix) : fill;
+      const [[r, g, b], a] = at(x, y);
       const i = (y * px + x) * 4;
       // BGRA con alfa premultiplicado
       buf[i] = Math.round(b * a);
