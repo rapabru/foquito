@@ -13,7 +13,7 @@ const rule = (html, selector) => html.match(new RegExp(`(?:^|\\n)\\s*${selector}
 
 /** Corre el script de /widget con un DOM y un EventSource de mentira. */
 function runWidget() {
-  const el = { className: widget.match(/id="light" class="([^"]*)"/)[1], style: { setProperty() {} }, setAttribute() {} };
+  const el = { className: widget.match(/id="light" class="([^"]*)"/)[1], style: { setProperty() {} }, attrs: {}, setAttribute(name, value) { this.attrs[name] = value; } };
   let source;
   class EventSource {
     static CLOSED = 2;
@@ -37,6 +37,7 @@ test('/widget: «sin conexión» no depende del último estado', () => {
     assert.equal(el.className, state);
     source.onerror();
     assert.equal(el.className, 'offline');
+    assert.match(el.attrs['aria-label'], /sin conexión/, 'el lector de pantalla dice lo mismo');
   }
 });
 

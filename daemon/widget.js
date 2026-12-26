@@ -97,6 +97,7 @@ export function renderWidget({ size = DEFAULT_WIDGET_SIZE, colors, project = nul
   function offline() {
     el.className = 'offline';
     el.title = NAME + ': sin conexión con el daemon';
+    el.setAttribute('aria-label', el.title);
   }
 
   let es;
