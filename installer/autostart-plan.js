@@ -22,7 +22,8 @@
 //   { kind: 'stop', repoDir, list: { cmd, args }, component, launcher?, vbsRemoved?, why?, onlyIf? }
 //     cierra el `component` ('daemon' o 'widget') de repoDir si está corriendo (solo
 //     Windows): `list` enumera los procesos y processesToStop() elige cuáles; si algo
-//     falla, avisa y sigue.
+//     falla, avisa y sigue. Los que Windows muestra sin línea de comandos no se cierran:
+//     se avisan una vez, al final (ver hiddenProcesses()).
 //     launcher: antes cierra los wscript o cscript que corren ese .vbs (ver
 //     runningLaunchers()); si no puede, deja el programa como estaba.
 //     vbsRemoved: el plan borra ese .vbs después de los cierres, así que el lanzador
@@ -654,6 +655,20 @@ function containsWholeFile(text, needle) {
     if (edge(text[i - 1]) && edge(text[i + needle.length])) return true;
   }
   return false;
+}
+
+/**
+ * Los procesos que podrían ser el `component` (o su lanzador, con launcher: true)
+ * pero que Windows lista sin línea de comandos, como hace con los que corren como
+ * administrador o son de otro usuario. No se sabe de quién son: solo sirven para
+ * avisar. Devuelve [{ pid, name }], con el nombre en minúsculas.
+ */
+export function hiddenProcesses(processes, component, { launcher = false } = {}) {
+  const names = [PROGRAMS[component].name, ...(launcher ? SCRIPT_HOSTS : [])];
+  return processes
+    .filter((proc) => !String(proc?.CommandLine ?? '').trim())
+    .map((proc) => ({ pid: Number(proc?.ProcessId), name: String(proc?.Name ?? '').toLowerCase() }))
+    .filter(({ pid, name }) => names.includes(name) && Number.isSafeInteger(pid) && pid > 0);
 }
 
 /**

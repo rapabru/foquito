@@ -12,6 +12,7 @@ import {
   describePlan,
   electronBinary,
   formatCommand,
+  hiddenProcesses,
   parseProcessList,
   processesToStop,
   runningLaunchers,
@@ -119,13 +120,15 @@ function noteLauncher({ component, launcher, list }, effects, log, stats) {
  * ya cortó un paso con cuts también cuentan como cerrados). Nunca corta el plan: si
  * algo falla, lo avisa. Anota en `stats` cuántos cerró o intentó cerrar (stopped),
  * de qué componentes cerró algo (closed), si cerró el daemon o el widget y no solo
- * un lanzador (programClosed) y si no pudo ver o cerrar alguno (stopFailed).
+ * un lanzador (programClosed), los que podrían ser de este repo pero no se ve qué
+ * corren (hidden; no los cierra) y si no pudo ver o cerrar alguno (stopFailed).
  * Devuelve true si intentó cerrar algo.
  */
 function stopProcesses(s, effects, log, stats) {
   const c = s.component;
   let launchers;
   let programs;
+  let hidden;
   const seen = (s.launcher && stats.cutting?.[c]) || [];
   try {
     let procs = listProcesses(s.list, effects);
@@ -138,11 +141,16 @@ function stopProcesses(s, effects, log, stats) {
       launchers = runningLaunchers(procs, s.launcher);
     }
     programs = processesToStop(procs, s.repoDir).filter((t) => t.component === c);
+    hidden = hiddenProcesses(procs, c, { launcher: Boolean(s.launcher) });
   } catch (err) {
     const what = s.launcher ? `el lanzador o el ${c} siguen abiertos` : `el ${c} sigue abierto`;
     log(`  aviso     no se pudo ver si ${what} (${err.message})`);
     stats.stopFailed = true;
     return false;
+  }
+  if (hidden.length) {
+    stats.stopFailed = true;
+    for (const t of hidden) (stats.hidden ??= new Map()).set(t.pid, t.name);
   }
   const label = (what, t) => `${what} (${t.name}, PID ${t.pid})`;
   const cut = seen.filter((x) => !launchers.some((t) => t.pid === x.pid));
@@ -151,7 +159,7 @@ function stopProcesses(s, effects, log, stats) {
   if (launchers.length === 0 && programs.length === 0) {
     if (cut.length) return true;
     // Al cambiar de método con --restart hay dos cierres del mismo componente.
-    if (!stats.closed?.has(c)) log(`  cerrar    no queda corriendo el ${c} de este repo${s.launcher ? ' ni su lanzador' : ''}`);
+    if (!hidden.length && !stats.closed?.has(c)) log(`  cerrar    no queda corriendo el ${c} de este repo${s.launcher ? ' ni su lanzador' : ''}`);
     return false;
   }
   const stop = (targets) => {
@@ -186,10 +194,35 @@ function stopProcesses(s, effects, log, stats) {
   return true;
 }
 
+const HIDDEN_KINDS = [
+  ['un lanzador', ['wscript.exe', 'cscript.exe']],
+  ['un daemon', ['node.exe']],
+  ['un widget', ['electron.exe']],
+];
+
+const joinWith = (items, last) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} ${last} ${items.at(-1)}`);
+
+/** Una sola línea por corrida para los procesos de stats.hidden (nada si no hubo). */
+function warnHidden({ hidden }, log) {
+  if (!hidden) return;
+  const pidsOf = (name) => [...hidden].filter(([, n]) => n === name).map(([pid]) => pid);
+  // Electron abre varios procesos: con unos pocos PID alcanza para encontrarlo.
+  const shown = (pids) => (pids.length > 3 ? `${pids.slice(0, 3).join(', ')} y ${pids.length - 3} más` : pids.join(', '));
+  const kinds = HIDDEN_KINDS.filter(([, names]) => names.some((n) => pidsOf(n).length));
+  const names = kinds.flatMap(([, all]) => all).filter((n) => pidsOf(n).length);
+  log(
+    `  aviso     puede haber ${joinWith(kinds.map(([what]) => what), 'o')} de este repo abierto como administrador o por otro usuario: ` +
+      `Windows no deja ver qué corre ${joinWith(names.map((n) => `${n} (PID ${shown(pidsOf(n))})`), 'ni')}, y sin saberlo no se cierra. ` +
+      'Si es tuyo, cerralo desde el Administrador de tareas',
+  );
+}
+
 /**
  * Para un paso con unlessRunning: si el lanzador ya corre, lo dice y devuelve
  * true (no hay que lanzarlo). Si no se puede saber, avisa y devuelve false: se
- * lanza igual, como antes de existir este chequeo.
+ * lanza igual, como antes de existir este chequeo. Un wscript sin línea de comandos
+ * visible no cuenta como corriendo: puede ser de cualquier programa, y no lanzar por
+ * él dejaría sin luz a quien no tiene otro lanzador.
  */
 function launcherAlreadyRunning(s, effects, log, stats) {
   const u = s.unlessRunning;
@@ -376,7 +409,7 @@ function summary(mode, { platform, opts, repoDir, uid, stats = {} }) {
       );
     } else if (opts.restart) {
       const [what, launched] = stats.stopFailed
-        ? ['no se pudo cerrar todo lo que corría (ver los avisos de arriba)', '; lo nuevo se lanzó igual']
+        ? ['puede haber quedado algo sin cerrar (ver los avisos de arriba)', '; lo nuevo se lanzó igual']
         : stats.stopped
           ? ['se cerró lo que corría (arriba, «cerrado»)', ' y se lanzó lo nuevo']
           : ['no había nada de este repo corriendo', '; se lanzó lo nuevo'];
@@ -485,7 +518,12 @@ export function run(mode, argv, deps = {}) {
     }
 
     const stats = {};
-    const changed = executePlan(steps, effects, log, stats);
+    let changed;
+    try {
+      changed = executePlan(steps, effects, log, stats);
+    } finally {
+      warnHidden(stats, log);
+    }
     if (mode === 'uninstall' && changed === 0) {
       log('No había autoarranque de claude-light instalado. Nada que hacer.');
       return 0;
