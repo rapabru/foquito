@@ -112,16 +112,18 @@ test('el ping también corta al que no lee', async (t) => {
   await until(() => slow.res.destroyed, 'el corte');
 });
 
-test('un snapshot más grande que el tope no corta a quien lee; al que no lee, el siguiente', async (t) => {
+test('un snapshot más grande que el tope no corta a quien lee; al que no lee, sí', async (t) => {
   const { connect, change } = await setup(t);
   const slow = await connect();
   slow.socket.pause();
   const reader = await connect();
-  for (let i = 0; i < 3; i++) {
+  // Cuántos hacen falta depende de cuánto guarde el sistema: a veces absorbe el primero entero.
+  for (let i = 0; i < 10 && !slow.res.destroyed; i++) {
     const seq = change(3 * LIMIT);
+    if (i === 0) assert.equal(slow.res.destroyed, false, 'un solo snapshot grande no alcanza para cortar');
     await until(() => reader.ids.at(-1) === seq, `el evento ${seq}`);
     await until(() => reader.res.writableLength === 0, 'que salga todo');
-    assert.equal(slow.res.destroyed, i > 0);
   }
+  assert.equal(slow.res.destroyed, true, 'el que no lee sigue conectado');
   assert.equal(reader.res.destroyed, false);
 });
