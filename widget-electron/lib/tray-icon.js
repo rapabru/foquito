@@ -1,4 +1,4 @@
-// Ícono de la bandeja: un círculo del color del estado, como bitmap BGRA
+// Ícono de la bandeja: un círculo del color del estado (un aro sin conexión), como bitmap BGRA
 // (lo que acepta nativeImage.createFromBitmap), con borde suavizado.
 
 export function hexToRgb(hex) {
