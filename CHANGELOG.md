@@ -23,6 +23,11 @@ All notable changes to this project are listed here. The format follows
   or no `claude` found or one that did not answer. While it shows, hovering the
   tray icon checks again, at most once a minute, so there is no need to reopen the
   app after updating.
+- The light and its tray icon are visible on dark backgrounds: at rest they have a
+  light grey border, and with no daemon they show an empty ring (dashed, except
+  for the 16 px tray icon), the same when the app starts as when the daemon stops.
+- On Windows, `install-autostart` without `--widget electron` now says so when it
+  removes a widget that was installed, and gives the exact command to keep it.
 - The GitHub Actions used by CI and releases are pinned to commit SHAs.
 - The documentation in Spanish now uses `vos` (Rioplatense Spanish).
 - The Windows installer and portable executable no longer include `elevate.exe`,
@@ -38,9 +43,36 @@ All notable changes to this project are listed here. The format follows
   `--use-env-proxy` with `HTTP_PROXY`, Node 22.21 / 24.5 or later): the CLI and
   the widget could not reach the daemon.
 - A `claude` that does not answer and ignores SIGTERM no longer keeps the version
-  check waiting for more than 5 s.
+  check waiting for more than 5 s. When the check times out or is interrupted,
+  whatever a `claude` wrapper script launched is closed too, instead of being left
+  running. With a `claude.cmd` on Windows, the check works from folders with any
+  character in their name and Node no longer prints the DEP0190 warning.
+- An empty or truncated `claude` executable no longer makes `install-hooks` fail
+  with a stack trace: it counts as one that did not answer.
 - Disconnecting or quitting the app while it checks the version no longer lets a
   pending connection write `settings.json` afterwards.
+- `install-hooks` and `uninstall-hooks` now reject `--settings` and `--port`
+  without a value (exit code 2) and write nothing. Before, `--settings` without a
+  path changed the default `settings.json`.
+- While `settings.json` is being saved, its temporary file is never readable by
+  more users than the file itself. The file keeps its permissions, and a new one
+  is readable only by you (macOS and Linux).
+- Connecting the app to Claude Code, or updating its hooks at startup, no longer
+  discards a change another program makes to `settings.json` while the hook
+  executable is being copied.
+- With the daemon on port 80, requests whose `Host` or `Origin` leaves the port
+  out are no longer rejected with `403`.
+- `/events` now cuts off a client with more than 1 MB pending, so one that stops
+  reading no longer makes the daemon's memory grow without limit; when it
+  reconnects it gets the current state.
+- `claude-light --help` now says that, with no port chosen, the CLI also tries the
+  app's port.
+- On Windows, `install-autostart --restart` and `uninstall-autostart` warn when a
+  daemon, widget or launcher may be running as administrator or as another user
+  (Windows hides its command line), instead of saying nothing was running. They do
+  not close it.
+- On Windows, `install-autostart --restart` with a change of `--method` no longer
+  says there was no launcher or daemon running right after closing them.
 
 ## [0.5.1] - 2026-12-25
 
