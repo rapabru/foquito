@@ -21,7 +21,7 @@ Contenido:
 - [Moví el repo](#moví-el-repo)
 - [Cambié algo y no se nota](#cambié-algo-y-no-se-nota)
 - [La luz queda azul después de interrumpir con Esc](#la-luz-queda-azul-después-de-interrumpir-con-esc)
-- [El widget está atenuado](#el-widget-está-atenuado)
+- [El widget está atenuado o muestra un aro punteado](#el-widget-está-atenuado-o-muestra-un-aro-punteado)
 - [El widget Electron no arranca](#el-widget-electron-no-arranca)
 - [Hammerspoon pide el permiso de Accesibilidad, o la luz no aparece](#hammerspoon-pide-el-permiso-de-accesibilidad-o-la-luz-no-aparece)
 - [AutoHotkey no ejecuta el script (v1 en lugar de v2)](#autohotkey-no-ejecuta-el-script-v1-en-lugar-de-v2)
@@ -99,8 +99,8 @@ para usar el propio»: elegí **Salir** y volvé a abrirla. Si el daemon del rep
 arranca solo, se quita con `npm run uninstall-autostart`.
 
 **«El puerto 7777 lo usa otro programa»** y **«Cerralo o cambiá "port" en
-config.json, y volvé a abrir la app»**. La luz queda atenuada y **Conectar con
-Claude Code** está deshabilitado.
+config.json, y volvé a abrir la app»**. La luz queda en un aro punteado y
+**Conectar con Claude Code** está deshabilitado.
 
 1. Cerrá el otro programa, o elegí **Abrir la carpeta de configuración** y creá o
    editá ahí `config.json`:
@@ -122,7 +122,7 @@ datos.
 ## La luz queda gris
 
 **Síntoma.** Abrís una sesión de Claude Code y enviás un mensaje, pero la luz
-sigue en gris tenue (`idle`).
+sigue gris, en reposo (`idle`).
 
 **Causa probable.** El daemon no está andando, o los hooks no están instalados, o
 la sesión ya estaba abierta cuando los instalaste.
@@ -278,6 +278,9 @@ no los afecta hasta que se reinician.
 
   Sin `--restart`, un lanzador que ya corre no se toca: el cambio vale recién en
   el próximo inicio de sesión.
+
+  Si instalaste con `--widget electron`, repetilo: sin esa opción, reinstalar
+  quita el widget. La salida lo dice y da el comando para conservarlo.
 - **Con arranque automático en macOS**: volvé a instalarlo con las mismas
   opciones (`npm run install-autostart`). Reinstalar ya reinicia siempre; `--restart`
   se acepta pero no hace falta, y la salida lo dice:
@@ -318,9 +321,12 @@ Sin ese hook, la luz igual se apaga sola: el daemon pasa a `idle` una sesión en
 en `config.json`. Si no querés esperar, enviá un mensaje nuevo y dejá que
 termine: el evento `Stop` pasa la sesión a `done` y después a `idle`.
 
-## El widget está atenuado
+## El widget está atenuado o muestra un aro punteado
 
-**Síntoma.** La luz se ve gris y atenuada, aunque haya una sesión trabajando.
+**Síntoma.** Aunque haya una sesión trabajando, la app o el widget Electron (y la
+página `/widget`) muestran un aro gris punteado, sin relleno, y el ícono de la
+bandeja es un aro (continuo a 16 px). Los widgets nativos (Hammerspoon,
+AutoHotkey) se ven grises y atenuados.
 
 **Causa probable.** El widget no llega al daemon: el daemon está apagado o el
 widget mira otro puerto. El widget se recupera solo cuando el daemon vuelve.
@@ -400,7 +406,7 @@ otro lado: el script del widget no se cargó, o el daemon está apagado.
    nombre global `claudeLight`: el widget lo necesita para que Hammerspoon no lo
    libere.
 5. Si aparece gris y atenuada, el daemon no responde (mirá
-   [El widget está atenuado](#el-widget-está-atenuado)).
+   [El widget está atenuado o muestra un aro punteado](#el-widget-está-atenuado-o-muestra-un-aro-punteado)).
 
 ## AutoHotkey no ejecuta el script (v1 en lugar de v2)
 

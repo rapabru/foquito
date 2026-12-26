@@ -65,8 +65,12 @@ iniciar sesión**. Dónde guarda sus datos y cómo desinstalarla:
 Una luz redonda y sin bordes en una esquina de la pantalla: siempre encima
 (también sobre apps en pantalla completa), en todos los escritorios y sin ícono
 en el Dock ni en la barra de tareas. Los clics la atraviesan, así que nunca tapa
-lo que hay debajo. Si el daemon se apaga, la luz se atenúa y se reconecta sola
-cuando vuelve.
+lo que hay debajo.
+
+En reposo es gris, con un borde claro. Si no llega al daemon, al arrancar o
+porque se cayó, queda un aro punteado, sin relleno, y se reconecta sola cuando
+vuelve. El ícono de la bandeja sigue lo mismo (a 16 px el aro es continuo). Los
+[widgets nativos](../widget-native/README.md), en cambio, se atenúan.
 
 Todo se configura desde su ícono en la barra de menú (macOS) o en la bandeja (Windows):
 
@@ -119,6 +123,9 @@ Opciones: `--dry-run` (muestra qué cambiaría), `--settings <ruta>` y
 `settings.json.claude-light-<fecha>.bak`. Los hooks ejecutan
 `node installer/claude-light-hook.mjs`: si movés el repo, volvé a correr
 `npm run install-hooks`.
+
+En macOS y Linux, al guardar, `settings.json` conserva sus permisos; si no
+existía, queda legible solo por vos.
 
 ## CLI
 

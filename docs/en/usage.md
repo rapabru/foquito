@@ -68,8 +68,12 @@ app keeps its data and how to uninstall it:
 
 A borderless round light in a corner of the screen: always on top (also over
 full-screen apps), on every desktop, with no Dock or taskbar icon. Clicks go
-through it, so it never covers what is underneath. If the daemon stops, the light
-dims and reconnects by itself when the daemon is back.
+through it, so it never covers what is underneath.
+
+At rest it is grey, with a light rim. If it cannot reach the daemon, at startup or
+because the daemon stopped, it is an empty dashed ring, and it reconnects by
+itself when the daemon is back. The tray icon does the same (at 16 px the ring is
+solid). The [native widgets](native-widgets.md) dim instead.
 
 Everything is set from its menu bar (macOS) or tray (Windows) icon. The menu is
 in Spanish:
@@ -124,6 +128,9 @@ Options: `--dry-run` (show what would change), `--settings <path>` and
 `settings.json.claude-light-<date>.bak`. The hooks run
 `node installer/claude-light-hook.mjs`, so if you move the repo, run
 `npm run install-hooks` again.
+
+On macOS and Linux, saving keeps the permissions of `settings.json`; if it did
+not exist, only you can read the new one.
 
 ## CLI
 

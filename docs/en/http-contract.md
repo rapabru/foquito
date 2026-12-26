@@ -9,7 +9,8 @@ English · [Español](../http-contract.md)
   reach it. To stop requests from web pages (CSRF to localhost), `POST` requests
   must use `Content-Type: application/json` or have no body, and any request with
   an `Origin` header other than `http://127.0.0.1:<port>` or
-  `http://localhost:<port>` is rejected.
+  `http://localhost:<port>` is rejected. On port `80`, which clients and browsers
+  leave out, `Host` and `Origin` are also valid without it.
 - Also (added on 2026-11-29, in Phase 1), it answers `403`:
   - if the `Host` header is neither `127.0.0.1:<port>` nor `localhost:<port>`,
     against DNS rebinding (`{ "error": "forbidden_host" }`);
@@ -109,6 +110,8 @@ how to GET. It is a GET with side effects, so the same `Origin` rule applies.
   (`data` carries the same JSON as `GET /state`.)
 - A `: ping` comment every 15 s keeps the connection alive.
 - `retry: 2000` so that `EventSource` reconnects by itself if the daemon restarts.
+- If a client has more than 1 MB pending when it is about to be written to (a
+  state or a ping), it is cut off. When it reconnects it gets the current state.
 
 ### `GET /widget`
 

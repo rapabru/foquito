@@ -32,7 +32,8 @@ Common rules:
 - **Install leaves exactly what you asked for.** Running it twice leaves the same
   result. If you installed with `--widget electron` before and now run it without
   that option, it removes the widget's autostart and closes it, on Windows as on
-  macOS (on Windows, its launcher first). If you never installed its autostart, a
+  macOS (on Windows, its launcher first). On Windows, the output also says it was
+  removed and gives the command to keep it. If you never installed its autostart, a
   widget you opened by hand is left alone. On Windows, changing `--method`
   removes the autostart of the other method and, before starting the new one,
   closes what was running with it.
@@ -288,8 +289,9 @@ With the `task` method:
 «lanzado» started; the last line says that with `--restart` what was running was
 closed and the new one was started.)
 
-If nothing was running, it says `no había lanzador ni daemon de este repo
-corriendo` (no launcher or daemon of this repo was running) and starts it anyway.
+If nothing is running, it says `no queda corriendo el daemon de este repo ni su
+lanzador` (neither this repo's daemon nor its launcher is running) and starts it
+anyway.
 If PowerShell cannot list the processes or cannot close the daemon or the widget,
 it warns and starts it anyway. With both methods, if it cannot close the
 launcher, it does not close the program (the launcher would start it again) and
@@ -311,6 +313,14 @@ the same with the method you leave, with or without `--restart`: first it stops
 its launcher and closes its daemon or widget, then it deletes the task or the
 Startup `.vbs`, and only then starts the new one, so two launchers never run
 side by side.
+
+### Processes Windows does not show
+
+Windows does not show what a process is running when it runs as administrator or
+belongs to another user. If there is such a `node.exe`, `electron.exe` or
+launcher, when you reinstall with `--restart`, change the method or the
+components, or uninstall, the output warns that it may belong to this repo, with
+its PID, and does not close it. If it is yours, close it from Task Manager.
 
 ### Known limitations
 
@@ -352,7 +362,8 @@ program again.
 The process list does not reliably show which processes start at login launched,
 so a daemon or widget of this repo that you opened by hand is closed too (not an
 `npm start`, which uses a relative path). The output says what it closed
-(`cerrado   daemon (node.exe, PID …)`) or that nothing was running. If PowerShell
+(`cerrado   daemon (node.exe, PID …)`) or that nothing is left running (except
+[what Windows does not show](#processes-windows-does-not-show)). If PowerShell
 fails, it warns and the uninstall goes on; in that case, close them as explained
 below.
 
@@ -382,7 +393,9 @@ log starts.
 ### Close a daemon that is still running
 
 `npm run uninstall-autostart` already closes it. This is for closing it without
-uninstalling, or if the command warned that it could not.
+uninstalling, or if the command warned that it could not. If it warned that it
+may be running as administrator or as another user, use an administrator console
+or Task Manager.
 
 With start at login installed, the launcher starts the daemon again 30 s after you
 kill it. Stop the launcher first: with the task, `schtasks /End /TN claude-light-daemon`;
