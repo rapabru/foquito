@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import fs, { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { hookPaths, copyHook, hooksStatus, lacksInterrupt, connectHooks, disconnectHooks, syncHooks } from '../lib/claude-hooks.js';
@@ -232,4 +233,90 @@ test('desconectar mientras se consulta la versión no repone los hooks', async (
   answer('yes');
   await done;
   assert.deepEqual(h.read(), FOREIGN);
+});
+
+/** Corre `write` justo cuando el ejecutable nuevo queda en su lugar, como otro programa que escribe en ese momento. */
+function duringCopy(t, exe, write) {
+  const original = fs.renameSync;
+  const restore = () => {
+    fs.renameSync = original;
+    syncBuiltinESMExports();
+  };
+  t.after(restore);
+  fs.renameSync = (from, to) => {
+    original(from, to);
+    if (to !== exe) return;
+    restore();
+    write();
+  };
+  syncBuiltinESMExports();
+}
+
+test('connectHooks conserva lo que otro programa escribió mientras copiaba el ejecutable', (t) => {
+  const h = setup(t, { settings: { permissions: { allow: ['A'] } } });
+  const theirs = { ...FOREIGN, permissions: { allow: ['A', 'B'] } };
+  duringCopy(t, h.exe, () => writeFileSync(h.settingsFile, JSON.stringify(theirs)));
+  assert.equal(connectHooks(h), 'copied');
+  assert.equal(hooksStatus(h), 'connected');
+  const { hooks, ...rest } = h.read();
+  assert.deepEqual(rest, { permissions: theirs.permissions, model: 'x' });
+  assert.deepEqual(hooks.Stop[0], FOREIGN.hooks.Stop[0]);
+});
+
+test('syncHooks conserva lo que otro programa escribió mientras copiaba el ejecutable', (t) => {
+  const h = setup(t, { settings: FOREIGN });
+  connectHooks(h);
+  writeFileSync(h.source, 'hook v2');
+  const theirs = { ...h.read(), permissions: { allow: ['B'] } };
+  duringCopy(t, h.exe, () => writeFileSync(h.settingsFile, JSON.stringify(theirs)));
+  assert.deepEqual(syncHooks({ ...h, port: 7796 }), { copy: 'copied', updated: true });
+  assert.equal(hooksStatus({ ...h, port: 7796 }), 'connected');
+  assert.deepEqual(h.read().permissions, theirs.permissions);
+});
+
+test('syncHooks: si mientras copiaba sacaron los hooks o pasaron a otra instalación, no los repone', (t) => {
+  const h = setup(t);
+  const others = [FOREIGN, addHooks({}, { exe: '/Users/ana/otra/claude-light-hook' }).settings];
+  for (const [i, theirs] of others.entries()) {
+    writeFileSync(h.settingsFile, '{}');
+    connectHooks(h);
+    writeFileSync(h.source, `hook nuevo ${i}`);
+    const files = h.files().length;
+    duringCopy(t, h.exe, () => writeFileSync(h.settingsFile, JSON.stringify(theirs)));
+    assert.equal(syncHooks({ ...h, port: 7796 }), null);
+    assert.deepEqual(h.read(), theirs);
+    assert.equal(h.files().length, files, 'sin backup nuevo');
+  }
+});
+
+test('si settings.json se rompe mientras se copia el ejecutable: error y no se escribe', (t) => {
+  const h = setup(t, { settings: FOREIGN });
+  const breakIt = () => writeFileSync(h.settingsFile, '{ roto');
+  duringCopy(t, h.exe, breakIt);
+  assert.throws(() => connectHooks(h), /no es JSON válido/);
+  assert.equal(h.raw(), '{ roto');
+  assert.deepEqual(h.files(), ['settings.json']);
+
+  writeFileSync(h.settingsFile, JSON.stringify(FOREIGN));
+  connectHooks(h);
+  writeFileSync(h.source, 'hook v2');
+  const files = h.files();
+  duringCopy(t, h.exe, breakIt);
+  assert.throws(() => syncHooks({ ...h, port: 7796 }), /no es JSON válido/);
+  assert.equal(h.raw(), '{ roto');
+  assert.deepEqual(h.files(), files);
+});
+
+test('syncHooks: un settings.json roto da error y no se copia el ejecutable', (t) => {
+  const h = setup(t);
+  connectHooks(h);
+  writeFileSync(h.source, 'hook v2');
+  const invalid = { ...h.read() };
+  invalid.hooks = { ...invalid.hooks, PreToolUse: { no: 'es una lista' } };
+  for (const text of ['{ roto', JSON.stringify(invalid)]) {
+    writeFileSync(h.settingsFile, text);
+    assert.throws(() => syncHooks({ ...h, port: 7796 }), /settings\.json/);
+    assert.equal(h.raw(), text);
+    assert.equal(readFileSync(h.exe, 'utf8'), 'hook v1');
+  }
 });

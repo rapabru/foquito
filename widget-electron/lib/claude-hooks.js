@@ -89,12 +89,20 @@ export function lacksInterrupt(hooks) {
   return hooksStatus({ ...hooks, interrupt: true }) === 'partial';
 }
 
-/** Devuelve lo que dice `copyHook`. Si settings.json no se entiende, lanza un error y no toca nada. */
+/**
+ * Devuelve lo que dice `copyHook`. Si settings.json no se entiende, lanza un error y no toca nada;
+ * si deja de entenderse mientras se copia el ejecutable, lanza un error y no lo escribe.
+ */
 export function connectHooks({ settingsFile, source, exe, port, interrupt }) {
-  const { exists, settings } = readSettings(settingsFile);
-  const result = addHooks(settings, { exe, port, interrupt });
+  const plan = () => {
+    const { exists, settings } = readSettings(settingsFile);
+    return { exists, ...addHooks(settings, { exe, port, interrupt }) };
+  };
+  plan();
   const copy = copyHook(source, exe);
-  if (result.changes.length > 0) save(settingsFile, exists, result.settings);
+  // Copiar es lento y otro programa puede escribir en el medio: se guarda sobre una lectura nueva.
+  const { exists, settings, changes } = plan();
+  if (changes.length > 0) save(settingsFile, exists, settings);
   return copy;
 }
 
@@ -109,16 +117,22 @@ export function disconnectHooks({ settingsFile }) {
  * Al arrancar, pone al día el ejecutable y el puerto de los hooks de esta app. El único que
  * agrega es Interrupt, a quien se conectó antes de que existiera. Si no hay hooks, falta otro
  * o son de otra instalación, settings.json queda igual.
- * Devuelve `{ copy, updated }`, o null si no hay hooks de esta app.
+ * Devuelve `{ copy, updated }`, o null si no hay hooks de esta app, o si dejó de haberlos
+ * mientras se copiaba el ejecutable.
  */
 export function syncHooks({ settingsFile, source, exe, port, interrupt }) {
-  const { exists, settings } = readSettings(settingsFile);
-  const ours = ourHandlers(settings);
-  if (ours.length === 0 || ours.some((h) => h.command !== exe)) return null;
+  const plan = () => {
+    const { exists, settings } = readSettings(settingsFile);
+    const ours = ourHandlers(settings);
+    if (ours.length === 0 || ours.some((h) => h.command !== exe)) return null;
+    return { exists, ...addHooks(settings, { exe, port, interrupt }) };
+  };
+  if (!plan()) return null;
   const copy = copyHook(source, exe);
-  const result = addHooks(settings, { exe, port, interrupt });
-  const updated =
-    result.changes.length > 0 && result.changes.every((c) => c.action === 'updated' || c.event === 'Interrupt');
-  if (updated) save(settingsFile, exists, result.settings);
+  // Igual que en connectHooks: se decide y se guarda sobre una lectura nueva.
+  const fresh = plan();
+  if (!fresh) return null;
+  const updated = fresh.changes.length > 0 && fresh.changes.every((c) => c.action === 'updated' || c.event === 'Interrupt');
+  if (updated) save(settingsFile, fresh.exists, fresh.settings);
   return { copy, updated };
 }
