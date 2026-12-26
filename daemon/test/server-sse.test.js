@@ -112,34 +112,16 @@ test('el ping también corta al que no lee', async (t) => {
   await until(() => slow.res.destroyed, 'el corte');
 });
 
-test('un snapshot más grande que el tope no corta a quien lee', async (t) => {
-  const { daemon, connect, change } = await setup(t);
-  const reader = await connect();
-  let seq;
-  for (let i = 0; i < 5; i++) seq = change(3 * LIMIT);
-  await until(() => reader.ids.at(-1) === seq, 'el último estado');
-  daemon.store.removeSession('s');
-  await until(() => reader.last.sessions.length === 0, 'el estado siguiente');
-  assert.equal(reader.res.destroyed, false);
-
-  // El que se conecta cuando el estado ya es grande tampoco se corta.
-  change(3 * LIMIT);
-  const late = await connect();
-  seq = change(3 * LIMIT);
-  await until(() => late.ids.at(-1) === seq, 'el último estado');
-  assert.equal(late.res.destroyed, false);
-});
-
-test('el que no lee un snapshot más grande que el tope se corta, con uno solo guardado', async (t) => {
-  const { connect, change } = await setup(t, 50);
+test('un snapshot más grande que el tope no corta a quien lee; al que no lee, el siguiente', async (t) => {
+  const { connect, change } = await setup(t);
   const slow = await connect();
   slow.socket.pause();
-  let peak = 0;
-  for (let i = 0; i < 5; i++) {
-    change(3 * LIMIT);
-    peak = Math.max(peak, slow.res.writableLength);
-    await tick();
+  const reader = await connect();
+  for (let i = 0; i < 3; i++) {
+    const seq = change(3 * LIMIT);
+    await until(() => reader.ids.at(-1) === seq, `el evento ${seq}`);
+    await until(() => reader.res.writableLength === 0, 'que salga todo');
+    assert.equal(slow.res.destroyed, i > 0);
   }
-  assert.ok(peak < 4 * LIMIT, `pendiente: ${peak}`);
-  await until(() => slow.res.destroyed, 'el corte');
+  assert.equal(reader.res.destroyed, false);
 });

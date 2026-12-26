@@ -9,8 +9,6 @@ export const HOST = '127.0.0.1';
 const MAX_BODY_BYTES = 10 * 1024 * 1024; // los PostToolUse pueden traer salidas largas
 const SSE_RETRY_MS = 2000;
 const SSE_MAX_PENDING_BYTES = 1024 * 1024; // lo que un cliente de /events puede tener sin leer
-// Un snapshot más grande que esto va de a uno: con dos seguidos, quien sí lee podría pasar el tope.
-const SSE_ONE_AT_A_TIME_BYTES = SSE_MAX_PENDING_BYTES / 4;
 
 class HttpError extends Error {
   constructor(status, code, extra) {
@@ -218,52 +216,26 @@ export function createDaemon({ config, version = '0.0.0', pingIntervalMs = 15_00
     throw new HttpError(404, 'not_found');
   }
 
-  // `destroy` y no `end`, que esperaría a que salga lo pendiente.
-  function cut(client) {
-    sseClients.delete(client);
-    client.res.destroy();
-  }
-
   // Se mira lo pendiente antes de escribir: lo nuevo no cuenta contra quien venía al día.
-  function send(client, text, done) {
-    if (client.res.writableLength > SSE_MAX_PENDING_BYTES) cut(client);
-    else client.res.write(text, done);
+  function send(client, text) {
+    if (client.res.writableLength <= SSE_MAX_PENDING_BYTES) {
+      client.res.write(text);
+      return;
+    }
+    sseClients.delete(client);
+    client.res.destroy(); // `end` esperaría a que salga lo pendiente
   }
 
   // Cada cliente tiene su filtro. Con filtro, solo se le escribe si su vista cambió,
   // para que la actividad de otros proyectos no le llegue.
   function writeState(client, snap) {
-    // Con un snapshot grande en camino no se apila otro: al salir va el estado que haya.
-    if (client.sendingLarge) {
-      client.stale = true;
-      return;
-    }
     const view = filterSnapshot(snap, client.project);
     if (client.project) {
       const key = JSON.stringify([view.state, view.sessions]);
       if (key === client.lastKey) return;
       client.lastKey = key;
     }
-    const text = `event: state\nid: ${view.seq}\ndata: ${JSON.stringify(view)}\n\n`;
-    if (Buffer.byteLength(text) <= SSE_ONE_AT_A_TIME_BYTES) {
-      send(client, text);
-      return;
-    }
-    client.sendingLarge = true;
-    client.pingedWhileSending = false;
-    send(client, text, () => {
-      client.sendingLarge = false;
-      if (!client.stale || client.res.destroyed || !sseClients.has(client)) return;
-      client.stale = false;
-      writeState(client, store.snapshot());
-    });
-  }
-
-  // Un ping no se apila sobre un snapshot grande; si de un ping al otro no salió, no está leyendo.
-  function ping(client) {
-    if (!client.sendingLarge) send(client, ': ping\n\n');
-    else if (client.pingedWhileSending) cut(client);
-    else client.pingedWhileSending = true;
+    send(client, `event: state\nid: ${view.seq}\ndata: ${JSON.stringify(view)}\n\n`);
   }
 
   function openEventStream(req, res, project) {
@@ -276,7 +248,7 @@ export function createDaemon({ config, version = '0.0.0', pingIntervalMs = 15_00
       'X-Accel-Buffering': 'no',
     });
     res.write(`retry: ${SSE_RETRY_MS}\n\n`);
-    const client = { res, project, lastKey: null, sendingLarge: false, stale: false, pingedWhileSending: false };
+    const client = { res, project, lastKey: null };
     writeState(client, store.snapshot());
     sseClients.add(client);
     const drop = () => sseClients.delete(client);
@@ -305,7 +277,7 @@ export function createDaemon({ config, version = '0.0.0', pingIntervalMs = 15_00
           server.off('error', onError);
           store.start();
           pingTimer = setInterval(() => {
-            for (const client of sseClients) ping(client);
+            for (const client of sseClients) send(client, ': ping\n\n');
           }, pingIntervalMs);
           pingTimer.unref();
           resolve(boundPort());
