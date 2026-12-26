@@ -6,13 +6,15 @@
 // Pasos del plan:
 //   { kind: 'mkdir', path }
 //   { kind: 'write', path, content, encoding: 'utf8' | 'utf16le', mode? }
-//   { kind: 'remove', path }                 borra si existe
+//   { kind: 'remove', path, drops? }         borra si existe
 //   { kind: 'rmdir', path }                  borra la carpeta solo si quedó vacía
-//   { kind: 'run', cmd, args, why?, onlyIf?, unlessRunning?, cuts?, ignoreFailure?, quiet?, retries?, fallback?, hint? }
+//   { kind: 'run', cmd, args, why?, onlyIf?, unlessRunning?, cuts?, drops?, ignoreFailure?, quiet?, retries?, fallback?, hint? }
 //     quiet: si falla y se ignora, no lo informa (fallas esperables, como descargar
 //     algo que no estaba cargado).
 //     cuts: { component, launcher, list }: el comando corta ese lanzador; antes mira si
 //     corre, para que el paso 'stop' que sigue pueda decir que se cerró.
+//     drops (también en 'remove'; solo Windows): componente que estaba instalado y no se
+//     pidió. Si el paso borró algo, el resumen dice que se quitó.
 //   { kind: 'spawn', cmd, args, why?, unlessRunning? }   proceso suelto, sin esperar
 //     unlessRunning (en 'spawn' y en el schtasks /Run; solo Windows):
 //     { component, launcher, list: { cmd, args }, recheck? }: no lo lanza si `list` muestra
@@ -22,7 +24,8 @@
 //   { kind: 'stop', repoDir, list: { cmd, args }, component, launcher?, vbsRemoved?, why?, onlyIf? }
 //     cierra el `component` ('daemon' o 'widget') de repoDir si está corriendo (solo
 //     Windows): `list` enumera los procesos y processesToStop() elige cuáles; si algo
-//     falla, avisa y sigue.
+//     falla, avisa y sigue. Los que Windows muestra sin línea de comandos no se cierran:
+//     se avisan una vez, al final (ver hiddenProcesses()).
 //     launcher: antes cierra los wscript o cscript que corren ese .vbs (ver
 //     runningLaunchers()); si no puede, deja el programa como estaba.
 //     vbsRemoved: el plan borra ese .vbs después de los cierres, así que el lanzador
@@ -428,13 +431,15 @@ function winStop(c, { repoDir, launcher, why, onlyIf }) {
 function winLeaveMethod(c, { method, wanted, paths, repoDir }) {
   if (!wanted) {
     const vbs = paths.startupLauncher(c);
-    const [end, ...rest] = winRemoveTask(c, paths);
+    const [end, deleteTask, removeVbs, removeXml] = winRemoveTask(c, paths);
     return [
       end,
       // Sin un .vbs no estaba instalado: lo que haya abierto se abrió a mano y no se toca.
       winStop(c, { repoDir, launcher: vbs, onlyIf: { anyExists: [paths.launcher(c), vbs] }, why: 'no se pidió: lo cierra si estaba instalado' }),
-      ...rest,
-      { kind: 'remove', path: vbs },
+      { ...deleteTask, drops: c },
+      { ...removeVbs, drops: c },
+      removeXml,
+      { kind: 'remove', path: vbs, drops: c },
     ];
   }
   if (method === 'task') {
@@ -654,6 +659,20 @@ function containsWholeFile(text, needle) {
     if (edge(text[i - 1]) && edge(text[i + needle.length])) return true;
   }
   return false;
+}
+
+/**
+ * Los procesos que podrían ser el `component` (o su lanzador, con launcher: true)
+ * pero que Windows lista sin línea de comandos, como hace con los que corren como
+ * administrador o son de otro usuario. No se sabe de quién son: solo sirven para
+ * avisar. Devuelve [{ pid, name }], con el nombre en minúsculas.
+ */
+export function hiddenProcesses(processes, component, { launcher = false } = {}) {
+  const names = [PROGRAMS[component].name, ...(launcher ? SCRIPT_HOSTS : [])];
+  return processes
+    .filter((proc) => !String(proc?.CommandLine ?? '').trim())
+    .map((proc) => ({ pid: Number(proc?.ProcessId), name: String(proc?.Name ?? '').toLowerCase() }))
+    .filter(({ pid, name }) => names.includes(name) && Number.isSafeInteger(pid) && pid > 0);
 }
 
 /**

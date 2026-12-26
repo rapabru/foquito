@@ -45,7 +45,7 @@ function fakeSystem({ files = [], failCommands = [], processes = [], launchersRu
         return 0;
       case '/End':
         if (!tasks.has(name)) return 1;
-        for (const [pid, p] of procs) if (p.CommandLine.includes(`\\autostart\\${name.replace('claude-light-', '')}.vbs`)) procs.delete(pid);
+        for (const [pid, p] of procs) if (p.CommandLine?.includes(`\\autostart\\${name.replace('claude-light-', '')}.vbs`)) procs.delete(pid);
         return 0;
       case '/Query':
       case '/Run':
@@ -448,8 +448,8 @@ test('Windows: desinstalar sin nada corriendo lo dice y no corre Stop-Process', 
   assert.ok(!sys.calls.some(isStop));
   assert.equal(sys.procs.size, 2);
   const out = sys.out.join('\n');
-  assert.match(out, /no había lanzador ni daemon de este repo corriendo/);
-  assert.match(out, /no había lanzador ni widget de este repo corriendo/);
+  assert.match(out, /no queda corriendo el daemon de este repo ni su lanzador/);
+  assert.match(out, /no queda corriendo el widget de este repo ni su lanzador/);
   assert.match(sys.out.at(-1), /quitado/);
 });
 
@@ -643,7 +643,7 @@ test('Windows (startup) --restart sin lanzador corriendo: cierra el node si est�
   assert.equal(run('install', ['--method', 'startup', '--restart'], deps(WIN, empty)), 0);
   assert.deepEqual(timeline(empty), ['listar', 'listar', 'lanzar claude-light-daemon.vbs']);
   const out = empty.out.join('\n');
-  assert.match(out, /cerrar +no había lanzador ni daemon de este repo corriendo/);
+  assert.match(out, /cerrar +no queda corriendo el daemon de este repo ni su lanzador/);
   assert.match(out, /Con --restart: no había nada de este repo corriendo; se lanzó lo nuevo\./);
 });
 
@@ -654,7 +654,7 @@ test('Windows (startup) --restart: si PowerShell no puede listar, avisa y lanza 
   const out = sys.out.join('\n');
   assert.match(out, /aviso +no se pudo ver si el lanzador o el daemon siguen abiertos \(error simulado \(1\)\)/);
   assert.match(out, /aviso +no se pudo ver si el lanzador del daemon ya corría .*; se lanza igual/);
-  assert.match(out, /Con --restart: no se pudo cerrar todo lo que corría \(ver los avisos de arriba\); lo nuevo se lanzó igual\./);
+  assert.match(out, /Con --restart: puede haber quedado algo sin cerrar \(ver los avisos de arriba\); lo nuevo se lanzó igual\./);
 });
 
 test('Windows (startup) --restart: si no puede cerrar el node, avisa y lanza igual', () => {
@@ -938,7 +938,7 @@ test('Windows (tarea) --restart: si solo corría el lanzador, dice que lo cerró
   const out = sys.out.join('\n');
   assert.match(out, /cerrado +lanzador del daemon \(wscript\.exe, PID 700\)/);
   assert.match(out, /Con --restart: se cerró lo que corría \(arriba, «cerrado»\) y se lanzó lo nuevo\./);
-  assert.doesNotMatch(out, /no había/);
+  assert.doesNotMatch(out, /no había|no queda/);
 });
 
 test('Windows (tarea) --restart: si /End no corta el lanzador, lo cierra con Stop-Process antes que el programa', () => {
@@ -1036,7 +1036,7 @@ test('Windows (tarea) --restart: si /Run falla, no dice que lanzó lo nuevo', ()
   for (const [processes, extra, what] of [
     [RUNNING, [], /^Con --restart: se cerró lo que corría \(arriba, «cerrado»\)\.$/m],
     [[], [], /^Con --restart: no había nada de este repo corriendo\.$/m],
-    [RUNNING, [stopFails], /^Con --restart: no se pudo cerrar todo lo que corría \(ver los avisos de arriba\)\.$/m],
+    [RUNNING, [stopFails], /^Con --restart: puede haber quedado algo sin cerrar \(ver los avisos de arriba\)\.$/m],
   ]) {
     const sys = fakeSystem({ processes, failCommands: [failRun('daemon'), ...extra] });
     assert.equal(run('install', ['--restart'], deps(WIN, sys)), 0);
@@ -1045,4 +1045,158 @@ test('Windows (tarea) --restart: si /Run falla, no dice que lanzó lo nuevo', ()
     assert.match(out, /No se pudo lanzar ahora el daemon/);
     assert.doesNotMatch(out, /[Ss]e lanzó/);
   }
+});
+
+test('Windows --restart cambiando de método: si ya cerró el daemon, no dice después que no había', () => {
+  for (const [from, to] of [['task', 'startup'], ['startup', 'task']]) {
+    const sys = fakeSystem({ processes: RUNNING, launchersRun: true });
+    assert.equal(run('install', ['--method', from], deps(WIN, sys)), 0);
+    sys.out.length = 0;
+    assert.equal(run('install', ['--method', to, '--restart'], deps(WIN, sys)), 0);
+    const out = sys.out.join('\n');
+    assert.match(out, /cerrado +daemon \(node\.exe, PID 4120\)/, `${from} → ${to}`);
+    assert.doesNotMatch(out, /no había|no queda/, `${from} → ${to}`);
+    assert.match(out, /Con --restart: se cerró lo que corría/);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Windows: procesos sin línea de comandos visible (como administrador o de otro usuario)
+
+const hidden = (ProcessId, Name, CommandLine = null) => ({ ProcessId, Name, CommandLine });
+const hiddenWarnings = (sys) => sys.out.filter((l) => l.includes('no deja ver qué corre'));
+const NOTHING_RUNNING = /no había|no queda corriendo/;
+
+for (const method of ['task', 'startup']) {
+  test(`Windows (${method}) --restart con un node oculto: avisa una vez, no lo cierra y no dice que no había nada`, () => {
+    for (const commandLine of [null, '', undefined]) {
+      const sys = fakeSystem({ processes: [hidden(4120, 'node.exe', commandLine)] });
+      assert.equal(run('install', ['--method', method, '--restart'], deps(WIN, sys)), 0);
+      assert.ok(!sys.calls.some(isStop) && sys.procs.has(4120));
+      assert.deepEqual(hiddenWarnings(sys), [
+        '  aviso     puede haber un daemon de este repo abierto como administrador o por otro usuario: Windows no deja ver qué corre node.exe (PID 4120), y sin saberlo no se cierra. Si es tuyo, cerralo desde el Administrador de tareas',
+      ]);
+      const out = sys.out.join('\n');
+      assert.doesNotMatch(out, NOTHING_RUNNING);
+      assert.match(out, /Con --restart: puede haber quedado algo sin cerrar \(ver los avisos de arriba\); lo nuevo se lanzó igual\./);
+      assert.ok(sys.out.indexOf(hiddenWarnings(sys)[0]) < sys.out.findIndex((l) => l.startsWith('Autoarranque instalado')), 'el aviso va arriba del resumen');
+    }
+  });
+}
+
+test('Windows: desinstalar con ocultos de los dos componentes avisa en una sola línea, y lo visible se cierra igual', () => {
+  const many = [5020, 5021, 5022, 5023, 5024].map((pid) => hidden(pid, 'electron.exe'));
+  const sys = fakeSystem({ files: [ELECTRON], processes: [RUNNING[0], hidden(900, 'WScript.exe'), hidden(4121, 'node.exe'), ...many] });
+  assert.equal(run('install', ['--widget', 'electron', '--method', 'startup'], deps(WIN, sys)), 0);
+  assert.deepEqual(hiddenWarnings(sys), [], 'instalar sin --restart no iba a cerrar nada');
+  sys.out.length = 0;
+
+  assert.equal(run('uninstall', [], deps(WIN, sys)), 0);
+  assert.deepEqual(sys.calls.filter(isStop).map(stopIds), ['4120']);
+  assert.equal(hiddenWarnings(sys).length, 1);
+  assert.match(
+    hiddenWarnings(sys)[0],
+    /puede haber un lanzador, un daemon o un widget de este repo .* qué corre wscript\.exe \(PID 900\), node\.exe \(PID 4121\) ni electron\.exe \(PID 5020, 5021, 5022 y 2 más\), y/,
+  );
+  const out = sys.out.join('\n');
+  assert.doesNotMatch(out, NOTHING_RUNNING);
+  assert.match(out, /cerrado +daemon \(node\.exe, PID 4120\)/);
+  assert.match(sys.out.at(-1), /No se pudo comprobar que el daemon y el widget quedaran cerrados/);
+});
+
+test('Windows: un oculto de un componente que no se iba a cerrar no se avisa', () => {
+  const sys = fakeSystem({ processes: [hidden(5012, 'electron.exe'), hidden(60, 'cmd.exe'), hidden(undefined, 'node.exe')] });
+  assert.equal(run('install', ['--restart'], deps(WIN, sys)), 0);
+  assert.deepEqual(hiddenWarnings(sys), []);
+  assert.match(sys.out.join('\n'), /Con --restart: no había nada de este repo corriendo; se lanzó lo nuevo\./);
+
+  const none = fakeSystem({ processes: [hidden(4120, 'node.exe')] });
+  assert.equal(run('uninstall', [], deps(WIN, none)), 0);
+  assert.deepEqual(hiddenWarnings(none), []);
+  assert.match(none.out.at(-1), /Nada que hacer/);
+});
+
+test('Windows: un wscript oculto no frena el lanzamiento, y solo se avisa con --restart', () => {
+  for (const method of ['task', 'startup']) {
+    for (const restart of [[], ['--restart']]) {
+      const sys = fakeSystem({ processes: [hidden(900, 'wscript.exe')] });
+      assert.equal(run('install', ['--method', method, ...restart], deps(WIN, sys)), 0);
+      assert.equal(sys.calls.filter((c) => isSpawn(c) || isRun(c)).length, 1);
+      assert.equal(hiddenWarnings(sys).length, restart.length, `${method} ${restart}`);
+      assert.doesNotMatch(sys.out.join('\n'), /ya estaba corriendo/);
+    }
+  }
+});
+
+test('Windows: si el plan se corta después de un cierre, el aviso de los ocultos sale igual', () => {
+  const sys = fakeSystem({ files: [STARTUP_VBS('daemon')], processes: [hidden(4120, 'node.exe')], failCommands: [(cmd, args) => args[0] === '/Create'] });
+  assert.equal(run('install', [], deps(WIN, sys)), 1);
+  assert.equal(hiddenWarnings(sys).length, 1);
+  assert.match(sys.out.at(-1), /^ERR claude-light: falló/);
+});
+
+// ---------------------------------------------------------------------------
+// Windows: instalar sin --widget electron quita el widget que estaba, y lo dice
+
+const removedWidget = (sys) => sys.out.filter((l) => l.startsWith('Se quitó el widget'));
+
+test('Windows: si reinstalar quitó el widget, el resumen lo dice y da el comando para conservarlo, con las mismas opciones', () => {
+  const before = 'Se quitó el widget: estaba instalado y esta vez no se pidió. Para conservarlo: ';
+  const base = 'node installer/install-autostart.js --widget electron';
+  for (const [method, args, command] of [
+    ['task', [], base],
+    ['task', ['--restart'], `${base} --restart`],
+    ['startup', ['--method', 'startup', '--node', NODE, '--restart'], `${base} --method startup --node "${NODE}" --restart`],
+    ['startup', ['--method', 'task'], `${base} --method task`],
+  ]) {
+    const sys = fakeSystem({ files: [ELECTRON, NODE] });
+    assert.equal(run('install', ['--widget', 'electron', '--method', method], deps(WIN, sys)), 0);
+    assert.deepEqual(removedWidget(sys), []);
+    sys.out.length = 0;
+    assert.equal(run('install', args, deps(WIN, sys)), 0);
+    assert.deepEqual(removedWidget(sys), [before + command]);
+
+    // El comando que muestra funciona tal cual y deja el widget puesto.
+    const shown = command.replace('node installer/install-autostart.js ', '').match(/"[^"]*"|\S+/g).map((a) => a.replaceAll('"', ''));
+    assert.equal(run('install', shown, deps(WIN, sys)), 0);
+    assert.ok(sys.fs.has(shown.includes('startup') ? STARTUP_VBS('widget') : TASK_VBS('widget')));
+
+    // Y una vez quitado, no lo repite.
+    assert.equal(run('install', args, deps(WIN, sys)), 0);
+    sys.out.length = 0;
+    assert.equal(run('install', args, deps(WIN, sys)), 0);
+    assert.deepEqual(removedWidget(sys), []);
+  }
+});
+
+test('Windows: sin un widget instalado no dice que lo quitó, aunque haya uno abierto a mano', () => {
+  const sys = fakeSystem({ files: [ELECTRON], processes: RUNNING });
+  assert.equal(run('install', ['--restart'], deps(WIN, sys)), 0);
+  assert.deepEqual(removedWidget(sys), []);
+  assert.ok(sys.procs.has(5012));
+});
+
+test('Windows: una tarea del widget sin su .vbs también cuenta como instalada', () => {
+  const sys = fakeSystem();
+  sys.tasks.set(TASK_NAMES.widget, '');
+  assert.equal(run('install', [], deps(WIN, sys)), 0);
+  assert.equal(removedWidget(sys).length, 1);
+});
+
+// ---------------------------------------------------------------------------
+// Windows: un lanzador vivo sin su .vbs
+
+test('Windows: desinstalar no cierra un lanzador vivo sin su .vbs: esa ruta es la misma para todas las copias del repo', () => {
+  const other = { ...WIN, repoDir: 'C:\\Users\\Ana Pérez\\otra copia\\claude-light' };
+  const vbsPaths = (base) => {
+    const sys = fakeSystem();
+    for (const method of ['task', 'startup']) assert.equal(run('install', ['--method', method], deps(base, sys)), 0);
+    return sys.calls.filter((c) => c[0] === 'write' && c[1].endsWith('.vbs')).map((c) => c[1]);
+  };
+  assert.deepEqual(vbsPaths(WIN), vbsPaths(other));
+
+  const sys = fakeSystem({ processes: [wscriptProc(700, STARTUP_VBS('daemon')), wscriptProc(701, TASK_VBS('daemon'))] });
+  assert.equal(run('uninstall', [], deps(WIN, sys)), 0);
+  assert.deepEqual([...sys.procs.keys()], [700, 701]);
+  assert.match(sys.out.at(-1), /Nada que hacer/);
 });
