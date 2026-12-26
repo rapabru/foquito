@@ -59,8 +59,8 @@ let fatal = false;
 let closing = false;
 
 // Un error no atrapado deja el proceso en un estado desconocido: se anota con su
-// stack, se intenta apagar el hardware con un tope corto y se sale con 1. Con el
-// autoarranque, launchd (KeepAlive SuccessfulExit=false) o la tarea programada lo
+// stack, se intenta cerrar todo con un tope corto (las luces quedan en el último
+// color) y se sale con 1. Con el autoarranque, launchd (KeepAlive SuccessfulExit=false) o la tarea programada lo
 // vuelven a lanzar.
 function onFatal(kind, err) {
   error(`${kind}: ${describeError(err)}`);
