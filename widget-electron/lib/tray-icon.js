@@ -46,15 +46,14 @@ export function bulbBitmap(px, hex, { border = null, hollow = false } = {}) {
   });
 }
 
-// Distancia con signo al vidrio y a la rosca, en una grilla de 16: a 16 px los bordes de la
-// rosca y el corte que la separa del vidrio caen justo en píxeles. `x` va desde el eje.
+// Distancia con signo al vidrio y a las dos líneas de la rosca, en una grilla de 16: a 16 px las
+// líneas y los cortes que las separan caen justo en píxeles. `x` va desde el eje.
 function bulbDistance(x, y) {
-  const globe = Math.hypot(x, y - 6.4) - 5.4;
-  const neck = Math.max(9.9 - y, y - 12, ((x - 4.1) * 2.1 + (y - 9.9) * 1.6) / Math.hypot(2.1, 1.6));
-  const qx = x - 1.9;
-  const qy = Math.abs(y - 14) - 0.4;
-  const base = Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - 0.6;
-  return [Math.min(globe, neck), base];
+  const globe = Math.hypot(x, y - 6) - 5;
+  // El lado es la tangente al círculo que baja hasta (3, 11): así la unión no hace un quiebre.
+  const neck = Math.max(8.353 - y, y - 11, x * 0.8824 + (y - 6) * 0.4706 - 5);
+  const line = (cy, half) => Math.hypot(Math.max(x - half + 0.5, 0), y - cy) - 0.5;
+  return [Math.min(globe, neck), Math.min(line(12.5, 3), line(14.5, 2))];
 }
 
 function draw(px, at) {

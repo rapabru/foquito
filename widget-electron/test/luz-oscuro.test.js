@@ -72,13 +72,13 @@ const tray = (px, look) => {
 test('bandeja: un foquito violeta en reposo, del color del estado cuando pasa algo', () => {
   for (const px of [16, 32]) {
     const glass = [px / 2, Math.round(px * 0.4)];
-    const base = [px / 2, Math.round(px * 0.87)];
+    const lines = [12.5, 14.5].map((y) => Math.floor((px / 16) * y));
     for (const [state, hex] of [['idle', BULB], [undefined, BULB], ...['working', 'waiting', 'done'].map((s) => [s, DEFAULTS.colors[s]])]) {
       const buf = tray(px, { online: true, state });
       assert.deepEqual(pixel(buf, px, ...glass), bgra(hex), `${px} ${state}`);
-      assert.deepEqual(pixel(buf, px, ...base), bgra(hex), `${px} ${state}`);
+      for (const y of lines) assert.deepEqual(pixel(buf, px, px / 2, y), bgra(hex), `${px} ${state}`);
       assert.equal(pixel(buf, px, 0, 0)[3], 0);
-      assert.equal(pixel(buf, px, px / 2, px * 0.78)[3], 0, 'el corte entre el vidrio y la rosca');
+      for (const y of [11.5, 13.5]) assert.equal(pixel(buf, px, px / 2, Math.floor((px / 16) * y))[3], 0, 'los cortes de la rosca');
     }
   }
 });
@@ -87,7 +87,7 @@ test('bandeja: sin conexión, el foquito queda vacío y gris, sea cual sea el ú
   for (const px of [16, 32]) {
     const buf = tray(px, { online: false, state: 'working' });
     assert.deepEqual(pixel(buf, px, px / 2, Math.round(px * 0.4)), [0, 0, 0, 0]);
-    assert.deepEqual(pixel(buf, px, px / 2, Math.round(px * 0.87)), bgra(RING));
+    assert.deepEqual(pixel(buf, px, px / 2, Math.floor((px / 16) * 14.5)), bgra(RING));
   }
 });
 
@@ -96,7 +96,7 @@ test('bandeja: un color propio de reposo manda, con borde claro', () => {
   assert.deepEqual(trayLook({ online: true, state: 'idle', colors }), { hex: '#204080', options: { border: RING } });
   const buf = tray(32, { online: true, state: 'idle', colors });
   assert.deepEqual(pixel(buf, 32, 16, 13), bgra('#204080'));
-  assert.deepEqual(pixel(buf, 32, 16, 28), bgra(RING));
+  assert.deepEqual(pixel(buf, 32, 16, 29), bgra(RING));
 });
 
 test('el violeta del foquito se ve en una barra clara y en una oscura', () => {
