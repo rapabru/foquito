@@ -16,7 +16,7 @@ import { loadPrefs, savePrefs, normalizePrefs } from './lib/prefs.js';
 import { computeBounds, pickDisplay } from './lib/geometry.js';
 import { buildMenuTemplate, statusLine, STATE_LABELS } from './lib/menu.js';
 import { effectiveColors, overrideCss, normalizeHex } from './lib/colors.js';
-import { circleBitmap } from './lib/tray-icon.js';
+import { circleBitmap, trayLook } from './lib/tray-icon.js';
 import { userDataOverride, bringUpDaemon, probeHealth, closeWithin } from './lib/embedded.js';
 import { hookPaths, hooksStatus, lacksInterrupt, connectHooks, disconnectHooks, syncHooks } from './lib/claude-hooks.js';
 import { createInterruptCheck } from './lib/interrupt-check.js';
@@ -195,11 +195,9 @@ if (!app.requestSingleInstanceLock()) {
   }
 
   function trayImage(view) {
-    const c = colors();
-    const color = c[view?.state] ?? c.idle;
-    const dim = !client.online;
-    const img = nativeImage.createFromBitmap(circleBitmap(16, color, { dim }), { width: 16, height: 16, scaleFactor: 1 });
-    img.addRepresentation({ buffer: circleBitmap(32, color, { dim }), width: 32, height: 32, scaleFactor: 2 });
+    const { hex, options } = trayLook({ online: client.online, state: view?.state, colors: colors() });
+    const img = nativeImage.createFromBitmap(circleBitmap(16, hex, options), { width: 16, height: 16, scaleFactor: 1 });
+    img.addRepresentation({ buffer: circleBitmap(32, hex, options), width: 32, height: 32, scaleFactor: 2 });
     return img;
   }
 

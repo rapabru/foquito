@@ -8,9 +8,11 @@
   html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
   body { display: flex; align-items: center; justify-content: center; }
   /* En el arranque en frío esta página se carga antes de saber si el daemon responde, y /widget
-     la reemplaza a los pocos ms: sin la demora, el círculo gris se vería un instante de más. */
-  #light { width: 50%; height: 50%; border-radius: 50%; background: #3a3a3a; opacity: .25; animation: aparecer 200ms ease-out 400ms both; }
-  @keyframes aparecer { from { opacity: 0; } to { opacity: .25; } }
+     la reemplaza a los pocos ms: sin la demora, el círculo gris se vería un instante de más.
+     backwards y no both: si la animación queda puesta al terminar, Chromium pinta el punteado
+     con algún píxel distinto que en /widget. */
+  #light { box-sizing: border-box; width: 50%; height: 50%; border-radius: 50%; background: transparent; border: max(2px, 4vw) dashed #8a8a8a; animation: aparecer 200ms ease-out 400ms backwards; }
+  @keyframes aparecer { from { opacity: 0; } to { opacity: 1; } }
   @media (prefers-reduced-motion: reduce) { #light { animation-duration: 1ms; } }
 </style>
 </head>
