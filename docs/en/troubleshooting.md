@@ -339,9 +339,8 @@ finish: the `Stop` event then sets the session to `done`, and then to `idle`.
 ## The widget is dimmed or shows a dashed ring
 
 **Symptom.** Even though a session is working, the app or the Electron widget (and
-the `/widget` page) shows an empty grey dashed ring, and the tray icon is a ring
-(solid at 16 px). The native widgets (Hammerspoon, AutoHotkey) look grey and
-dimmed.
+the `/widget` page) shows an empty grey dashed ring, and the tray icon is an
+empty grey bulb. The native widgets (Hammerspoon, AutoHotkey) look grey and dimmed.
 
 **Likely cause.** The widget cannot reach the daemon: the daemon is off or the
 widget is looking at another port. The widget recovers by itself when the daemon

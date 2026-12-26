@@ -325,8 +325,8 @@ termine: el evento `Stop` pasa la sesión a `done` y después a `idle`.
 
 **Síntoma.** Aunque haya una sesión trabajando, la app o el widget Electron (y la
 página `/widget`) muestran un aro gris punteado, sin relleno, y el ícono de la
-bandeja es un aro (continuo a 16 px). Los widgets nativos (Hammerspoon,
-AutoHotkey) se ven grises y atenuados.
+bandeja es un foquito vacío y gris. Los widgets nativos (Hammerspoon, AutoHotkey)
+se ven grises y atenuados.
 
 **Causa probable.** El widget no llega al daemon: el daemon está apagado o el
 widget mira otro puerto. El widget se recupera solo cuando el daemon vuelve.

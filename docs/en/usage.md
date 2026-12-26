@@ -72,8 +72,11 @@ through it, so it never covers what is underneath.
 
 At rest it is grey, with a light rim. If it cannot reach the daemon, at startup or
 because the daemon stopped, it is an empty dashed ring, and it reconnects by
-itself when the daemon is back. The tray icon does the same (at 16 px the ring is
-solid). The [native widgets](native-widgets.md) dim instead.
+itself when the daemon is back. The [native widgets](native-widgets.md) dim instead.
+
+The menu bar or tray icon is a light bulb: violet at rest, the colour of the state
+when something is going on, and empty and grey with no connection. If you pick your
+own colour for the resting state, it uses that one.
 
 Everything is set from its menu bar (macOS) or tray (Windows) icon. The menu is
 in Spanish:

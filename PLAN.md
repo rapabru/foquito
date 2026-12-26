@@ -40,8 +40,9 @@ Hoja de ruta por fases. Los cambios de cada versión están en
 - [x] Verificado en pantalla en macOS con capturas (2026-12-02): 4 esquinas, transparencia, 5 tamaños, filtro por proyecto, atenuado y reconexión, colores y pulso
 - [x] Colores por estado desde el menú (solo el widget), 2026-12-06
 - [ ] Probar a mano el menú Colores en macOS y Windows
-- [x] La luz se ve sobre fondos oscuros: borde claro en reposo y aro punteado sin conexión, también en la bandeja (los widgets nativos siguen atenuándose)
-- [ ] Probar a mano en macOS y Windows la línea anterior
+- [x] La luz se ve sobre fondos oscuros: borde claro en reposo y aro punteado sin conexión (los widgets nativos siguen atenuándose)
+- [x] El ícono de la barra y el de la app son un foquito violeta; el de la barra toma el color del estado
+- [ ] Probar a mano en macOS y Windows las dos líneas anteriores
 
 ## Fase 4: Widgets nativos (Opción B)
 - [x] Hammerspoon `init.lua` (Mac): lienzo circular, `hs.http.asyncGet`, pulso, atenuado y reconexión, click-through, todos los escritorios

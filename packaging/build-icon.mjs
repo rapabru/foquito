@@ -1,11 +1,10 @@
-// Dibuja el ícono de la app en dist/icon.png: el círculo de la bandeja, en grande.
+// Dibuja el ícono de la app en dist/icon.png: el foquito de la bandeja, en grande.
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { crc32, deflateSync } from 'node:zlib';
-import { DEFAULTS } from '../daemon/config.js';
-import { circleBitmap, hexToRgb } from '../widget-electron/lib/tray-icon.js';
+import { BULB, bulbBitmap, hexToRgb } from '../widget-electron/lib/tray-icon.js';
 
 const PX = 1024;
 const OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist', 'icon.png');
@@ -19,8 +18,8 @@ function chunk(type, data) {
   return out;
 }
 
-const color = Buffer.from(hexToRgb(DEFAULTS.colors.working));
-const bitmap = circleBitmap(PX, DEFAULTS.colors.working);
+const color = Buffer.from(hexToRgb(BULB));
+const bitmap = bulbBitmap(PX, BULB);
 const row = PX * 4 + 1; // cada fila lleva adelante el byte de filtro
 const pixels = Buffer.alloc(PX * row);
 for (let y = 0; y < PX; y++) {
