@@ -1134,3 +1134,51 @@ test('Windows: si el plan se corta después de un cierre, el aviso de los oculto
   assert.equal(hiddenWarnings(sys).length, 1);
   assert.match(sys.out.at(-1), /^ERR claude-light: falló/);
 });
+
+// ---------------------------------------------------------------------------
+// Windows: instalar sin --widget electron quita el widget que estaba, y lo dice
+
+const removedWidget = (sys) => sys.out.filter((l) => l.startsWith('Se quitó el widget'));
+
+test('Windows: si reinstalar quitó el widget, el resumen lo dice y da el comando para conservarlo, con las mismas opciones', () => {
+  const before = 'Se quitó el widget: estaba instalado y esta vez no se pidió. Para conservarlo: ';
+  const base = 'node installer/install-autostart.js --widget electron';
+  for (const [method, args, command] of [
+    ['task', [], base],
+    ['task', ['--restart'], `${base} --restart`],
+    ['startup', ['--method', 'startup', '--node', NODE, '--restart'], `${base} --method startup --node "${NODE}" --restart`],
+    ['startup', ['--method', 'task'], `${base} --method task`],
+  ]) {
+    const sys = fakeSystem({ files: [ELECTRON, NODE] });
+    assert.equal(run('install', ['--widget', 'electron', '--method', method], deps(WIN, sys)), 0);
+    assert.deepEqual(removedWidget(sys), []);
+    sys.out.length = 0;
+    assert.equal(run('install', args, deps(WIN, sys)), 0);
+    assert.deepEqual(removedWidget(sys), [before + command]);
+
+    // El comando que muestra funciona tal cual y deja el widget puesto.
+    const shown = command.replace('node installer/install-autostart.js ', '').match(/"[^"]*"|\S+/g).map((a) => a.replaceAll('"', ''));
+    assert.equal(run('install', shown, deps(WIN, sys)), 0);
+    assert.ok(sys.fs.has(shown.includes('startup') ? STARTUP_VBS('widget') : TASK_VBS('widget')));
+
+    // Y una vez quitado, no lo repite.
+    assert.equal(run('install', args, deps(WIN, sys)), 0);
+    sys.out.length = 0;
+    assert.equal(run('install', args, deps(WIN, sys)), 0);
+    assert.deepEqual(removedWidget(sys), []);
+  }
+});
+
+test('Windows: sin un widget instalado no dice que lo quitó, aunque haya uno abierto a mano', () => {
+  const sys = fakeSystem({ files: [ELECTRON], processes: RUNNING });
+  assert.equal(run('install', ['--restart'], deps(WIN, sys)), 0);
+  assert.deepEqual(removedWidget(sys), []);
+  assert.ok(sys.procs.has(5012));
+});
+
+test('Windows: una tarea del widget sin su .vbs también cuenta como instalada', () => {
+  const sys = fakeSystem();
+  sys.tasks.set(TASK_NAMES.widget, '');
+  assert.equal(run('install', [], deps(WIN, sys)), 0);
+  assert.equal(removedWidget(sys).length, 1);
+});

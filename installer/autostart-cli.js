@@ -250,7 +250,8 @@ function launcherAlreadyRunning(s, effects, log, stats) {
 /**
  * Ejecuta el plan. Devuelve cuántos pasos cambiaron algo; `stats` junta lo que
  * hizo el paso 'stop', qué lanzadores no se lanzaron porque ya corrían
- * (alreadyRunning) y cuáles no se pudieron lanzar (notStarted).
+ * (alreadyRunning), cuáles no se pudieron lanzar (notStarted) y qué componentes
+ * estaban instalados y se quitaron porque no se pidieron (dropped).
  */
 export function executePlan(steps, effects, log, stats = {}) {
   let changed = 0;
@@ -287,6 +288,10 @@ export function executePlan(steps, effects, log, stats = {}) {
     throw new Error(`falló «${shown}»: ${why}${s.hint ? `\n${s.hint}` : ''}`);
   };
 
+  const noteDropped = (s) => {
+    if (s.drops) (stats.dropped ??= new Set()).add(s.drops);
+  };
+
   for (const s of steps) {
     switch (s.kind) {
       case 'mkdir':
@@ -302,6 +307,7 @@ export function executePlan(steps, effects, log, stats = {}) {
           effects.remove(s.path);
           log(`  borrado   ${s.path}`);
           changed++;
+          noteDropped(s);
         }
         break;
       case 'rmdir':
@@ -316,7 +322,8 @@ export function executePlan(steps, effects, log, stats = {}) {
       case 'run':
         if (s.unlessRunning && launcherAlreadyRunning(s, effects, log, stats)) break;
         if (s.cuts) noteLauncher(s.cuts, effects, log, stats);
-        if (!runStep(s).ok && s.unlessRunning) (stats.notStarted ??= []).push(s.unlessRunning.component);
+        if (runStep(s).ok) noteDropped(s);
+        else if (s.unlessRunning) (stats.notStarted ??= []).push(s.unlessRunning.component);
         break;
       case 'stop':
         if (holds(s.onlyIf) && stopProcesses(s, effects, log, stats)) changed++;
@@ -377,6 +384,21 @@ export function nodeWarning(nodePath, { platform, env, exists, suggest = true })
   return lines;
 }
 
+/**
+ * El mismo comando con el widget. Va con node y no con npm run: en PowerShell,
+ * `npm run … -- …` pierde el `--`.
+ */
+function keepWidgetCommand(opts) {
+  return [
+    'node installer/install-autostart.js --widget electron',
+    opts.method && `--method ${opts.method}`,
+    opts.node && `--node "${opts.node}"`,
+    opts.restart && '--restart',
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
 function summary(mode, { platform, opts, repoDir, uid, stats = {} }) {
   const lines = [];
   const comps = opts.widget === 'electron' ? 'daemon y widget Electron' : 'daemon';
@@ -421,6 +443,9 @@ function summary(mode, { platform, opts, repoDir, uid, stats = {} }) {
       lines.push(
         `No se pudo lanzar ahora el ${failed.join(' ni el ')} (arriba, «sin efecto»): arranca en el próximo inicio de sesión.${started.length ? ` El ${started[0]} sí se lanzó ahora.` : ''} Para reintentarlo sin cerrar sesión: ${retry}`,
       );
+    }
+    if (stats.dropped?.has('widget')) {
+      lines.push(`Se quitó el widget: estaba instalado y esta vez no se pidió. Para conservarlo: ${keepWidgetCommand(opts)}`);
     }
     lines.push(
       `Logs:    ${path.win32.join(repoDir, 'logs')}\\daemon.log (rota solo)${opts.widget === 'electron' ? ' y widget.log' : ''}; lo que falle antes de abrir el log, en ${DAEMON_OUTPUT_LOG}`,

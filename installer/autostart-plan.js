@@ -6,13 +6,15 @@
 // Pasos del plan:
 //   { kind: 'mkdir', path }
 //   { kind: 'write', path, content, encoding: 'utf8' | 'utf16le', mode? }
-//   { kind: 'remove', path }                 borra si existe
+//   { kind: 'remove', path, drops? }         borra si existe
 //   { kind: 'rmdir', path }                  borra la carpeta solo si quedó vacía
-//   { kind: 'run', cmd, args, why?, onlyIf?, unlessRunning?, cuts?, ignoreFailure?, quiet?, retries?, fallback?, hint? }
+//   { kind: 'run', cmd, args, why?, onlyIf?, unlessRunning?, cuts?, drops?, ignoreFailure?, quiet?, retries?, fallback?, hint? }
 //     quiet: si falla y se ignora, no lo informa (fallas esperables, como descargar
 //     algo que no estaba cargado).
 //     cuts: { component, launcher, list }: el comando corta ese lanzador; antes mira si
 //     corre, para que el paso 'stop' que sigue pueda decir que se cerró.
+//     drops (también en 'remove'; solo Windows): componente que estaba instalado y no se
+//     pidió. Si el paso borró algo, el resumen dice que se quitó.
 //   { kind: 'spawn', cmd, args, why?, unlessRunning? }   proceso suelto, sin esperar
 //     unlessRunning (en 'spawn' y en el schtasks /Run; solo Windows):
 //     { component, launcher, list: { cmd, args }, recheck? }: no lo lanza si `list` muestra
@@ -429,13 +431,15 @@ function winStop(c, { repoDir, launcher, why, onlyIf }) {
 function winLeaveMethod(c, { method, wanted, paths, repoDir }) {
   if (!wanted) {
     const vbs = paths.startupLauncher(c);
-    const [end, ...rest] = winRemoveTask(c, paths);
+    const [end, deleteTask, removeVbs, removeXml] = winRemoveTask(c, paths);
     return [
       end,
       // Sin un .vbs no estaba instalado: lo que haya abierto se abrió a mano y no se toca.
       winStop(c, { repoDir, launcher: vbs, onlyIf: { anyExists: [paths.launcher(c), vbs] }, why: 'no se pidió: lo cierra si estaba instalado' }),
-      ...rest,
-      { kind: 'remove', path: vbs },
+      { ...deleteTask, drops: c },
+      { ...removeVbs, drops: c },
+      removeXml,
+      { kind: 'remove', path: vbs, drops: c },
     ];
   }
   if (method === 'task') {
