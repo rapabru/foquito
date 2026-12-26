@@ -118,8 +118,8 @@ function noteLauncher({ component, launcher, list }, effects, log, stats) {
  * los cierra; con s.launcher, primero los lanzadores que corren ese .vbs (los que
  * ya cortó un paso con cuts también cuentan como cerrados). Nunca corta el plan: si
  * algo falla, lo avisa. Anota en `stats` cuántos cerró o intentó cerrar (stopped),
- * si cerró el daemon o el widget y no solo un lanzador (programClosed) y si no pudo
- * ver o cerrar alguno (stopFailed).
+ * de qué componentes cerró algo (closed), si cerró el daemon o el widget y no solo
+ * un lanzador (programClosed) y si no pudo ver o cerrar alguno (stopFailed).
  * Devuelve true si intentó cerrar algo.
  */
 function stopProcesses(s, effects, log, stats) {
@@ -150,8 +150,8 @@ function stopProcesses(s, effects, log, stats) {
   stats.stopped = (stats.stopped ?? 0) + cut.length;
   if (launchers.length === 0 && programs.length === 0) {
     if (cut.length) return true;
-    const what = s.launcher ? `lanzador ni ${c}` : c;
-    log(`  cerrar    no había ${what} de este repo corriendo`);
+    // Al cambiar de método con --restart hay dos cierres del mismo componente.
+    if (!stats.closed?.has(c)) log(`  cerrar    no queda corriendo el ${c} de este repo${s.launcher ? ' ni su lanzador' : ''}`);
     return false;
   }
   const stop = (targets) => {
@@ -160,6 +160,7 @@ function stopProcesses(s, effects, log, stats) {
     stats.stopped += targets.length;
     if (r.status === 0) {
       for (const t of targets) log(`  cerrado   ${t.label}`);
+      (stats.closed ??= new Set()).add(c);
       return true;
     }
     log(`  aviso     no se pudo cerrar alguno de: ${targets.map((t) => t.label).join(', ')} (${firstLine(r)})`);

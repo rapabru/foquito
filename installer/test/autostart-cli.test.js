@@ -448,8 +448,8 @@ test('Windows: desinstalar sin nada corriendo lo dice y no corre Stop-Process', 
   assert.ok(!sys.calls.some(isStop));
   assert.equal(sys.procs.size, 2);
   const out = sys.out.join('\n');
-  assert.match(out, /no había lanzador ni daemon de este repo corriendo/);
-  assert.match(out, /no había lanzador ni widget de este repo corriendo/);
+  assert.match(out, /no queda corriendo el daemon de este repo ni su lanzador/);
+  assert.match(out, /no queda corriendo el widget de este repo ni su lanzador/);
   assert.match(sys.out.at(-1), /quitado/);
 });
 
@@ -643,7 +643,7 @@ test('Windows (startup) --restart sin lanzador corriendo: cierra el node si est�
   assert.equal(run('install', ['--method', 'startup', '--restart'], deps(WIN, empty)), 0);
   assert.deepEqual(timeline(empty), ['listar', 'listar', 'lanzar claude-light-daemon.vbs']);
   const out = empty.out.join('\n');
-  assert.match(out, /cerrar +no había lanzador ni daemon de este repo corriendo/);
+  assert.match(out, /cerrar +no queda corriendo el daemon de este repo ni su lanzador/);
   assert.match(out, /Con --restart: no había nada de este repo corriendo; se lanzó lo nuevo\./);
 });
 
@@ -938,7 +938,7 @@ test('Windows (tarea) --restart: si solo corría el lanzador, dice que lo cerró
   const out = sys.out.join('\n');
   assert.match(out, /cerrado +lanzador del daemon \(wscript\.exe, PID 700\)/);
   assert.match(out, /Con --restart: se cerró lo que corría \(arriba, «cerrado»\) y se lanzó lo nuevo\./);
-  assert.doesNotMatch(out, /no había/);
+  assert.doesNotMatch(out, /no había|no queda/);
 });
 
 test('Windows (tarea) --restart: si /End no corta el lanzador, lo cierra con Stop-Process antes que el programa', () => {
@@ -1044,5 +1044,18 @@ test('Windows (tarea) --restart: si /Run falla, no dice que lanzó lo nuevo', ()
     assert.match(out, what);
     assert.match(out, /No se pudo lanzar ahora el daemon/);
     assert.doesNotMatch(out, /[Ss]e lanzó/);
+  }
+});
+
+test('Windows --restart cambiando de método: si ya cerró el daemon, no dice después que no había', () => {
+  for (const [from, to] of [['task', 'startup'], ['startup', 'task']]) {
+    const sys = fakeSystem({ processes: RUNNING, launchersRun: true });
+    assert.equal(run('install', ['--method', from], deps(WIN, sys)), 0);
+    sys.out.length = 0;
+    assert.equal(run('install', ['--method', to, '--restart'], deps(WIN, sys)), 0);
+    const out = sys.out.join('\n');
+    assert.match(out, /cerrado +daemon \(node\.exe, PID 4120\)/, `${from} → ${to}`);
+    assert.doesNotMatch(out, /no había|no queda/, `${from} → ${to}`);
+    assert.match(out, /Con --restart: se cerró lo que corría/);
   }
 });
