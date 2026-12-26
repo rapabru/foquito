@@ -133,9 +133,11 @@ function stopProcesses(s, effects, log, stats) {
   try {
     let procs = listProcesses(s.list, effects);
     launchers = s.launcher ? runningLaunchers(procs, s.launcher) : [];
-    if (launchers.some((t) => seen.some((x) => x.pid === t.pid))) {
+    const hiddenLauncher = s.launcher && hiddenProcesses(procs, c, { launcher: true }).some((t) => /^[wc]script/.test(t.name));
+    if (hiddenLauncher || launchers.some((t) => seen.some((x) => x.pid === t.pid))) {
       // schtasks /End vuelve antes de que el wscript termine de morir, y cerrar uno
-      // que ya murió da error: parecería que no se pudo.
+      // que ya murió da error: parecería que no se pudo. Mientras muere puede verse sin
+      // línea de comandos, como si fuera de un administrador.
       effects.sleep(1000);
       procs = listProcesses(s.list, effects);
       launchers = runningLaunchers(procs, s.launcher);

@@ -61,10 +61,13 @@ All notable changes to this project are listed here. The format follows
   discards a change another program makes to `settings.json` while the hook
   executable is being copied.
 - With the daemon on port 80, requests whose `Host` or `Origin` leaves the port
-  out are no longer rejected with `403`.
+  out are no longer rejected with `403`, and the app recognizes the widget page as
+  its own.
 - `/events` now cuts off a client with more than 1 MB pending, so one that stops
   reading no longer makes the daemon's memory grow without limit; when it
   reconnects it gets the current state.
+- With no daemon, screen readers no longer hear the light's last state: the label
+  says there is no connection.
 - `claude-light --help` now says that, with no port chosen, the CLI also tries the
   app's port.
 - On Windows, `install-autostart --restart` and `uninstall-autostart` warn when a

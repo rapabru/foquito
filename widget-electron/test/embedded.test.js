@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import path from 'node:path';
-import { userDataOverride, isClaudeLight, probeHealth, bringUpDaemon, closeWithin } from '../lib/embedded.js';
+import { userDataOverride, isClaudeLight, probeHealth, bringUpDaemon, closeWithin, daemonOrigin } from '../lib/embedded.js';
 import { loginItemOptions, opensAtLogin, LOGIN_ITEM_NAME } from '../lib/login-item.js';
 import { normalizePrefs } from '../lib/prefs.js';
 import { createDaemon } from '../../daemon/server.js';
@@ -101,5 +101,11 @@ test('prefs: el ofrecimiento del primer arranque se recuerda, y no aparece si nu
   assert.equal(normalizePrefs({ connectOffered: true }).connectOffered, true);
   for (const raw of [{}, { connectOffered: false }, { connectOffered: 'sí' }]) {
     assert.equal('connectOffered' in normalizePrefs(raw), false);
+  }
+});
+
+test('daemonOrigin: con el puerto 80 queda como lo escribe Chromium en la dirección de la página', () => {
+  for (const port of [80, 7777]) {
+    assert.ok(new URL(`http://127.0.0.1:${port}/widget?size=32`).href.startsWith(`${daemonOrigin(port)}/widget`), String(port));
   }
 });

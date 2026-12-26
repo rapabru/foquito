@@ -1200,3 +1200,23 @@ test('Windows: desinstalar no cierra un lanzador vivo sin su .vbs: esa ruta es l
   assert.deepEqual([...sys.procs.keys()], [700, 701]);
   assert.match(sys.out.at(-1), /Nada que hacer/);
 });
+
+test('Windows: el lanzador que schtasks /End acaba de cortar no se avisa como oculto aunque pierda su línea de comandos', () => {
+  for (const mode of ['--restart', 'uninstall']) {
+    const sys = fakeSystem({ processes: [{ ProcessId: 700, Name: 'wscript.exe', CommandLine: `wscript.exe "${TASK_VBS('daemon')}"` }] });
+    assert.equal(run('install', [], deps(WIN, sys)), 0);
+    const { run: run0, sleep: sleep0 } = sys.effects;
+    sys.effects.run = (cmd, args) => {
+      const r = run0(cmd, args);
+      if (args[0] === '/End' && args.at(-1) === 'claude-light-daemon') sys.procs.set(700, hidden(700, 'wscript.exe'));
+      return r;
+    };
+    sys.effects.sleep = (ms) => {
+      sleep0(ms);
+      sys.procs.delete(700);
+    };
+    assert.equal(mode === 'uninstall' ? run('uninstall', [], deps(WIN, sys)) : run('install', ['--restart'], deps(WIN, sys)), 0);
+    assert.deepEqual(hiddenWarnings(sys), [], mode);
+    assert.ok(!sys.out.some((l) => /puede haber quedado|No se pudo comprobar/.test(l)), mode);
+  }
+});

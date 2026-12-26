@@ -8,6 +8,9 @@ export function userDataOverride({ embedded, hasUserDataDir, appData }) {
   return embedded && !hasUserDataDir ? path.join(appData, 'claude-light') : null;
 }
 
+/** Normalizado, para comparar con la dirección de una página: Chromium no escribe el puerto 80. */
+export const daemonOrigin = (port) => new URL(`http://127.0.0.1:${port}`).origin;
+
 export function isClaudeLight(health) {
   return health?.ok === true && health?.name === 'claude-light';
 }

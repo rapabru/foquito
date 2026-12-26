@@ -17,7 +17,7 @@ import { computeBounds, pickDisplay } from './lib/geometry.js';
 import { buildMenuTemplate, statusLine, STATE_LABELS } from './lib/menu.js';
 import { effectiveColors, overrideCss, normalizeHex } from './lib/colors.js';
 import { circleBitmap, trayLook } from './lib/tray-icon.js';
-import { userDataOverride, bringUpDaemon, probeHealth, closeWithin } from './lib/embedded.js';
+import { daemonOrigin, userDataOverride, bringUpDaemon, probeHealth, closeWithin } from './lib/embedded.js';
 import { hookPaths, hooksStatus, lacksInterrupt, connectHooks, disconnectHooks, syncHooks } from './lib/claude-hooks.js';
 import { createInterruptCheck } from './lib/interrupt-check.js';
 import { loginItemOptions, opensAtLogin } from './lib/login-item.js';
@@ -59,7 +59,7 @@ if (!app.requestSingleInstanceLock()) {
     if (dataDir) config.logFile = path.join(dataDir, 'logs', 'daemon.log');
   }
   const version = readVersion();
-  const origin = `http://127.0.0.1:${config.port}`;
+  const origin = daemonOrigin(config.port);
   const prefsFile = () => path.join(app.getPath('userData'), 'prefs.json');
 
   let prefs;
