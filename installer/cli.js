@@ -15,14 +15,16 @@ export function parseArgs(argv) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--dry-run') opts.dryRun = true;
-    else if (a === '--settings') opts.settings = argv[++i];
-    else if (a === '--port') opts.port = Number(argv[++i]);
-    else if (a === '-h' || a === '--help') opts.help = true;
+    else if (a === '--settings') {
+      opts.settings = argv[++i];
+      if (!opts.settings || opts.settings.startsWith('-')) throw new Error('--settings necesita una ruta');
+    } else if (a === '--port') {
+      opts.port = Number(argv[++i]);
+      if (!(Number.isInteger(opts.port) && opts.port > 0 && opts.port < 65536)) {
+        throw new Error('--port necesita un número entre 1 y 65535');
+      }
+    } else if (a === '-h' || a === '--help') opts.help = true;
     else throw new Error(`opción desconocida: ${a}`);
-  }
-  if (opts.settings === '') throw new Error('--settings necesita una ruta');
-  if (opts.port !== undefined && !(Number.isInteger(opts.port) && opts.port > 0 && opts.port < 65536)) {
-    throw new Error('--port necesita un número entre 1 y 65535');
   }
   return opts;
 }
@@ -33,9 +35,13 @@ const LABEL = { added: 'agregado', updated: 'actualizado', removed: 'quitado' };
 export function run(mode, argv, { log = console.log, error = console.error, env = process.env, interrupt = false } = {}) {
   let opts;
   try {
-    const npm = recoverNpmArgs(argv, env, { flags: ['dry-run'], values: ['settings', 'port'] });
+    const values = ['settings', 'port'];
+    const npm = recoverNpmArgs(argv, env, { flags: ['dry-run'], values });
     for (const note of npm.notes) log(note);
-    opts = parseArgs(npm.argv);
+    // recoverNpmArgs no cuenta un valor vacío (`--settings=`, p. ej. con una variable sin definir) como
+    // perdido, y sin este control se escribiría en el archivo por defecto.
+    const empty = values.filter((o) => env.npm_lifecycle_event && env[`npm_config_${o}`] === '' && !argv.includes(`--${o}`));
+    opts = parseArgs([...npm.argv, ...empty.map((o) => `--${o}`)]);
   } catch (err) {
     error(`claude-light: ${err.message}`);
     return 2;
