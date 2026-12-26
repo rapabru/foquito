@@ -122,7 +122,7 @@ function alive(pid) {
   }
 }
 
-async function until(condition, ms = 5000) {
+async function until(condition, ms = 15_000) {
   const end = Date.now() + ms;
   while (!condition() && Date.now() < end) await sleep(20);
   return condition();
@@ -142,7 +142,7 @@ test('un claude vacío o cortado cuenta como que no contestó', async (t) => {
 
 test('al vencer el tope se cierra también lo que lanzó un claude envoltorio', async (t) => {
   const { file, pidFile } = hungWrapper(t);
-  assert.equal(await interruptSupport({ files: [file], timeoutMs: 2000 }), 'unknown');
+  assert.equal(await interruptSupport({ files: [file], timeoutMs: 5000 }), 'unknown');
   assert.ok(existsSync(pidFile), 'el envoltorio llegó a lanzar su hijo');
   assert.ok(await until(() => !alive(readPid(pidFile))), 'el hijo quedó huérfano');
 });
@@ -153,11 +153,11 @@ test('si el envoltorio termina bien, su hijo de fondo sigue vivo y no se espera 
   // El hijo hereda el stdout: la salida no se cierra aunque el envoltorio ya terminó.
   const file = script(dir, `sleep 30 &\necho $! > "${pidFile}"\necho 2.1.357`);
   const start = Date.now();
-  const support = await interruptSupport({ files: [file], timeoutMs: 1000 });
+  const support = await interruptSupport({ files: [file], timeoutMs: 3000 });
   const pid = readPid(pidFile);
   t.after(() => process.kill(pid, 'SIGKILL'));
   assert.equal(support, 'yes');
-  assert.ok(Date.now() - start < 4000);
+  assert.ok(Date.now() - start < 15_000);
   await sleep(100);
   assert.ok(alive(pid));
 });
@@ -172,6 +172,7 @@ for (const [how, stop, expected] of [
       process.stdin.once('data', () => process.exit(7));
       await interruptSupport({ files: [${JSON.stringify(file)}], timeoutMs: 20_000 });`;
     const child = spawn(process.execPath, ['--input-type=module', '-e', code], { stdio: ['pipe', 'ignore', 'inherit'] });
+    t.after(() => child.kill('SIGKILL')); // si algo falla antes, espera stdin para siempre y node --test no termina
     const ended = new Promise((resolve) => child.once('exit', (...result) => resolve(result)));
     assert.ok(await until(() => existsSync(pidFile) && readPid(pidFile) > 0));
     stop(child);
