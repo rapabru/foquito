@@ -111,7 +111,10 @@ export function createDaemon({ config, version = '0.0.0', pingIntervalMs = 15_00
   // (las peticiones `no-cors`, como un <img>, no mandan Origin pero sí esta cabecera).
   function checkCaller(req) {
     const port = boundPort();
-    const allowedHosts = [`127.0.0.1:${port}`, `localhost:${port}`];
+    const names = ['127.0.0.1', 'localhost'];
+    const allowedHosts = names.map((name) => `${name}:${port}`);
+    // Con el 80, que es el de defecto de HTTP, clientes y navegadores lo omiten.
+    if (port === 80) allowedHosts.push(...names);
     const host = (req.headers.host ?? '').toLowerCase();
     if (!allowedHosts.includes(host)) throw new HttpError(403, 'forbidden_host');
     const origin = req.headers.origin;
