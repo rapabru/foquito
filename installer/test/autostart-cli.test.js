@@ -1182,3 +1182,21 @@ test('Windows: una tarea del widget sin su .vbs también cuenta como instalada',
   assert.equal(run('install', [], deps(WIN, sys)), 0);
   assert.equal(removedWidget(sys).length, 1);
 });
+
+// ---------------------------------------------------------------------------
+// Windows: un lanzador vivo sin su .vbs
+
+test('Windows: desinstalar no cierra un lanzador vivo sin su .vbs: esa ruta es la misma para todas las copias del repo', () => {
+  const other = { ...WIN, repoDir: 'C:\\Users\\Ana Pérez\\otra copia\\claude-light' };
+  const vbsPaths = (base) => {
+    const sys = fakeSystem();
+    for (const method of ['task', 'startup']) assert.equal(run('install', ['--method', method], deps(base, sys)), 0);
+    return sys.calls.filter((c) => c[0] === 'write' && c[1].endsWith('.vbs')).map((c) => c[1]);
+  };
+  assert.deepEqual(vbsPaths(WIN), vbsPaths(other));
+
+  const sys = fakeSystem({ processes: [wscriptProc(700, STARTUP_VBS('daemon')), wscriptProc(701, TASK_VBS('daemon'))] });
+  assert.equal(run('uninstall', [], deps(WIN, sys)), 0);
+  assert.deepEqual([...sys.procs.keys()], [700, 701]);
+  assert.match(sys.out.at(-1), /Nada que hacer/);
+});
