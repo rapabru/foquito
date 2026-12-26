@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import net from 'node:net';
-import { setImmediate as tick, setTimeout as sleep } from 'node:timers/promises';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { createDaemon } from '../server.js';
 import { normalizeConfig } from '../config.js';
 
@@ -104,10 +104,8 @@ test('el ping también corta al que no lee', async (t) => {
   const { connect, change } = await setup(t, 20);
   const slow = await connect();
   slow.socket.pause();
-  while (slow.res.writableLength <= LIMIT) {
-    change(50_000);
-    await tick();
-  }
+  // Mucho más de lo que puede absorber el sistema: si no, lo pendiente podría bajar del tope antes del ping.
+  change(20 * LIMIT);
   // Sin más cambios de estado, solo el ping puede cortarlo.
   await until(() => slow.res.destroyed, 'el corte');
 });
