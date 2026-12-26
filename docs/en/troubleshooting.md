@@ -21,7 +21,7 @@ Contents:
 - [I moved the repo](#i-moved-the-repo)
 - [I changed something and nothing changed](#i-changed-something-and-nothing-changed)
 - [The light stays blue after I interrupted with Esc](#the-light-stays-blue-after-i-interrupted-with-esc)
-- [The widget is dimmed](#the-widget-is-dimmed)
+- [The widget is dimmed or shows a dashed ring](#the-widget-is-dimmed-or-shows-a-dashed-ring)
 - [The Electron widget does not start](#the-electron-widget-does-not-start)
 - [Hammerspoon asks for the Accessibility permission, or the light does not appear](#hammerspoon-asks-for-the-accessibility-permission-or-the-light-does-not-appear)
 - [AutoHotkey does not run the script (v1 instead of v2)](#autohotkey-does-not-run-the-script-v1-instead-of-v2)
@@ -102,7 +102,7 @@ that with `npm run uninstall-autostart`.
 
 **"El puerto 7777 lo usa otro programa"** (another program uses port 7777) and
 **"Cerralo o cambiá "port" en config.json, y volvé a abrir la app"** (close it or
-change "port" in config.json, and open the app again). The light is dimmed and
+change "port" in config.json, and open the app again). The light is a dashed ring and
 **Conectar con Claude Code** is disabled.
 
 1. Close the other program, or choose **Abrir la carpeta de configuración** (Open
@@ -125,7 +125,7 @@ not valid. The details are in `logs/daemon.log`, in the data folder.
 ## The light stays grey
 
 **Symptom.** You open a Claude Code session and send a prompt, but the light
-stays dim grey (`idle`).
+stays grey, at rest (`idle`).
 
 **Likely cause.** The daemon is not running, or the hooks are not installed, or
 the session was already open when you installed them.
@@ -286,6 +286,10 @@ Editing the file has no effect on them until they are restarted.
 
   Without `--restart`, a launcher that is already running is not touched: the
   change takes effect only at the next login.
+
+  If you installed with `--widget electron`, repeat it: without that option,
+  reinstalling removes the widget. The output says so and gives the command to
+  keep it.
 - **With start at login on macOS**: install it again with the same options
   (`npm run install-autostart`). Reinstalling always restarts; `--restart` is
   accepted but not needed, and the output says so:
@@ -332,9 +336,12 @@ Without that hook the light still turns off on its own: the daemon sets a `worki
 in `config.json`. If you do not want to wait, send a new prompt and let it
 finish: the `Stop` event then sets the session to `done`, and then to `idle`.
 
-## The widget is dimmed
+## The widget is dimmed or shows a dashed ring
 
-**Symptom.** The light looks grey and dimmed, even though a session is working.
+**Symptom.** Even though a session is working, the app or the Electron widget (and
+the `/widget` page) shows an empty grey dashed ring, and the tray icon is a ring
+(solid at 16 px). The native widgets (Hammerspoon, AutoHotkey) look grey and
+dimmed.
 
 **Likely cause.** The widget cannot reach the daemon: the daemon is off or the
 widget is looking at another port. The widget recovers by itself when the daemon
@@ -418,7 +425,7 @@ off.
    your `init.lua` uses the global name `claudeLight`: the widget needs it so that
    Hammerspoon does not free it.
 5. If it appears grey and dimmed, the daemon is not answering (see
-   [The widget is dimmed](#the-widget-is-dimmed)).
+   [The widget is dimmed or shows a dashed ring](#the-widget-is-dimmed-or-shows-a-dashed-ring)).
 
 ## AutoHotkey does not run the script (v1 instead of v2)
 

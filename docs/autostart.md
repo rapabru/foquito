@@ -29,7 +29,8 @@ Reglas comunes:
 - **Instalar deja exactamente lo pedido.** Correrlo dos veces deja lo mismo. Si
   antes instalaste con `--widget electron` y ahora sin esa opción, quita el
   arranque del widget y lo cierra, en Windows igual que en macOS (en Windows,
-  primero su lanzador). Si nunca instalaste su arranque automático, un widget que
+  primero su lanzador). En Windows, además, la salida dice que se quitó y da el
+  comando para conservarlo. Si nunca instalaste su arranque automático, un widget que
   hayas abierto a mano queda como está. En Windows, cambiar de `--method` quita el del otro método
   y, antes de lanzar el nuevo, cierra lo que corría con él.
 - **Desinstalar quita todo lo propio** (daemon y widget, y en Windows los dos
@@ -264,8 +265,8 @@ Con el método `task`:
   ok        schtasks /Run /TN claude-light-daemon
 ```
 
-Si no había nada corriendo, dice `no había lanzador ni daemon de este repo
-corriendo` y lanza igual. Si PowerShell no puede listar los procesos o no puede
+Si no hay nada corriendo, dice `no queda corriendo el daemon de este repo ni su
+lanzador` y lanza igual. Si PowerShell no puede listar los procesos o no puede
 cerrar el daemon o el widget, lo avisa y lanza igual. Con los dos métodos, si no
 puede cerrar el lanzador, no cierra el programa (el lanzador lo volvería a lanzar)
 ni lanza otro: queda lo de antes y la salida termina con «No se pudo cerrar: ver
@@ -283,6 +284,14 @@ reinstalar ya reinicia siempre (`bootout` + `bootstrap`), y la salida lo dice.
 con el método que dejás, con o sin `--restart`: primero corta su lanzador y
 cierra su daemon o widget, después borra la tarea o el `.vbs` de Inicio, y recién
 entonces lanza el nuevo, así no conviven dos lanzadores.
+
+### Procesos que Windows no deja ver
+
+Windows no muestra qué ejecuta un proceso que corre como administrador o que es de
+otro usuario. Si hay un `node.exe`, un `electron.exe` o un lanzador así, al
+reinstalar con `--restart`, al cambiar de método o de componentes y al
+desinstalar, la salida avisa que puede ser de este repo, con su PID, y no lo
+cierra. Si es tuyo, cerralo desde el Administrador de tareas.
 
 ### Limitaciones conocidas
 
@@ -323,7 +332,8 @@ a continuación y, sin él, el lanzador no lo vuelve a lanzar.
 Desde la lista de procesos no se distingue con seguridad cuáles lanzó el
 autoarranque, así que también se cierran un daemon o un widget de este repo que
 hayas abierto a mano (un `npm start` no, porque usa una ruta relativa). La salida
-dice qué cerró (`cerrado   daemon (node.exe, PID …)`) o que no había nada. Si
+dice qué cerró (`cerrado   daemon (node.exe, PID …)`) o que no queda nada
+corriendo (salvo [lo que Windows no deja ver](#procesos-que-windows-no-deja-ver)). Si
 PowerShell falla, lo avisa y la desinstalación sigue; en ese caso, cerralos como
 se explica abajo.
 
@@ -352,7 +362,9 @@ a `daemon-salida.log`, que solo recibe errores de antes de que arranque el log.
 ### Cerrar el daemon que quedó corriendo
 
 `npm run uninstall-autostart` ya lo cierra. Esto sirve para cerrarlo sin
-desinstalar, o si el comando avisó que no pudo.
+desinstalar, o si el comando avisó que no pudo. Si avisó que puede estar abierto
+como administrador o por otro usuario, usá una consola de administrador o el
+Administrador de tareas.
 
 Con el autoarranque instalado, el lanzador vuelve a lanzar el daemon a los 30 s si
 lo matás. Primero cortá el lanzador: con la tarea, `schtasks /End /TN claude-light-daemon`;

@@ -18,6 +18,7 @@ Hoja de ruta por fases. Los cambios de cada versión están en
 - [x] Endpoints: `/hook`, `/state`, `/state/:estado`, `/events` (SSE), `/widget`, `/health`
 - [x] Escucha solo en 127.0.0.1, con chequeo de `Origin` (y además de `Host` y `Sec-Fetch-Site`)
 - [x] Tests con `node:test` (42, `npm test`)
+- [x] En el puerto 80 valen `Host` y `Origin` sin puerto, y `/events` corta al cliente que junta más de 1 MB sin leer
 
 ## Fase 2: Hooks e instalador
 - [x] `installer/install-hooks.js`: fusiona en `~/.claude/settings.json`, hace backup, es idempotente
@@ -26,6 +27,7 @@ Hoja de ruta por fases. Los cambios de cada versión están en
 - [x] Prueba real con una sesión de Claude Code (`claude -p`; falta la prueba interactiva con permisos)
 - [x] Tests con `node:test` (60 en total con los del daemon)
 - [x] Extra: filtro `?project=` en `/state`, `/events` y `/widget` (65 tests)
+- [x] Una opción sin valor no escribe nada, el temporal de `settings.json` no queda más abierto que el archivo y la app no pisa un cambio ajeno
 
 ## Fase 3: Widget Electron (Opción A)
 - [x] Ventana transparente, siempre encima, click-through, en todos los escritorios, sin ícono en el dock
@@ -38,6 +40,8 @@ Hoja de ruta por fases. Los cambios de cada versión están en
 - [x] Verificado en pantalla en macOS con capturas (2026-12-02): 4 esquinas, transparencia, 5 tamaños, filtro por proyecto, atenuado y reconexión, colores y pulso
 - [x] Colores por estado desde el menú (solo el widget), 2026-12-06
 - [ ] Probar a mano el menú Colores en macOS y Windows
+- [x] La luz se ve sobre fondos oscuros: borde claro en reposo y aro punteado sin conexión, también en la bandeja (los widgets nativos siguen atenuándose)
+- [ ] Probar a mano en macOS y Windows la línea anterior
 
 ## Fase 4: Widgets nativos (Opción B)
 - [x] Hammerspoon `init.lua` (Mac): lienzo circular, `hs.http.asyncGet`, pulso, atenuado y reconexión, click-through, todos los escritorios
@@ -68,6 +72,8 @@ Hoja de ruta por fases. Los cambios de cada versión están en
 - [x] Probar en Windows lo de la línea anterior (2026-12-23)
 - [x] En Windows, desinstalar cierra también el lanzador de la carpeta Inicio, y el resumen dice si no se pudo lanzar
 - [x] Probar en Windows lo de la línea anterior (2026-12-25)
+- [x] En Windows, avisar de los procesos que no se pueden ver y decir cuando reinstalar quita el widget
+- [ ] Probar en Windows la línea anterior
 
 ## Fase 7: Pulido y documentación
 - [x] Sonido o notificación nativa opcional
@@ -93,6 +99,8 @@ Hoja de ruta por fases. Los cambios de cada versión están en
 - [x] El hook en Node no usa el proxy de `NODE_USE_ENV_PROXY`; el CLI, el widget y la app, tampoco
 - [x] El aviso de la bandeja dice la causa y vuelve a consultar la versión sin reabrir la app
 - [ ] Probar en Windows las dos líneas anteriores
+- [x] Un `claude` roto o colgado no corta la consulta de la versión ni deja procesos
+- [ ] Probar en Windows la línea anterior
 - [x] La CLI encuentra el daemon de la app empaquetada cuando nadie eligió puerto
 - [x] Los mensajes de consola que seguían en tuteo, en voseo
 - [x] El instalador y el portable de Windows ya no llevan `elevate.exe`

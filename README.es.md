@@ -10,7 +10,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: light)" srcset="docs/img/states-light.png">
-    <img src="docs/img/states-dark.png" alt="La luz en sus cuatro estados: idle (gris tenue), working (azul), waiting (ámbar) y done (verde)" width="538">
+    <img src="docs/img/states-dark.png" alt="La luz en sus cuatro estados: idle (gris con borde claro), working (azul), waiting (ámbar) y done (verde)" width="538">
   </picture>
 </p>
 
@@ -19,7 +19,7 @@
 | Azul, pulsando | `working` | Claude Code está trabajando |
 | **Ámbar** | `waiting` | **te necesita**: un permiso o una respuesta |
 | Verde | `done` | terminó; vuelve a gris a los 10 s |
-| Gris tenue | `idle` | no pasa nada |
+| Gris, borde claro | `idle` | no pasa nada |
 
 - **Siempre a la vista, nunca en el medio.** Queda encima de todo, también de las
   apps en pantalla completa, y los clics la atraviesan.
@@ -126,7 +126,7 @@ las sesiones y se lo pasa a las luces. En la app para descargar viene todo junto
 
 - **La luz queda gris.** Reiniciá las sesiones de Claude Code que estaban abiertas
   cuando la conectaste, y fijate que el menú diga **Claude Code: conectado**.
-- **La luz se ve muy tenue.** No llega al daemon: volvé a abrir la app o, desde el
+- **La luz es un aro punteado.** No llega al daemon: volvé a abrir la app o, desde el
   repo, corré `npm start`.
 - **Queda azul después de apretar Esc.** Actualizá Claude Code a la 2.1.335 o más
   nueva.

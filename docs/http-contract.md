@@ -9,6 +9,8 @@
   Para frenar peticiones desde páginas web (CSRF a localhost), los `POST` exigen
   `Content-Type: application/json` o ningún cuerpo, y se rechaza cualquier petición
   con cabecera `Origin` que no sea `http://127.0.0.1:<port>` o `http://localhost:<port>`.
+  Con el puerto `80`, que clientes y navegadores omiten, `Host` y `Origin` también
+  valen sin él.
 - Además (agregado el 2026-11-29, en la Fase 1) se responde `403`:
   - si la cabecera `Host` no es `127.0.0.1:<port>` ni `localhost:<port>`, contra
     DNS rebinding (`{ "error": "forbidden_host" }`);
@@ -106,6 +108,8 @@ saben hacer GET. Es un GET con efectos, por eso aplica la misma regla de `Origin
   ```
 - Comentario `: ping` cada 15 s para mantener viva la conexión.
 - `retry: 2000` para que `EventSource` reconecte solo si el daemon se reinicia.
+- Si al escribirle (un estado o un ping) un cliente tiene más de 1 MB pendiente,
+  se lo corta. Al reconectar recibe el estado actual.
 
 ### `GET /widget`
 
