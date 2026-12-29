@@ -119,7 +119,7 @@ for (const [setup, vars] of PROXY_SETUPS) {
     withProxy(vars, async (env, received) => {
       const out = await runScript(
         `import { probeHealth } from ${lib('embedded.js')};
-        console.log(await probeHealth(${port}));`,
+        console.log(String(await probeHealth(${port})));`, // en una terminal con colores, node pinta los booleanos
         env,
       );
       assert.deepEqual(received, []);
