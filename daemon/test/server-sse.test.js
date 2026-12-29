@@ -104,10 +104,15 @@ test('el ping también corta al que no lee', async (t) => {
   const { connect, change } = await setup(t, 20);
   const slow = await connect();
   slow.socket.pause();
-  // Mucho más de lo que puede absorber el sistema: si no, lo pendiente podría bajar del tope antes del ping.
-  change(20 * LIMIT);
-  // Sin más cambios de estado, solo el ping puede cortarlo.
-  await until(() => slow.res.destroyed, 'el corte');
+  // El sistema puede absorber en cualquier momento lo que estaba pendiente (Windows acepta 20 MB de
+  // una vez), así que se repone hasta el corte. Un cambio solo corta si ya se había pasado el tope,
+  // y ahí no se manda ninguno: el que corta es el ping.
+  const end = Date.now() + 10_000;
+  while (!slow.res.destroyed && Date.now() < end) {
+    if (slow.res.writableLength <= LIMIT) change(50_000);
+    await sleep(1);
+  }
+  assert.equal(slow.res.destroyed, true, 'no llegó el corte');
 });
 
 test('un snapshot más grande que el tope no corta a quien lee; al que no lee, sí', async (t) => {
