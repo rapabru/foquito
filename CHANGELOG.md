@@ -6,6 +6,8 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-29
+
 ### Added
 - The packaged apps include a `THIRD_PARTY_NOTICES` file with the license notices
   of the Go runtime in the hook and of the Windows installer components.
@@ -298,7 +300,8 @@ All notable changes to this project are listed here. The format follows
   desktop, with a tray menu for corner, size, display and watched project, saved
   preferences and automatic reconnection.
 
-[Unreleased]: https://github.com/rapabru/claude-light/compare/v0.5.1...HEAD
+[Unreleased]: https://github.com/rapabru/claude-light/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/rapabru/claude-light/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/rapabru/claude-light/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/rapabru/claude-light/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/rapabru/claude-light/compare/v0.3.1...v0.4.0

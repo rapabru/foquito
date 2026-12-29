@@ -1,6 +1,6 @@
 {
   "name": "claude-light",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "private": true,
   "description": "Luz de estado (pantalla y hardware RGB) para sesiones de Claude Code en macOS y Windows",
   "type": "module",
