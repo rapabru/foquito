@@ -90,7 +90,6 @@ test('circleBitmap: BGRA del tamaño pedido, opaco en el centro y transparente e
   const center = ((px / 2) * px + px / 2) * 4;
   assert.deepEqual([...buf.subarray(center, center + 4)], [0xff, 0x7b, 0x2f, 255]);
   assert.equal(buf[3], 0);
-  assert.ok(circleBitmap(px, '#2f7bff', { dim: true })[center + 3] < 128);
 });
 
 test('DaemonClient: se conecta, sigue los cambios y reconecta si el daemon vuelve', async () => {

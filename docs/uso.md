@@ -38,11 +38,17 @@ Una línea arriba de esas opciones muestra la conexión:
 | **Claude Code: sin conectar** | no hay hooks de claude-light |
 | **Claude Code: no pude leer settings.json** | no se pudo leer `settings.json` |
 
-Si está conectada pero sin el hook `Interrupt`, debajo aparece otra línea:
-**Al cancelar, la luz tarda en apagarse: actualizá Claude Code a la 2.1.335 o más nueva**.
-La versión se consulta al abrir la app y al conectar, así que después de
-actualizar hay que volver a abrirla. También sale si no se encontró ningún
-`claude`, o si alguno no contestó: ver
+Si está conectada pero sin el hook `Interrupt`, debajo aparece otra línea, según
+la causa:
+
+- Hay una versión vieja: **Al cancelar, la luz tarda en apagarse: actualizá Claude Code a la 2.1.335 o más nueva**.
+- No encontró ningún `claude`, o alguno no contestó (y ninguno es viejo):
+  **Al cancelar, la luz tarda en apagarse: no pude ver qué versión de Claude Code tenés**.
+
+La versión se consulta al abrir la app y al conectar. Después de actualizar no
+hace falta cerrarla: mientras se ve el aviso, al pasar el mouse por el ícono
+vuelve a consultar, como mucho una vez por minuto, y si ya se puede agrega el
+hook y el aviso se va. Más en
 [problemas frecuentes](problemas-frecuentes.md#la-luz-queda-azul-después-de-interrumpir-con-esc).
 
 Las sesiones de Claude Code que ya estaban abiertas pueden necesitar un
@@ -59,8 +65,15 @@ iniciar sesión**. Dónde guarda sus datos y cómo desinstalarla:
 Una luz redonda y sin bordes en una esquina de la pantalla: siempre encima
 (también sobre apps en pantalla completa), en todos los escritorios y sin ícono
 en el Dock ni en la barra de tareas. Los clics la atraviesan, así que nunca tapa
-lo que hay debajo. Si el daemon se apaga, la luz se atenúa y se reconecta sola
-cuando vuelve.
+lo que hay debajo.
+
+En reposo es gris, con un borde claro. Si no llega al daemon, al arrancar o
+porque se cayó, queda un aro punteado, sin relleno, y se reconecta sola cuando
+vuelve. Los [widgets nativos](../widget-native/README.md), en cambio, se atenúan.
+
+El ícono de la barra es un foquito: violeta en reposo, del color del estado cuando
+pasa algo, y vacío y gris sin conexión. Si elegís un color propio para el reposo,
+usa ese.
 
 Todo se configura desde su ícono en la barra de menú (macOS) o en la bandeja (Windows):
 
@@ -114,6 +127,9 @@ Opciones: `--dry-run` (muestra qué cambiaría), `--settings <ruta>` y
 `node installer/claude-light-hook.mjs`: si movés el repo, volvé a correr
 `npm run install-hooks`.
 
+En macOS y Linux, al guardar, `settings.json` conserva sus permisos; si no
+existía, queda legible solo por vos.
+
 ## CLI
 
 `claude-light` lee y fija el estado desde la terminal. Se ejecuta con
@@ -139,6 +155,13 @@ próximo evento. Todos los
 comandos aceptan `--port <n>`; si no, usan el puerto del daemon (`config.json`
 o `CLAUDE_LIGHT_PORT`). Si el daemon no está corriendo, lo dicen y salen con
 código 1.
+
+La CLI también llega a la [app empaquetada](empaquetado.md) en macOS y
+Windows. Si no elegiste puerto (ni `--port`, ni `CLAUDE_LIGHT_PORT`, ni
+`CLAUDE_LIGHT_CONFIG`, ni `port` en el `config.json` del repo) y el de defecto
+rechaza la conexión, prueba el puerto del `config.json` de la app, comprueba que
+ahí conteste claude-light y lo dice en una línea por stderr. No encuentra una app
+abierta con `--user-data-dir`.
 
 ## Notificaciones
 

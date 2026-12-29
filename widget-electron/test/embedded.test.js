@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import path from 'node:path';
-import { userDataOverride, isClaudeLight, probeHealth, bringUpDaemon, closeWithin } from '../lib/embedded.js';
+import { userDataOverride, isClaudeLight, probeHealth, bringUpDaemon, closeWithin, daemonOrigin } from '../lib/embedded.js';
 import { loginItemOptions, opensAtLogin, LOGIN_ITEM_NAME } from '../lib/login-item.js';
 import { normalizePrefs } from '../lib/prefs.js';
 import { createDaemon } from '../../daemon/server.js';
@@ -58,6 +58,13 @@ test('probeHealth: reconoce un daemon real, y no a otro servidor, uno mudo ni un
     assert.equal(await probeHealth(other.address().port), false);
     reply = () => {};
     assert.equal(await probeHealth(other.address().port, { timeoutMs: 50 }), false);
+    // El tiempo máximo cubre también el cuerpo.
+    reply = (res) => res.write('{"ok":true,');
+    assert.equal(await probeHealth(other.address().port, { timeoutMs: 50 }), false);
+    reply = (res) => res.writeHead(302, { Location: '/health' }).end('{"ok":true,"name":"claude-light"}');
+    assert.equal(await probeHealth(other.address().port), false);
+    reply = (res) => res.socket.end('HTTP/1.1 101 Switching Protocols\r\nUpgrade: x\r\nConnection: Upgrade\r\n\r\n');
+    assert.equal(await probeHealth(other.address().port), false);
   } finally {
     other.closeAllConnections();
     await new Promise((r) => other.close(r));
@@ -94,5 +101,11 @@ test('prefs: el ofrecimiento del primer arranque se recuerda, y no aparece si nu
   assert.equal(normalizePrefs({ connectOffered: true }).connectOffered, true);
   for (const raw of [{}, { connectOffered: false }, { connectOffered: 'sí' }]) {
     assert.equal('connectOffered' in normalizePrefs(raw), false);
+  }
+});
+
+test('daemonOrigin: con el puerto 80 queda como lo escribe Chromium en la dirección de la página', () => {
+  for (const port of [80, 7777]) {
+    assert.ok(new URL(`http://127.0.0.1:${port}/widget?size=32`).href.startsWith(`${daemonOrigin(port)}/widget`), String(port));
   }
 });

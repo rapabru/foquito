@@ -38,12 +38,21 @@ A line above them shows the connection:
 | **Claude Code: sin conectar** | not connected |
 | **Claude Code: no pude leer settings.json** | `settings.json` could not be read |
 
-If it is connected but without the `Interrupt` hook, another line shows below:
-**Al cancelar, la luz tarda en apagarse: actualizá Claude Code a la 2.1.335 o más nueva**
-(cancelling takes a while to turn the light off: update Claude Code to 2.1.335 or
-later). The version is checked when the app opens and when it connects, so open
-the app again after updating. The line also shows if no `claude` was found, or
-one did not answer: see
+If it is connected but without the `Interrupt` hook, another line shows below,
+depending on the cause:
+
+- There is an old version: **Al cancelar, la luz tarda en apagarse: actualizá Claude Code a la 2.1.335 o más nueva**
+  (cancelling takes a while to turn the light off: update Claude Code to 2.1.335
+  or later).
+- No `claude` was found, or one did not answer (and none is old):
+  **Al cancelar, la luz tarda en apagarse: no pude ver qué versión de Claude Code tenés**
+  (cancelling takes a while to turn the light off: I could not tell which version
+  of Claude Code you have).
+
+The version is checked when the app opens and when it connects. You do not need
+to reopen the app after updating: while the line shows, hovering the icon checks
+again, at most once a minute, and once the hook can be added the app adds it and
+the line goes away. More in
 [troubleshooting](troubleshooting.md#the-light-stays-blue-after-i-interrupted-with-esc).
 
 Claude Code sessions that were already open may need a restart. On a Mac, move
@@ -59,8 +68,15 @@ app keeps its data and how to uninstall it:
 
 A borderless round light in a corner of the screen: always on top (also over
 full-screen apps), on every desktop, with no Dock or taskbar icon. Clicks go
-through it, so it never covers what is underneath. If the daemon stops, the light
-dims and reconnects by itself when the daemon is back.
+through it, so it never covers what is underneath.
+
+At rest it is grey, with a light rim. If it cannot reach the daemon, at startup or
+because the daemon stopped, it is an empty dashed ring, and it reconnects by
+itself when the daemon is back. The [native widgets](native-widgets.md) dim instead.
+
+The menu bar or tray icon is a light bulb: violet at rest, the colour of the state
+when something is going on, and empty and grey with no connection. If you pick your
+own colour for the resting state, it uses that one.
 
 Everything is set from its menu bar (macOS) or tray (Windows) icon. The menu is
 in Spanish:
@@ -116,6 +132,9 @@ Options: `--dry-run` (show what would change), `--settings <path>` and
 `node installer/claude-light-hook.mjs`, so if you move the repo, run
 `npm run install-hooks` again.
 
+On macOS and Linux, saving keeps the permissions of `settings.json`; if it did
+not exist, only you can read the new one.
+
 ## CLI
 
 `claude-light` reads and sets the state from the terminal. Run it with
@@ -142,6 +161,13 @@ sessions come back with their next event.
 All commands take `--port <n>`; by default they use the daemon's port
 (`config.json` or `CLAUDE_LIGHT_PORT`). If the daemon is not running, they say so
 and exit with code 1.
+
+The CLI also reaches the [packaged app](packaging.md) on macOS and
+Windows. If you chose no port (no `--port`, `CLAUDE_LIGHT_PORT`,
+`CLAUDE_LIGHT_CONFIG` or `port` in the repo's `config.json`) and the default one
+refuses the connection, it tries the port in the app's `config.json`, checks that
+claude-light answers there and says so in one line on stderr. It does not find an
+app opened with `--user-data-dir`.
 
 ## Notifications
 

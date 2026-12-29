@@ -19,6 +19,11 @@ The app's menu is in Spanish.
   (`widget-electron/`), `package.json` and `LICENSE`. `config.json`, the tests and
   `node_modules` are left out.
 - The Go hook (`hook/`), already compiled. It does not need Node.
+- `THIRD_PARTY_NOTICES`, in the resources folder: the license notices of the Go
+  runtime in the hook and of the Windows installer components. Redo it by hand
+  when the version of Go, electron-builder or the NSIS plugins changes. A test
+  fails if the version of Go or electron-builder is not the one the notice names;
+  nothing checks the NSIS plugins.
 
 If a claude-light daemon already owns the port when the app starts, the app uses
 that one.
@@ -48,8 +53,10 @@ portable build and the installer use the same one.
 | `bin/claude-light-hook` (`.exe` on Windows) | the copy of the hook that Claude Code runs |
 
 They are separate from the repo's and are not migrated. The repo's CLI and
-`install-hooks` read the repo's `config.json`, not the app's. If you change the
-port in the app's one, its hooks are updated when you open the app again.
+`install-hooks` read the repo's `config.json`, not the app's. The exception: if
+you chose no port and the default one refuses the connection, the CLI tries the
+app's (see [CLI](usage.md#cli)). If you change the port in the app's one,
+its hooks are updated when you open the app again.
 
 ## Updating
 

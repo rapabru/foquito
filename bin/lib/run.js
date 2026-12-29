@@ -3,12 +3,14 @@
 // Códigos de salida: 0 bien, 1 el daemon no responde o falla, 2 error de uso,
 // 130 interrumpido (Ctrl+C).
 
+import { readFileSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
-import { loadConfig, readVersion, resolveConfigFile, CONFIG_FILE } from '../../daemon/config.js';
+import { loadConfig, readVersion, resolveConfigFile, CONFIG_FILE, DEFAULTS } from '../../daemon/config.js';
 import { parseArgs, UsageError, USAGE } from './args.js';
 import { recoverNpmArgs } from '../../installer/npm-args.js';
 import { formatStatus } from './format.js';
 import { getState, setState, endSession, isAbort, DaemonUnreachableError } from './client.js';
+import { findAppPort, refusesConnection } from './app-port.js';
 
 export const TEST_SESSION_ID = 'cli-test';
 // Sin separadores, para que el nombre mostrado sea el mismo en todas las plataformas.
@@ -17,11 +19,24 @@ export const TEST_STEPS = Object.freeze(['idle', 'working', 'waiting', 'done']);
 
 export const EXIT = Object.freeze({ OK: 0, ERROR: 1, USAGE: 2, INTERRUPTED: 130 });
 
-/** Puerto: --port, si no el del daemon (config.json o CLAUDE_LIGHT_CONFIG, y CLAUDE_LIGHT_PORT). */
-export function resolvePort(opts, env) {
-  if (opts.port !== undefined) return opts.port;
-  const file = resolveConfigFile({}, env);
-  return loadConfig({ file, env, required: file !== CONFIG_FILE }).port;
+function hasPort(file) {
+  try {
+    return JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, '')).port !== undefined;
+  } catch {
+    return false; // no existe: si estuviera roto, loadConfig ya habría fallado
+  }
+}
+
+/**
+ * Puerto: --port, si no el del daemon (config.json o CLAUDE_LIGHT_CONFIG, y CLAUDE_LIGHT_PORT).
+ * Devuelve { port, chosen }; `chosen` es false si nadie lo eligió y es el de defecto.
+ */
+export function resolvePort(opts, env, { configFile = CONFIG_FILE, defaultPort = DEFAULTS.port } = {}) {
+  if (opts.port !== undefined) return { port: opts.port, chosen: true };
+  const file = env.CLAUDE_LIGHT_CONFIG ? resolveConfigFile({}, env) : configFile;
+  const { port } = loadConfig({ file, env, required: file !== configFile });
+  const chosen = Boolean(env.CLAUDE_LIGHT_CONFIG || env.CLAUDE_LIGHT_PORT) || hasPort(file);
+  return { port: chosen ? port : defaultPort, chosen };
 }
 
 function seconds(ms) {
@@ -117,8 +132,12 @@ export async function runTest(port, { delayMs, log, error = log, signal, sleep =
 /**
  * Ejecuta la CLI y devuelve el código de salida.
  * `signal` (AbortSignal) interrumpe lo que esté en curso, como Ctrl+C.
+ * `platform`, `home`, `configFile` y `defaultPort` se inyectan en los tests.
  */
-export async function run(argv, { log = console.log, error = console.error, env = process.env, signal, now = Date.now } = {}) {
+export async function run(
+  argv,
+  { log = console.log, error = console.error, env = process.env, signal, now = Date.now, platform, home, configFile, defaultPort } = {},
+) {
   let opts;
   try {
     let npm;
@@ -131,7 +150,7 @@ export async function run(argv, { log = console.log, error = console.error, env 
     opts = parseArgs(npm.argv);
   } catch (err) {
     if (!(err instanceof UsageError)) throw err;
-    error(`claude-light: ${err.message}\nUsa \`claude-light --help\` para ver los comandos y las opciones.`);
+    error(`claude-light: ${err.message}\nUsá \`claude-light --help\` para ver los comandos y las opciones.`);
     return EXIT.USAGE;
   }
   if (opts.help) {
@@ -144,14 +163,24 @@ export async function run(argv, { log = console.log, error = console.error, env 
   }
 
   let port;
+  let chosen;
   try {
-    port = resolvePort(opts, env);
+    ({ port, chosen } = resolvePort(opts, env, { configFile, defaultPort }));
   } catch (err) {
     error(`claude-light: ${err.message}`);
     return EXIT.ERROR;
   }
 
   try {
+    // Antes del comando y no al fallar: un daemon que se cae a mitad de `test` o
+    // `clear` no debe hacer que se repita contra la app.
+    if (!chosen && (await refusesConnection(port, { signal }))) {
+      const appPort = await findAppPort({ defaultPort: port, platform, env, home, signal });
+      if (appPort !== null) {
+        error(`Nadie contesta en el puerto ${port}: uso el de la app (${appPort}).`);
+        port = appPort;
+      }
+    }
     if (opts.command === 'status') return await cmdStatus(port, opts, { log, signal, now });
     if (opts.command === 'set') return await cmdSet(port, opts, { log, signal });
     if (opts.command === 'clear') return await cmdClear(port, opts, { log, signal });
@@ -162,7 +191,7 @@ export async function run(argv, { log = console.log, error = console.error, env 
       return EXIT.INTERRUPTED;
     }
     if (err instanceof DaemonUnreachableError) {
-      error(`claude-light: ${err.message}. ¿Está corriendo? Inícialo con \`npm start\`.`);
+      error(`claude-light: ${err.message}. ¿Está corriendo? Inicialo con \`npm start\`.`);
       return EXIT.ERROR;
     }
     error(`claude-light: ${err.message}`);

@@ -27,6 +27,15 @@ export default {
   icon: '../dist/icon.png',
   npmRebuild: false,
   publish: null,
+  // Lo que va dentro de los ejecutables y no trae su aviso: el runtime de Go y piezas de NSIS.
+  extraResources: [{ from: '../THIRD_PARTY_NOTICES', to: 'THIRD_PARTY_NOTICES' }],
+  // El portable no hereda las opciones de `nsis` y el esquema no le deja declarar
+  // packElevateHelper: sin esto seguiría llevando elevate.exe.
+  beforePack: ({ targets }) => {
+    for (const target of targets) {
+      if (target.name === 'portable') target.options.packElevateHelper = false;
+    }
+  },
 
   // El macro ${platform} de electron-builder es el sistema donde se compila, no el de destino.
   mac: {
@@ -56,6 +65,7 @@ export default {
     createDesktopShortcut: false,
     include: 'installer.nsh',
     differentialPackage: false,
+    packElevateHelper: false,
   },
   portable: { artifactName: 'claude-light-${version}-win-${arch}-portable.${ext}' },
 };

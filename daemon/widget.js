@@ -29,6 +29,7 @@ export function renderWidget({ size = DEFAULT_WIDGET_SIZE, colors, project = nul
   #light {
     --size: ${size}px;
     --c: ${colors.idle};
+    box-sizing: border-box;
     width: var(--size);
     height: var(--size);
     border-radius: 50%;
@@ -36,9 +37,27 @@ export function renderWidget({ size = DEFAULT_WIDGET_SIZE, colors, project = nul
     box-shadow: 0 0 calc(var(--size) * 0.35) calc(var(--size) * 0.08) var(--c);
     transition: background-color .4s ease, box-shadow .4s ease, opacity .4s ease;
   }
-  #light.idle { box-shadow: 0 0 calc(var(--size) * 0.12) 0 var(--c); opacity: .7; }
+  /* #8a8a8a llega a 3:1 contra un fondo oscuro y también contra uno claro. El relleno va al 70 %
+     con color-mix porque opacity apagaría también el borde. */
+  #light.idle {
+    --fill: color-mix(in srgb, var(--c) 70%, transparent);
+    background: var(--fill);
+    box-shadow: 0 0 calc(var(--size) * 0.12) 0 var(--fill);
+    border: max(1.5px, calc(var(--size) * 0.05)) solid #8a8a8a;
+    opacity: 1;
+  }
   #light.working { animation: pulse 1.6s ease-in-out infinite; }
-  #light.offline { opacity: .25; box-shadow: none; animation: none; }
+  /* Igual que offline.html de la app: se ve lo mismo al arrancar que al caerse el daemon. */
+  #light.offline {
+    background: transparent;
+    border: max(2px, calc(var(--size) * 0.08)) dashed #8a8a8a;
+    box-shadow: none;
+    animation: none;
+  }
+  /* Hasta que llega el primer estado, con la misma demora que offline.html: sin ella el aro
+     se vería un instante en cada carga. */
+  #light.connecting { animation: aparecer 200ms ease-out 400ms backwards; }
+  @keyframes aparecer { from { opacity: 0; } to { opacity: 1; } }
   @keyframes pulse {
     0%, 100% { transform: scale(.86); opacity: .6; }
     50%      { transform: scale(1);   opacity: 1; }
@@ -49,7 +68,7 @@ export function renderWidget({ size = DEFAULT_WIDGET_SIZE, colors, project = nul
 </style>
 </head>
 <body>
-<div id="light" class="idle offline" role="img" aria-label="Claude Light" title="Claude Light: conectando…"></div>
+<div id="light" class="offline connecting" role="img" aria-label="Claude Light" title="Claude Light: conectando…"></div>
 <script>
 (() => {
   const COLORS = ${colorsJson};
@@ -76,8 +95,9 @@ export function renderWidget({ size = DEFAULT_WIDGET_SIZE, colors, project = nul
   }
 
   function offline() {
-    el.className = current + ' offline';
+    el.className = 'offline';
     el.title = NAME + ': sin conexión con el daemon';
+    el.setAttribute('aria-label', el.title);
   }
 
   let es;

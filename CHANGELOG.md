@@ -6,6 +6,82 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-29
+
+### Added
+- The packaged apps include a `THIRD_PARTY_NOTICES` file with the license notices
+  of the Go runtime in the hook and of the Windows installer components.
+- A security policy (`SECURITY.md`): report vulnerabilities privately through
+  GitHub.
+- The CLI (`status`, `set`, `clear`, `test`) finds the packaged app's daemon on
+  macOS and Windows: if no port was chosen and the default one refuses the
+  connection, it tries the port in the app's own `config.json`, checks that a
+  claude-light answers there and says so in one line on stderr.
+- A manual `Package` workflow that builds the macOS and Windows executables
+  without publishing anything.
+
+### Changed
+- The tray menu's note about cancelling now gives the cause: an older Claude Code,
+  or no `claude` found or one that did not answer. While it shows, hovering the
+  tray icon checks again, at most once a minute, so there is no need to reopen the
+  app after updating.
+- The light is visible on dark backgrounds: at rest it has a light grey border, and
+  with no daemon it is an empty dashed ring, the same when the app starts as when
+  the daemon stops.
+- The menu bar and tray icon is now a light bulb: violet at rest, the colour of the
+  state when something is going on, and empty and grey with no daemon. The app icon
+  is the same violet bulb.
+- On Windows, `install-autostart` without `--widget electron` now says so when it
+  removes a widget that was installed, and gives the exact command to keep it.
+- The GitHub Actions used by CI and releases are pinned to commit SHAs.
+- The documentation in Spanish now uses `vos` (Rioplatense Spanish).
+- The Windows installer and portable executable no longer include `elevate.exe`,
+  which the app did not use.
+- Spanish console messages that still used «tú» forms now use «vos» (port
+  already in use, usage error, daemon not running).
+
+### Fixed
+- The CLI no longer hangs if what listens on the port answers with a
+  `101 Switching Protocols`.
+- The CLI, the widget and the app no longer talk to the local daemon through an
+  HTTP proxy when Node's built-in proxy support is on (`NODE_USE_ENV_PROXY=1` or
+  `--use-env-proxy` with `HTTP_PROXY`, Node 22.21 / 24.5 or later): the CLI and
+  the widget could not reach the daemon.
+- A `claude` that does not answer and ignores SIGTERM no longer keeps the version
+  check waiting for more than 5 s. When the check times out or is interrupted,
+  whatever a `claude` wrapper script launched is closed too, instead of being left
+  running. With a `claude.cmd` on Windows, the check works from folders with any
+  character in their name and Node no longer prints the DEP0190 warning.
+- An empty or truncated `claude` executable no longer makes `install-hooks` fail
+  with a stack trace: it counts as one that did not answer.
+- Disconnecting or quitting the app while it checks the version no longer lets a
+  pending connection write `settings.json` afterwards.
+- `install-hooks` and `uninstall-hooks` now reject `--settings` and `--port`
+  without a value (exit code 2) and write nothing. Before, `--settings` without a
+  path changed the default `settings.json`.
+- While `settings.json` is being saved, its temporary file is never readable by
+  more users than the file itself. The file keeps its permissions, and a new one
+  is readable only by you (macOS and Linux).
+- Connecting the app to Claude Code, or updating its hooks at startup, no longer
+  discards a change another program makes to `settings.json` while the hook
+  executable is being copied.
+- With the daemon on port 80, requests whose `Host` or `Origin` leaves the port
+  out are no longer rejected with `403`, and the app recognizes the widget page as
+  its own.
+- `/events` now cuts off a client with more than 1 MB pending, so one that stops
+  reading no longer makes the daemon's memory grow without limit; when it
+  reconnects it gets the current state.
+- With no daemon, screen readers no longer hear the light's last state: the label
+  says there is no connection.
+- `claude-light --help` now says that, with no port chosen, the CLI also tries the
+  app's port.
+- On Windows, `install-autostart --restart` and `uninstall-autostart` warn when a
+  daemon, widget or launcher may be running as administrator or as another user
+  (Windows hides its command line), instead of saying nothing was running. They do
+  not close it.
+- On Windows, `install-autostart --restart` with a change of `--method` no longer
+  says there was no launcher or daemon running right after closing them.
+
 ## [0.5.1] - 2026-12-25
 
 ### Added
@@ -224,7 +300,8 @@ All notable changes to this project are listed here. The format follows
   desktop, with a tray menu for corner, size, display and watched project, saved
   preferences and automatic reconnection.
 
-[Unreleased]: https://github.com/rapabru/claude-light/compare/v0.5.1...HEAD
+[Unreleased]: https://github.com/rapabru/claude-light/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/rapabru/claude-light/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/rapabru/claude-light/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/rapabru/claude-light/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/rapabru/claude-light/compare/v0.3.1...v0.4.0

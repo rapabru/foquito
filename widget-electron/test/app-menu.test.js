@@ -58,12 +58,19 @@ test('según settings.json se ofrece conectar, desconectar o las dos', () => {
   assert.deepEqual(m.calls, [['disconnect'], ['setOpenAtLogin', false]]);
 });
 
-test('si falta Interrupt, lo dice justo debajo de la línea de la conexión', () => {
-  const notice = 'Al cancelar, la luz tarda en apagarse: actualizá Claude Code a la 2.1.335 o más nueva';
-  const m = embeddedMenu({ hooks: 'connected', lacksInterrupt: true });
-  assert.equal(m.labels[m.labels.indexOf('Claude Code: conectado') + 1], notice);
-  assert.equal(m.find(notice).enabled, false);
-  assert.equal(embeddedMenu({ hooks: 'connected', lacksInterrupt: false }).find(notice), undefined);
+test('si falta Interrupt, dice la causa justo debajo de la línea de la conexión', () => {
+  const notices = {
+    old: 'Al cancelar, la luz tarda en apagarse: actualizá Claude Code a la 2.1.335 o más nueva',
+    unknown: 'Al cancelar, la luz tarda en apagarse: no pude ver qué versión de Claude Code tenés',
+  };
+  for (const [cause, notice] of Object.entries(notices)) {
+    const m = embeddedMenu({ hooks: 'connected', lacksInterrupt: cause });
+    assert.equal(m.labels[m.labels.indexOf('Claude Code: conectado') + 1], notice);
+    assert.equal(m.find(notice).enabled, false);
+    assert.equal(m.labels.filter((l) => l.startsWith('Al cancelar')).length, 1);
+  }
+  const { labels } = embeddedMenu({ hooks: 'connected', lacksInterrupt: null });
+  assert.equal(labels.some((l) => l.startsWith('Al cancelar')), false);
 });
 
 test('sin empaquetar no se ofrece abrir al iniciar sesión', () => {

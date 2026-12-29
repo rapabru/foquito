@@ -21,7 +21,7 @@ Contents:
 - [I moved the repo](#i-moved-the-repo)
 - [I changed something and nothing changed](#i-changed-something-and-nothing-changed)
 - [The light stays blue after I interrupted with Esc](#the-light-stays-blue-after-i-interrupted-with-esc)
-- [The widget is dimmed](#the-widget-is-dimmed)
+- [The widget is dimmed or shows a dashed ring](#the-widget-is-dimmed-or-shows-a-dashed-ring)
 - [The Electron widget does not start](#the-electron-widget-does-not-start)
 - [Hammerspoon asks for the Accessibility permission, or the light does not appear](#hammerspoon-asks-for-the-accessibility-permission-or-the-light-does-not-appear)
 - [AutoHotkey does not run the script (v1 instead of v2)](#autohotkey-does-not-run-the-script-v1-instead-of-v2)
@@ -102,7 +102,7 @@ that with `npm run uninstall-autostart`.
 
 **"El puerto 7777 lo usa otro programa"** (another program uses port 7777) and
 **"Cerralo o cambiá "port" en config.json, y volvé a abrir la app"** (close it or
-change "port" in config.json, and open the app again). The light is dimmed and
+change "port" in config.json, and open the app again). The light is a dashed ring and
 **Conectar con Claude Code** is disabled.
 
 1. Close the other program, or choose **Abrir la carpeta de configuración** (Open
@@ -125,7 +125,7 @@ not valid. The details are in `logs/daemon.log`, in the data folder.
 ## The light stays grey
 
 **Symptom.** You open a Claude Code session and send a prompt, but the light
-stays dim grey (`idle`).
+stays grey, at rest (`idle`).
 
 **Likely cause.** The daemon is not running, or the hooks are not installed, or
 the session was already open when you installed them.
@@ -158,7 +158,7 @@ the program prints it):
 
 ```
 claude-light: el puerto 7777 ya está en uso. ¿Hay otro daemon corriendo?
-Cambia "port" en <config file> o usa la variable CLAUDE_LIGHT_PORT.
+Cambiá "port" en <config file> o usá la variable CLAUDE_LIGHT_PORT.
 ```
 
 It means: "the port 7777 is already in use. Is another daemon running? Change
@@ -286,6 +286,10 @@ Editing the file has no effect on them until they are restarted.
 
   Without `--restart`, a launcher that is already running is not touched: the
   change takes effect only at the next login.
+
+  If you installed with `--widget electron`, repeat it: without that option,
+  reinstalling removes the widget. The output says so and gives the command to
+  keep it.
 - **With start at login on macOS**: install it again with the same options
   (`npm run install-autostart`). Reinstalling always restarts; `--restart` is
   accepted but not needed, and the output says so:
@@ -308,24 +312,35 @@ off right away, but its hook is missing: you have an older version (or more than
 one install, and one of them is old), or you installed the hooks before it existed.
 
 **What to do.** Update Claude Code (`claude --version` must say 2.1.335 or later).
-Then, with the app, quit it and open it again; with the repo, run
-`npm run install-hooks` again. Open sessions may need a restart.
+Then, with the app, hover its icon; with the repo, run `npm run install-hooks`
+again. Open sessions may need a restart.
 
-If the app is connected without that hook, its tray menu says so:
-«Al cancelar, la luz tarda en apagarse: actualizá Claude Code a la 2.1.335 o más nueva»
-(cancelling takes a while to turn the light off: update Claude Code to 2.1.335 or
-later). The app checks the version when it opens and when it connects. The note
-also shows if it found no `claude`, or one did not answer; in those cases updating
-may not be enough.
+If the app is connected without that hook, its tray menu says so, with a note
+that depends on the cause:
+
+- There is an old version: «Al cancelar, la luz tarda en apagarse: actualizá Claude Code a la 2.1.335 o más nueva»
+  (cancelling takes a while to turn the light off: update Claude Code to 2.1.335
+  or later).
+- It found no `claude`, or one did not answer (and none is old):
+  «Al cancelar, la luz tarda en apagarse: no pude ver qué versión de Claude Code tenés»
+  (cancelling takes a while to turn the light off: I could not tell which version
+  of Claude Code you have). In this case updating may not be enough.
+
+The app checks the version when it opens and when it connects. You do not need to
+quit and reopen it after updating: while the note shows, hovering the icon checks
+again, at most once a minute, and once the hook can be added the app adds it and
+the note goes away.
 
 Without that hook the light still turns off on its own: the daemon sets a `working` session with no events for
 `staleWorkingMs` (10 minutes by default) back to `idle`. You can change that time
 in `config.json`. If you do not want to wait, send a new prompt and let it
 finish: the `Stop` event then sets the session to `done`, and then to `idle`.
 
-## The widget is dimmed
+## The widget is dimmed or shows a dashed ring
 
-**Symptom.** The light looks grey and dimmed, even though a session is working.
+**Symptom.** Even though a session is working, the app or the Electron widget (and
+the `/widget` page) shows an empty grey dashed ring, and the tray icon is an
+empty grey bulb. The native widgets (Hammerspoon, AutoHotkey) look grey and dimmed.
 
 **Likely cause.** The widget cannot reach the daemon: the daemon is off or the
 widget is looking at another port. The widget recovers by itself when the daemon
@@ -409,7 +424,7 @@ off.
    your `init.lua` uses the global name `claudeLight`: the widget needs it so that
    Hammerspoon does not free it.
 5. If it appears grey and dimmed, the daemon is not answering (see
-   [The widget is dimmed](#the-widget-is-dimmed)).
+   [The widget is dimmed or shows a dashed ring](#the-widget-is-dimmed-or-shows-a-dashed-ring)).
 
 ## AutoHotkey does not run the script (v1 instead of v2)
 

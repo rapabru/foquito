@@ -287,9 +287,9 @@ curl -X POST "http://127.0.0.1:7791/state/working?session_id=demo"         # ter
 5. Si se usa OpenRGB 1.0 o posterior, confirmar que acepta el cliente v4.
 6. Ver si algún dispositivo parpadea al recibir `SETCUSTOMMODE` (se manda solo una
    vez por conexión).
-7. Con `"pulse": true`, pon `working`: el color tiene que respirar sin saltos ni
+7. Con `"pulse": true`, poné `working`: el color tiene que respirar sin saltos ni
    parpadeos. Si algún dispositivo se ve entrecortado o el servidor SDK se pone
-   lento, avisa: el ritmo de 15 cuadros por segundo es una estimación sin hardware.
+   lento, avisá: el ritmo de 15 cuadros por segundo es una estimación sin hardware.
    Al pasar a `waiting` tiene que quedar ámbar fijo de inmediato.
 
 **Home Assistant**

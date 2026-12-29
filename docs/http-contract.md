@@ -9,6 +9,8 @@
   Para frenar peticiones desde páginas web (CSRF a localhost), los `POST` exigen
   `Content-Type: application/json` o ningún cuerpo, y se rechaza cualquier petición
   con cabecera `Origin` que no sea `http://127.0.0.1:<port>` o `http://localhost:<port>`.
+  Con el puerto `80`, que clientes y navegadores omiten, `Host` y `Origin` también
+  valen sin él.
 - Además (agregado el 2026-11-29, en la Fase 1) se responde `403`:
   - si la cabecera `Host` no es `127.0.0.1:<port>` ni `localhost:<port>`, contra
     DNS rebinding (`{ "error": "forbidden_host" }`);
@@ -106,6 +108,8 @@ saben hacer GET. Es un GET con efectos, por eso aplica la misma regla de `Origin
   ```
 - Comentario `: ping` cada 15 s para mantener viva la conexión.
 - `retry: 2000` para que `EventSource` reconecte solo si el daemon se reinicia.
+- Si al escribirle (un estado o un ping) un cliente tiene más de 1 MB pendiente,
+  se lo corta. Al reconectar recibe el estado actual.
 
 ### `GET /widget`
 
@@ -153,6 +157,6 @@ vuelve a pedir algo (un permiso, por ejemplo), sus herramientas cuentan otra vez
 
 - Una sesión sin eventos durante `sessionTimeoutMs` (30 min) se elimina.
 - Una sesión en `working` sin eventos durante `staleWorkingMs` (10 min) pasa a
-  `idle`. Hace falta porque **`Stop` no se dispara si interrumpes con Esc**, y
+  `idle`. Hace falta porque **`Stop` no se dispara si interrumpís con Esc**, y
   sin `Interrupt` (versiones de Claude Code anteriores a 2.1.335) la luz se quedaría azul para siempre. Los `PostToolUse` hacen de latido
   mientras la sesión trabaja de verdad.

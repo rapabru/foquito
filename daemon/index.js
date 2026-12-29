@@ -59,9 +59,9 @@ let fatal = false;
 let closing = false;
 
 // Un error no atrapado deja el proceso en un estado desconocido: se anota con su
-// stack, se intenta apagar el hardware con un tope corto y se sale con 1. Con el
-// autoarranque, launchd (KeepAlive SuccessfulExit=false) o la tarea programada lo
-// vuelven a lanzar.
+// stack, se intenta cerrar todo con un tope corto (las luces quedan en el último
+// color) y se sale con 1. Con el autoarranque, launchd (KeepAlive
+// SuccessfulExit=false) o la tarea programada lo vuelven a lanzar.
 function onFatal(kind, err) {
   error(`${kind}: ${describeError(err)}`);
   if (fatal) return;
@@ -87,7 +87,7 @@ try {
   if (err.code === 'EADDRINUSE') {
     error(
       `el puerto ${config.port} ya está en uso. ¿Hay otro daemon corriendo?\n` +
-        `Cambia "port" en ${configFile} o usa la variable CLAUDE_LIGHT_PORT.`,
+        `Cambiá "port" en ${configFile} o usá la variable CLAUDE_LIGHT_PORT.`,
     );
   } else {
     error(`no se pudo escuchar en ${HOST}:${config.port}: ${err.message}`);

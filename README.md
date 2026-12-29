@@ -10,7 +10,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: light)" srcset="docs/img/states-light.png">
-    <img src="docs/img/states-dark.png" alt="The light in its four states: idle (dim grey), working (blue), waiting (amber) and done (green)" width="538">
+    <img src="docs/img/states-dark.png" alt="The light in its four states: idle (grey with a light rim), working (blue), waiting (amber) and done (green)" width="538">
   </picture>
 </p>
 
@@ -19,7 +19,7 @@
 | Blue, pulsing | `working` | Claude Code is working |
 | **Amber** | `waiting` | **it needs you**: a permission or an answer |
 | Green | `done` | it finished; back to grey after 10 s |
-| Dim grey | `idle` | nothing going on |
+| Grey, light rim | `idle` | nothing going on |
 
 - **Always in sight, never in the way.** It stays on top, even over full-screen
   apps, and clicks go through it.
@@ -118,12 +118,13 @@ in one package.
   pretends to be claude-light.
 - If the daemon is off, your sessions carry on as usual: the hooks have a short
   timeout and never return an error.
+- Report security problems privately: see [SECURITY.md](SECURITY.md).
 
 ## If something fails
 
 - **The light stays grey.** Restart the Claude Code sessions that were open when you
   connected it, and check in the menu that it says **Claude Code: conectado**.
-- **The light is very dim.** It cannot reach the daemon: open the app again, or run
+- **The light is a dashed ring.** It cannot reach the daemon: open the app again, or run
   `npm start` from the repo.
 - **It stays blue after you press Esc.** Update Claude Code to 2.1.335 or later.
 

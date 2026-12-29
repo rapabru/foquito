@@ -8,6 +8,7 @@ import { renderWidget, parseWidgetSize } from './widget.js';
 export const HOST = '127.0.0.1';
 const MAX_BODY_BYTES = 10 * 1024 * 1024; // los PostToolUse pueden traer salidas largas
 const SSE_RETRY_MS = 2000;
+const SSE_MAX_PENDING_BYTES = 1024 * 1024; // lo que un cliente de /events puede tener sin leer
 
 class HttpError extends Error {
   constructor(status, code, extra) {
@@ -111,7 +112,10 @@ export function createDaemon({ config, version = '0.0.0', pingIntervalMs = 15_00
   // (las peticiones `no-cors`, como un <img>, no mandan Origin pero sí esta cabecera).
   function checkCaller(req) {
     const port = boundPort();
-    const allowedHosts = [`127.0.0.1:${port}`, `localhost:${port}`];
+    const names = ['127.0.0.1', 'localhost'];
+    const allowedHosts = names.map((name) => `${name}:${port}`);
+    // Con el 80, que es el de defecto de HTTP, clientes y navegadores lo omiten.
+    if (port === 80) allowedHosts.push(...names);
     const host = (req.headers.host ?? '').toLowerCase();
     if (!allowedHosts.includes(host)) throw new HttpError(403, 'forbidden_host');
     const origin = req.headers.origin;
@@ -212,6 +216,16 @@ export function createDaemon({ config, version = '0.0.0', pingIntervalMs = 15_00
     throw new HttpError(404, 'not_found');
   }
 
+  // Se mira lo pendiente antes de escribir: lo nuevo no cuenta contra quien venía al día.
+  function send(client, text) {
+    if (client.res.writableLength <= SSE_MAX_PENDING_BYTES) {
+      client.res.write(text);
+      return;
+    }
+    sseClients.delete(client);
+    client.res.destroy(); // `end` esperaría a que salga lo pendiente
+  }
+
   // Cada cliente tiene su filtro. Con filtro, solo se le escribe si su vista cambió,
   // para que la actividad de otros proyectos no le llegue.
   function writeState(client, snap) {
@@ -221,7 +235,7 @@ export function createDaemon({ config, version = '0.0.0', pingIntervalMs = 15_00
       if (key === client.lastKey) return;
       client.lastKey = key;
     }
-    client.res.write(`event: state\nid: ${view.seq}\ndata: ${JSON.stringify(view)}\n\n`);
+    send(client, `event: state\nid: ${view.seq}\ndata: ${JSON.stringify(view)}\n\n`);
   }
 
   function openEventStream(req, res, project) {
@@ -263,7 +277,7 @@ export function createDaemon({ config, version = '0.0.0', pingIntervalMs = 15_00
           server.off('error', onError);
           store.start();
           pingTimer = setInterval(() => {
-            for (const { res } of sseClients) res.write(': ping\n\n');
+            for (const client of sseClients) send(client, ': ping\n\n');
           }, pingIntervalMs);
           pingTimer.unref();
           resolve(boundPort());

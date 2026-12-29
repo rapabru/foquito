@@ -11,15 +11,15 @@ import { filterSnapshot } from '../daemon/state.js';
 import { startDaemon } from '../daemon/run.js';
 import { createLogger } from '../daemon/log.js';
 import { defaultSettingsPath } from '../installer/settings-file.js';
-import { supportsInterrupt } from '../installer/claude-version.js';
 import { DaemonClient } from './lib/daemon-client.js';
 import { loadPrefs, savePrefs, normalizePrefs } from './lib/prefs.js';
 import { computeBounds, pickDisplay } from './lib/geometry.js';
 import { buildMenuTemplate, statusLine, STATE_LABELS } from './lib/menu.js';
 import { effectiveColors, overrideCss, normalizeHex } from './lib/colors.js';
-import { circleBitmap } from './lib/tray-icon.js';
-import { userDataOverride, bringUpDaemon, probeHealth, closeWithin } from './lib/embedded.js';
+import { bulbBitmap, circleBitmap, trayLook } from './lib/tray-icon.js';
+import { daemonOrigin, userDataOverride, bringUpDaemon, probeHealth, closeWithin } from './lib/embedded.js';
 import { hookPaths, hooksStatus, lacksInterrupt, connectHooks, disconnectHooks, syncHooks } from './lib/claude-hooks.js';
+import { createInterruptCheck } from './lib/interrupt-check.js';
 import { loginItemOptions, opensAtLogin } from './lib/login-item.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -59,7 +59,7 @@ if (!app.requestSingleInstanceLock()) {
     if (dataDir) config.logFile = path.join(dataDir, 'logs', 'daemon.log');
   }
   const version = readVersion();
-  const origin = `http://127.0.0.1:${config.port}`;
+  const origin = daemonOrigin(config.port);
   const prefsFile = () => path.join(app.getPath('userData'), 'prefs.json');
 
   let prefs;
@@ -75,6 +75,7 @@ if (!app.requestSingleInstanceLock()) {
   let starting = null;
   let backend = null;
   let hooks = null;
+  let interruptCheck = null;
   let notice = null;
   let closing = null;
   let readyToQuit = false;
@@ -90,6 +91,7 @@ if (!app.requestSingleInstanceLock()) {
       interrupt: null, // todavía no se sabe: vale como false, pero sin el aviso del menú
       ...hookPaths({ platform, arch, packaged: app.isPackaged, resourcesPath, repoDir: path.join(HERE, '..'), dataDir }),
     };
+    interruptCheck = createInterruptCheck({ onChange: applyInterruptSupport });
     starting = bringUpDaemon({
       start: () =>
         startDaemon({
@@ -193,11 +195,9 @@ if (!app.requestSingleInstanceLock()) {
   }
 
   function trayImage(view) {
-    const c = colors();
-    const color = c[view?.state] ?? c.idle;
-    const dim = !client.online;
-    const img = nativeImage.createFromBitmap(circleBitmap(16, color, { dim }), { width: 16, height: 16, scaleFactor: 1 });
-    img.addRepresentation({ buffer: circleBitmap(32, color, { dim }), width: 32, height: 32, scaleFactor: 2 });
+    const { hex, options } = trayLook({ online: client.online, state: view?.state, colors: colors() });
+    const img = nativeImage.createFromBitmap(bulbBitmap(16, hex, options), { width: 16, height: 16, scaleFactor: 1 });
+    img.addRepresentation({ buffer: bulbBitmap(32, hex, options), width: 32, height: 32, scaleFactor: 2 });
     return img;
   }
 
@@ -215,7 +215,7 @@ if (!app.requestSingleInstanceLock()) {
       lost: client.snapshot !== null && !client.online,
       configError,
       hooks: hooksStatus(hooks),
-      lacksInterrupt: lacksInterrupt(hooks),
+      lacksInterrupt: lacksInterrupt(hooks) ? interruptCheck.support : null,
       // Sin empaquetar, lo que se abriría es Electron a secas.
       openAtLogin: app.isPackaged ? opensAtLogin(app.getLoginItemSettings(loginItem), process.platform) : null,
     };
@@ -346,12 +346,12 @@ if (!app.requestSingleInstanceLock()) {
     refreshTray();
   }
 
-  async function connect() {
-    hooks.interrupt = await supportsInterrupt();
-    changeHooks('conectado', connectHooks);
+  function connect() {
+    interruptCheck.run(() => changeHooks('conectado', connectHooks));
   }
 
   function disconnect() {
+    interruptCheck.cancelPending();
     changeHooks('desconectado', disconnectHooks);
   }
 
@@ -371,13 +371,17 @@ if (!app.requestSingleInstanceLock()) {
     }
   }
 
-  // Preguntar la versión puede tardar: no frena el arranque.
-  async function addInterruptHook() {
-    hooks.interrupt = await supportsInterrupt();
-    if (closing) return;
+  function applyInterruptSupport(support) {
+    hooks.interrupt = support === 'yes';
     if (hooks.interrupt) updateInstalledHooks();
-    else logger.log('sin el hook Interrupt: no encontré Claude Code 2.1.335 o más nuevo, o hay además una versión anterior');
+    else if (support === 'old') logger.log('sin el hook Interrupt: hay un Claude Code anterior a 2.1.335');
+    else logger.log('sin el hook Interrupt: no encontré Claude Code, o alguno no contestó qué versión es');
     refreshTray();
+  }
+
+  function onTrayEnter() {
+    refreshTray();
+    if (lacksInterrupt(hooks)) interruptCheck.recheck();
   }
 
   async function offerToConnect() {
@@ -455,8 +459,8 @@ if (!app.requestSingleInstanceLock()) {
     client.on('offline', refreshTray);
     // Con el puerto en manos de otro programa no se le pide nada: queda la página local.
     if (usable) client.start();
-    // settings.json puede cambiar por afuera: se vuelve a leer antes de que abran el menú.
-    if (embedded) tray.on('mouse-enter', refreshTray);
+    // settings.json y la versión de Claude Code pueden cambiar por afuera: se revisan antes de que abran el menú.
+    if (embedded) tray.on('mouse-enter', onTrayEnter);
 
     for (const ev of ['display-added', 'display-removed', 'display-metrics-changed']) {
       screen.on(ev, () => {
@@ -465,7 +469,7 @@ if (!app.requestSingleInstanceLock()) {
       });
     }
     if (embedded && usable) {
-      addInterruptHook();
+      interruptCheck.run(); // puede tardar: no frena el arranque
       offerToConnect();
     }
   });
@@ -474,6 +478,7 @@ if (!app.requestSingleInstanceLock()) {
     client.stop();
     if (!embedded || readyToQuit) return;
     e.preventDefault();
+    interruptCheck.stop();
     closing ??= (async () => {
       const { daemon } = await starting;
       if (daemon) await closeWithin(daemon, DAEMON_CLOSE_MS);

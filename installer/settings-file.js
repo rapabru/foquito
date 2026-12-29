@@ -70,17 +70,25 @@ function realTarget(file) {
   return realTarget(path.resolve(realpathSync(path.dirname(file)), link));
 }
 
-/** Escribe con un archivo temporal y rename, para no dejar nunca un settings.json a medias. */
+/**
+ * Escribe con un archivo temporal y rename, para no dejar nunca un settings.json a medias.
+ * Conserva los permisos del archivo; si no existía, queda legible solo por su dueño.
+ */
 export function writeSettings(file, settings) {
   mkdirSync(path.dirname(file), { recursive: true });
   // El rename sobre un enlace lo reemplaza por un archivo común (p. ej. si apunta a unos dotfiles).
   const target = realTarget(file);
   const tmp = `${target}.claude-light-${process.pid}.tmp`;
   try {
-    writeFileSync(tmp, `${JSON.stringify(settings, null, 2)}\n`, 'utf8');
+    // `mode` y `wx` solo sirven si el temporal no existe: puede haber quedado uno de una corrida
+    // cortada, o un enlace a otro archivo.
+    rmSync(tmp, { force: true });
+    writeFileSync(tmp, `${JSON.stringify(settings, null, 2)}\n`, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
     try {
       chmodSync(tmp, statSync(target).mode);
-    } catch {}
+    } catch {
+      // No había archivo, o el disco no admite permisos: queda en 0600, que nunca lo abre a otros.
+    }
     renameSync(tmp, target);
   } catch (err) {
     rmSync(tmp, { force: true });

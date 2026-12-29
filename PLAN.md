@@ -18,6 +18,7 @@ Hoja de ruta por fases. Los cambios de cada versión están en
 - [x] Endpoints: `/hook`, `/state`, `/state/:estado`, `/events` (SSE), `/widget`, `/health`
 - [x] Escucha solo en 127.0.0.1, con chequeo de `Origin` (y además de `Host` y `Sec-Fetch-Site`)
 - [x] Tests con `node:test` (42, `npm test`)
+- [x] En el puerto 80 valen `Host` y `Origin` sin puerto, y `/events` corta al cliente que junta más de 1 MB sin leer
 
 ## Fase 2: Hooks e instalador
 - [x] `installer/install-hooks.js`: fusiona en `~/.claude/settings.json`, hace backup, es idempotente
@@ -26,6 +27,7 @@ Hoja de ruta por fases. Los cambios de cada versión están en
 - [x] Prueba real con una sesión de Claude Code (`claude -p`; falta la prueba interactiva con permisos)
 - [x] Tests con `node:test` (60 en total con los del daemon)
 - [x] Extra: filtro `?project=` en `/state`, `/events` y `/widget` (65 tests)
+- [x] Una opción sin valor no escribe nada, el temporal de `settings.json` no queda más abierto que el archivo y la app no pisa un cambio ajeno
 
 ## Fase 3: Widget Electron (Opción A)
 - [x] Ventana transparente, siempre encima, click-through, en todos los escritorios, sin ícono en el dock
@@ -38,6 +40,9 @@ Hoja de ruta por fases. Los cambios de cada versión están en
 - [x] Verificado en pantalla en macOS con capturas (2026-12-02): 4 esquinas, transparencia, 5 tamaños, filtro por proyecto, atenuado y reconexión, colores y pulso
 - [x] Colores por estado desde el menú (solo el widget), 2026-12-06
 - [ ] Probar a mano el menú Colores en macOS y Windows
+- [x] La luz se ve sobre fondos oscuros: borde claro en reposo y aro punteado sin conexión (los widgets nativos siguen atenuándose)
+- [x] El ícono de la barra y el de la app son un foquito violeta; el de la barra toma el color del estado
+- [ ] Probar a mano en macOS y Windows las dos líneas anteriores
 
 ## Fase 4: Widgets nativos (Opción B)
 - [x] Hammerspoon `init.lua` (Mac): lienzo circular, `hs.http.asyncGet`, pulso, atenuado y reconexión, click-through, todos los escritorios
@@ -68,6 +73,8 @@ Hoja de ruta por fases. Los cambios de cada versión están en
 - [x] Probar en Windows lo de la línea anterior (2026-12-23)
 - [x] En Windows, desinstalar cierra también el lanzador de la carpeta Inicio, y el resumen dice si no se pudo lanzar
 - [x] Probar en Windows lo de la línea anterior (2026-12-25)
+- [x] En Windows, avisar de los procesos que no se pueden ver y decir cuando reinstalar quita el widget
+- [ ] Probar en Windows la línea anterior
 
 ## Fase 7: Pulido y documentación
 - [x] Sonido o notificación nativa opcional
@@ -90,7 +97,21 @@ Hoja de ruta por fases. Los cambios de cada versión están en
 - [x] El daemon apaga la luz al cancelar un pedido (evento `Interrupt`), probado con una sesión real
 - [x] El hook `Interrupt` se instala solo si se detecta Claude Code 2.1.335 o más nuevo; la app lo suma a quien ya estaba conectado
 - [x] La bandeja avisa cuando cancelar no apaga la luz enseguida, porque falta ese hook
-- [x] El hook en Node no usa el proxy de `NODE_USE_ENV_PROXY`
+- [x] El hook en Node no usa el proxy de `NODE_USE_ENV_PROXY`; el CLI, el widget y la app, tampoco
+- [x] El aviso de la bandeja dice la causa y vuelve a consultar la versión sin reabrir la app
+- [x] Probar en Windows las dos líneas anteriores (2026-12-28)
+- [x] Un `claude` roto o colgado no corta la consulta de la versión ni deja procesos
+- [x] Probar en Windows la línea anterior (2026-12-28)
+- [x] La CLI encuentra el daemon de la app empaquetada cuando nadie eligió puerto
+- [x] Los mensajes de consola que seguían en tuteo, en voseo
+- [x] El instalador y el portable de Windows ya no llevan `elevate.exe`
+- [ ] Probar en Windows la CLI con la app abierta, y el instalador y el portable sin `elevate.exe`
+- [ ] Probar en macOS la CLI con la app abierta
 - [x] CI con Node 20, 22, 24 y 26
+- [x] Para publicar el repo: `THIRD_PARTY_NOTICES` en los ejecutables, `SECURITY.md` y acciones fijadas por SHA
+- [x] Un test avisa si `THIRD_PARTY_NOTICES` nombra otra versión de Go o de electron-builder
+- [x] Workflow manual `Package`: arma los ejecutables sin publicar nada
+- [ ] Correr el workflow `Package`: GitHub solo deja lanzarlo cuando el archivo esté en `main`
+- [ ] Al publicar el repo: activar el reporte privado de vulnerabilidades, que es adonde manda `SECURITY.md`
 - [ ] Probar a mano en Windows: SmartScreen, el menú de la bandeja y «Abrir al iniciar sesión»
 - [ ] Probar a mano en macOS: abrir el dmg bajado (Gatekeeper), «Abrir al iniciar sesión», cerrar sesión con la app abierta, y la app x64 en una Intel
