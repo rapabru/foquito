@@ -99,9 +99,9 @@ Hoja de ruta por fases. Los cambios de cada versión están en
 - [x] La bandeja avisa cuando cancelar no apaga la luz enseguida, porque falta ese hook
 - [x] El hook en Node no usa el proxy de `NODE_USE_ENV_PROXY`; el CLI, el widget y la app, tampoco
 - [x] El aviso de la bandeja dice la causa y vuelve a consultar la versión sin reabrir la app
-- [ ] Probar en Windows las dos líneas anteriores
+- [x] Probar en Windows las dos líneas anteriores (2026-12-28)
 - [x] Un `claude` roto o colgado no corta la consulta de la versión ni deja procesos
-- [ ] Probar en Windows la línea anterior
+- [x] Probar en Windows la línea anterior (2026-12-28)
 - [x] La CLI encuentra el daemon de la app empaquetada cuando nadie eligió puerto
 - [x] Los mensajes de consola que seguían en tuteo, en voseo
 - [x] El instalador y el portable de Windows ya no llevan `elevate.exe`
