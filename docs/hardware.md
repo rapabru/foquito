@@ -77,7 +77,7 @@ en ese widget y en su ícono: el hardware sigue con los de `config.json`.
 ```bash
 node daemon/index.js --dry-run                 # ningún adaptador toca la red
 node daemon/index.js --config /ruta/otro.json  # otro archivo de configuración
-CLAUDE_LIGHT_CONFIG=/ruta/otro.json node daemon/index.js
+FOQUITO_CONFIG=/ruta/otro.json node daemon/index.js
 ```
 
 `--dry-run` fuerza el modo simulado en todos los adaptadores; `"dryRun": true` lo
@@ -123,7 +123,7 @@ fondo negro; en los demás estados, **Solid** (id 0) con color fijo. Ejemplo:
 | `port` | `6742` | puerto del servidor SDK |
 | `devices` | todos | índices (`0`, `1`…) o partes del nombre (`"k70"`, sin distinguir mayúsculas) |
 | `brightness` | `255` | escala los colores (0 a 255); OpenRGB no tiene brillo propio en modo directo |
-| `clientName` | `claude-light` | nombre que aparece en la pestaña SDK Server de OpenRGB |
+| `clientName` | `foquito` | nombre que aparece en la pestaña SDK Server de OpenRGB |
 | `pulse` | `false` | en `working`, el color «respira» (ver abajo); si no, queda fijo |
 | `pulsePeriodMs` | `1600` | duración de un pulso completo con `pulse` (500 a 60000 ms); 1600 es lo que dura el del widget |
 
@@ -221,7 +221,7 @@ que define el estado global (`null` si no hay sesiones).
 Automatización de ejemplo en Home Assistant:
 
 ```yaml
-alias: claude-light
+alias: foquito
 triggers:
   - trigger: webhook
     webhook_id: un-id-largo-y-dificil
@@ -260,8 +260,8 @@ no se probaron con hardware. Cada archivo explica arriba qué falta. Para activa
 en 127.0.0.1 y muestra lo que reciben. Los mismos servidores los usan los tests.
 
 ```bash
-node scripts/fake-hardware.js --config-out /tmp/cl-config.json   # terminal 1
-CLAUDE_LIGHT_PORT=7791 node daemon/index.js --config /tmp/cl-config.json   # terminal 2
+node scripts/fake-hardware.js --config-out /tmp/foquito-config.json   # terminal 1
+FOQUITO_PORT=7791 node daemon/index.js --config /tmp/foquito-config.json   # terminal 2
 curl -X POST "http://127.0.0.1:7791/state/working?session_id=demo"         # terminal 3
 ```
 

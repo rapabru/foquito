@@ -39,7 +39,7 @@ están ignorados; los archivos locales del editor o de herramientas van en
 El workflow manual `Package` (`.github/workflows/package.yml`) arma en una rama
 lo mismo que `Release`: `dmg` y `zip` de macOS, y `setup.exe` y `portable.exe`
 de Windows. No crea releases ni etiquetas y no publica nada: deja los archivos
-como artefactos de la corrida (`claude-light-mac` y `claude-light-win`) durante
+como artefactos de la corrida (`foquito-mac` y `foquito-win`) durante
 3 días.
 
 ```

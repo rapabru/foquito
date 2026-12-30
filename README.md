@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="docs/img/logo.png" alt="Claude Light logo: a violet light bulb" width="72">
+  <img src="docs/img/logo.png" alt="Foquito logo: a violet light bulb" width="72">
 </p>
 
-<h1 align="center">Claude Light</h1>
+<h1 align="center">Foquito</h1>
 
 <p align="center">
   A small light on your screen that tells you what Claude Code is doing,<br>
@@ -12,8 +12,10 @@
 <p align="center"><b>English</b> · <a href="README.es.md">Español</a></p>
 
 <p align="center">
-  <a href="https://github.com/rapabru/claude-light/releases/latest"><img src="docs/img/download-en.png" alt="Download for macOS and Windows" width="300"></a>
+  <a href="https://github.com/rapabru/foquito/releases/latest"><img src="docs/img/download-en.png" alt="Download for macOS and Windows" width="300"></a>
 </p>
+
+<p align="center">Coming from Claude Light? Foquito is a new app: <a href="docs/en/packaging.md#coming-from-claude-light">disconnect and uninstall the old one first</a>.</p>
 
 <p align="center">
   <picture>
@@ -61,7 +63,7 @@ An unofficial community project, not affiliated with or endorsed by Anthropic.
 ## Download
 
 You only need Claude Code. Get your file from the
-[latest release](https://github.com/rapabru/claude-light/releases/latest):
+[latest release](https://github.com/rapabru/foquito/releases/latest):
 
 | System | File ends in |
 |--------|--------------|
@@ -99,8 +101,8 @@ see [the packaged app](docs/en/packaging.md).
 With Node.js 22.12 or later (20 is enough without the desktop widget):
 
 ```bash
-git clone https://github.com/rapabru/claude-light.git
-cd claude-light
+git clone https://github.com/rapabru/foquito.git
+cd foquito
 npm run widget:install     # once: installs Electron
 npm run install-hooks      # connects it to Claude Code, with a backup of settings.json
 npm start                  # starts the daemon; leave it running
@@ -164,9 +166,9 @@ Claude Code runs a small program (a hook) on each event of a session: a prompt, 
 permission, the end. It tells the **daemon**, which keeps the state of every session
 and passes it on to the lights. The downloadable app includes it all.
 
-Before sending an event, the hook checks that claude-light is the one listening. This
+Before sending an event, the hook checks that Foquito is the one listening. This
 protects you if another program takes the port by mistake, not from one that pretends
-to be claude-light. If the daemon is off, your sessions carry on as usual: the hooks
+to be Foquito. If the daemon is off, your sessions carry on as usual: the hooks
 have a short timeout and never return an error.
 
 </details>

@@ -3,7 +3,7 @@ English · [Español](../http-contract.md)
 # Daemon HTTP contract (approved 2026-11-29)
 
 - It listens **only** on `127.0.0.1`, port `7777` by default (`port` in `config.json`
-  or the `CLAUDE_LIGHT_PORT` environment variable).
+  or the `FOQUITO_PORT` environment variable).
 - All JSON responses carry `Content-Type: application/json; charset=utf-8`.
 - No authentication: because it listens only on loopback, only local processes can
   reach it. To stop requests from web pages (CSRF to localhost), `POST` requests
@@ -123,11 +123,11 @@ watching (one project or all sessions) and the active sessions.
 ### `GET /health`
 
 ```json
-{ "ok": true, "name": "claude-light", "version": "0.1.0", "pid": 1234, "uptimeSec": 3600 }
+{ "ok": true, "name": "foquito", "version": "0.1.0", "pid": 1234, "uptimeSec": 3600 }
 ```
 
 The event hook requests it before every `POST /hook` and sends the event only if
-the response has status `200`, `name: "claude-light"` and `Content-Length` (up to
+the response has status `200`, `name: "foquito"` and `Content-Length` (up to
 16 KB). Changing any of those three leaves the hooks already installed without
 events.
 

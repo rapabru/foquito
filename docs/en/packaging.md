@@ -12,6 +12,28 @@ build on an Intel Mac, the Gatekeeper and SmartScreen warnings with a download, 
 
 The app's menu is in Spanish.
 
+## Coming from Claude Light
+
+Foquito used to be called Claude Light, and it is a separate app: it does not
+take over its settings or touch its hooks. Before connecting Foquito, remove the
+old one:
+
+1. In Claude Light's menu: **Desconectar** (Disconnect), untick **Abrir al
+   iniciar sesión** (Open at login) and choose **Salir** (Quit).
+2. Uninstall it. Its data folder (`claude-light`) stays, and you can delete it
+   once you have disconnected.
+3. If you ran it from the repo, do it with the previous version, because the new
+   one does not recognise its hooks or its autostart: `git checkout v0.6.0`,
+   `npm run uninstall-hooks`, `npm run uninstall-autostart`, stop any daemon or
+   widget still running, then go back to the
+   branch you were on. If you used `CLAUDE_LIGHT_*` variables, they are now
+   `FOQUITO_*`.
+
+If Foquito is opened while the old app still holds the port, it shows the dashed
+ring and will not connect: close the old one and open Foquito again. If you
+deleted the old app without disconnecting it, remove the hooks that mention
+`claude-light-hook` from `settings.json` by hand.
+
 ## What is inside
 
 - Electron, with the daemon, the light and the tray menu in a single process.
@@ -25,12 +47,12 @@ The app's menu is in Spanish.
   fails if the version of Go or electron-builder is not the one the notice names;
   nothing checks the NSIS plugins.
 
-If a claude-light daemon already owns the port when the app starts, the app uses
+If a Foquito daemon already owns the port when the app starts, the app uses
 that one.
 
 **Conectar con Claude Code** (Connect to Claude Code) copies the hook to the data
 folder and adds to `settings.json` hooks that run that copy, with a backup of the
-file and leaving other hooks alone. It replaces any claude-light hooks that were
+file and leaving other hooks alone. It replaces any Foquito hooks that were
 there, the repo's too, and **Desconectar** (Disconnect) removes them whether they
 are the app's or the repo's. When it opens, the app brings its hook copy and the
 port of its own hooks up to date. It never adds hooks on its own.
@@ -39,8 +61,8 @@ port of its own hooks up to date. It never adds hooks on its own.
 
 | System | Folder |
 |--------|--------|
-| macOS | `~/Library/Application Support/claude-light/` (for example, `/Users/ana/Library/Application Support/claude-light/`) |
-| Windows | `%APPDATA%\claude-light\` (for example, `C:\Users\ana\AppData\Roaming\claude-light\`) |
+| macOS | `~/Library/Application Support/foquito/` (for example, `/Users/ana/Library/Application Support/foquito/`) |
+| Windows | `%APPDATA%\foquito\` (for example, `C:\Users\ana\AppData\Roaming\foquito\`) |
 
 **Abrir la carpeta de configuración** (Open the settings folder) opens it. The
 portable build and the installer use the same one.
@@ -50,7 +72,7 @@ portable build and the installer use the same one.
 | `config.json` | daemon configuration. It is not created for you: start from [config.example.json](../../config.example.json) |
 | `prefs.json` | what you choose in the menu (corner, size, colours…) |
 | `logs/daemon.log` | the log |
-| `bin/claude-light-hook` (`.exe` on Windows) | the copy of the hook that Claude Code runs |
+| `bin/foquito-hook` (`.exe` on Windows) | the copy of the hook that Claude Code runs |
 
 They are separate from the repo's and are not migrated. The repo's CLI and
 `install-hooks` read the repo's `config.json`, not the app's. The exception: if
@@ -74,12 +96,12 @@ Uninstalling does not touch `settings.json`. First of all, choose
 2. Untick **Abrir al iniciar sesión** and choose **Salir**.
 3. Remove the app:
    - macOS: drag it to the Trash.
-   - Windows with the installer: **Settings → Apps → Installed apps → Claude Light
+   - Windows with the installer: **Settings → Apps → Installed apps → Foquito
      → Uninstall**. The uninstaller also removes the login entry.
    - Windows portable: delete the `.exe`.
 4. If you want, delete the data folder.
 
-The `settings.json.claude-light-<date>.bak` backups stay next to `settings.json`.
+The `settings.json.foquito-<date>.bak` backups stay next to `settings.json`.
 
 If you uninstalled without disconnecting, the hooks still point to the executable
 in the data folder, which exits with 0 without writing anything. If you also
@@ -105,8 +127,8 @@ The result is in `dist/`:
 
 | System | Files |
 |--------|-------|
-| macOS | `claude-light-<version>-mac-arm64.dmg` and `.zip`, `-mac-x64.dmg` and `.zip` (117 to 128 MB) |
-| Windows | `claude-light-<version>-win-x64-setup.exe` and `-win-x64-portable.exe` (about 111 MB) |
+| macOS | `foquito-<version>-mac-arm64.dmg` and `.zip`, `-mac-x64.dmg` and `.zip` (117 to 128 MB) |
+| Windows | `foquito-<version>-win-x64-setup.exe` and `-win-x64-portable.exe` (about 111 MB) |
 
 Each `dist:*` compiles the hook and draws the icon first. The version comes from
 the root `package.json`. To compile only the hook, for macOS (arm64 and x64) and

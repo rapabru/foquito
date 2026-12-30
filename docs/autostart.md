@@ -4,7 +4,7 @@
 
 `npm run install-autostart` deja el daemon (y, si se pide, el widget Electron)
 arrancando solo cada vez que iniciás sesión. `npm run uninstall-autostart` lo
-quita. Los dos comandos escriben solo archivos propios de claude-light y no
+quita. Los dos comandos escriben solo archivos propios de Foquito y no
 tocan nada más.
 
 ```
@@ -65,8 +65,8 @@ Se escriben agentes de usuario en `~/Library/LaunchAgents`:
 
 | Archivo | Programa |
 |---------|----------|
-| `local.claude-light.daemon.plist` | `<node> <repo>/daemon/index.js --log-file <repo>/logs/daemon.log`, con el repo como carpeta de trabajo; `StandardOutPath` y `StandardErrorPath` en `logs/daemon-salida.log` |
-| `local.claude-light.widget.plist` | `<repo>/widget-electron/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron <repo>/widget-electron` |
+| `local.foquito.daemon.plist` | `<node> <repo>/daemon/index.js --log-file <repo>/logs/daemon.log`, con el repo como carpeta de trabajo; `StandardOutPath` y `StandardErrorPath` en `logs/daemon-salida.log` |
+| `local.foquito.widget.plist` | `<repo>/widget-electron/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron <repo>/widget-electron` |
 
 Cómo está configurado y por qué:
 
@@ -102,8 +102,8 @@ como `node` o `Electron`). Si lo desactivás ahí, launchd no lo arranca.
 ### Verificar
 
 ```
-launchctl print gui/$(id -u)/local.claude-light.daemon | grep -E 'state|pid|last exit'
-launchctl list | grep claude-light          # PID y último código de salida
+launchctl print gui/$(id -u)/local.foquito.daemon | grep -E 'state|pid|last exit'
+launchctl list | grep foquito          # PID y último código de salida
 curl http://127.0.0.1:7777/health
 ```
 
@@ -122,9 +122,9 @@ tail -f logs/widget.log
 ### Desinstalar a mano (si el comando falla)
 
 ```
-launchctl bootout gui/$(id -u)/local.claude-light.daemon
-launchctl bootout gui/$(id -u)/local.claude-light.widget
-rm -f ~/Library/LaunchAgents/local.claude-light.daemon.plist ~/Library/LaunchAgents/local.claude-light.widget.plist
+launchctl bootout gui/$(id -u)/local.foquito.daemon
+launchctl bootout gui/$(id -u)/local.foquito.widget
+rm -f ~/Library/LaunchAgents/local.foquito.daemon.plist ~/Library/LaunchAgents/local.foquito.widget.plist
 ```
 
 ## Windows: tarea programada o carpeta Inicio
@@ -138,7 +138,7 @@ rm -f ~/Library/LaunchAgents/local.claude-light.daemon.plist ~/Library/LaunchAge
 
 ### Método `task` (por defecto)
 
-Por cada componente se escriben dos archivos en `%LOCALAPPDATA%\claude-light\autostart\`
+Por cada componente se escriben dos archivos en `%LOCALAPPDATA%\foquito\autostart\`
 y se registra una tarea:
 
 | Archivo | Para qué |
@@ -146,7 +146,7 @@ y se registra una tarea:
 | `daemon.vbs`, `widget.vbs` | Lanzador: corre el programa sin ventana y suma su salida a `logs\daemon-salida.log` o `logs\widget.log` |
 | `daemon-task.xml`, `widget-task.xml` | Definición de la tarea, registrada con `schtasks /Create /TN <nombre> /XML <archivo> /F` |
 
-Las tareas se llaman `claude-light-daemon` y `claude-light-widget`, y quedan en
+Las tareas se llaman `foquito-daemon` y `foquito-widget`, y quedan en
 la raíz de la Biblioteca del Programador de tareas.
 
 Por qué así:
@@ -191,14 +191,14 @@ Por qué así:
 - Si `/Run` falla, la salida lo marca con «sin efecto», no dice que lo lanzó y
   agrega: «No se pudo lanzar ahora el daemon (arriba, «sin efecto»): arranca en el
   próximo inicio de sesión. Para reintentarlo sin cerrar sesión: schtasks /Run /TN
-  claude-light-daemon». Si el otro componente sí se lanzó, también lo dice.
+  foquito-daemon». Si el otro componente sí se lanzó, también lo dice.
 
 ### Método `startup`
 
 `npm run install-autostart -- --method startup` copia el mismo lanzador `.vbs`
 a la carpeta Inicio del usuario
 (`%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup`, la que abre
-`Win+R → shell:startup`), como `claude-light-daemon.vbs` y `claude-light-widget.vbs`.
+`Win+R → shell:startup`), como `foquito-daemon.vbs` y `foquito-widget.vbs`.
 Windows los ejecuta con `wscript` al iniciar sesión. No usa el Programador de
 tareas, así que no necesita permisos de ningún tipo. Si el proceso muere con
 error, lo vuelve a lanzar el mismo `.vbs`, igual que con la tarea. Al instalar, el lanzador se ejecuta enseguida.
@@ -251,7 +251,7 @@ La salida dice qué cerró y que lanzó lo nuevo. Con el método `startup`:
 ```
   cerrado   lanzador del daemon (wscript.exe, PID 3816)
   cerrado   daemon (node.exe, PID 4120)
-  lanzado   wscript.exe //B //Nologo "C:\Users\ana\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup\claude-light-daemon.vbs"
+  lanzado   wscript.exe //B //Nologo "C:\Users\ana\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup\foquito-daemon.vbs"
 Autoarranque instalado (lanzador en la carpeta Inicio): daemon. Se lanzó ahora y arranca solo en cada inicio de sesión.
 Con --restart: se cerró lo que corría (arriba, «cerrado») y se lanzó lo nuevo.
 ```
@@ -259,10 +259,10 @@ Con --restart: se cerró lo que corría (arriba, «cerrado») y se lanzó lo nue
 Con el método `task`:
 
 ```
-  ok        schtasks /End /TN claude-light-daemon
+  ok        schtasks /End /TN foquito-daemon
   cerrado   lanzador del daemon (wscript.exe, PID 3816)
   cerrado   daemon (node.exe, PID 4120)
-  ok        schtasks /Run /TN claude-light-daemon
+  ok        schtasks /Run /TN foquito-daemon
 ```
 
 Si no hay nada corriendo, dice `no queda corriendo el daemon de este repo ni su
@@ -320,7 +320,7 @@ instalado, en este orden:
    `<repo>\daemon\index.js` en su línea de comandos o los `electron.exe` que tienen
    `<repo>\widget-electron`. La ruta se compara entera, sin distinguir mayúsculas
    ni el tipo de barra, así que no toca el daemon de otra copia del repo
-   (`…\claude-light-otro`) ni otros programas de node.
+   (`…\foquito-otro`) ni otros programas de node.
 3. Borra los `.vbs`, y después las tareas.
 
 El orden importa con el método `startup`, donde `/End` no corta nada. Si solo se
@@ -340,7 +340,7 @@ se explica abajo.
 ### Verificar
 
 ```
-schtasks /Query /TN claude-light-daemon /V /FO LIST
+schtasks /Query /TN foquito-daemon /V /FO LIST
 curl http://127.0.0.1:7777/health
 ```
 
@@ -367,11 +367,11 @@ como administrador o por otro usuario, usá una consola de administrador o el
 Administrador de tareas.
 
 Con el autoarranque instalado, el lanzador vuelve a lanzar el daemon a los 30 s si
-lo matás. Primero cortá el lanzador: con la tarea, `schtasks /End /TN claude-light-daemon`;
-con el método `startup`, el `wscript.exe` que corre `claude-light-daemon.vbs`:
+lo matás. Primero cortá el lanzador: con la tarea, `schtasks /End /TN foquito-daemon`;
+con el método `startup`, el `wscript.exe` que corre `foquito-daemon.vbs`:
 
 ```
-powershell "Get-CimInstance Win32_Process | ? { $_.Name -eq 'wscript.exe' -and $_.CommandLine -like '*claude-light*' } | % { Stop-Process -Id $_.ProcessId }"
+powershell "Get-CimInstance Win32_Process | ? { $_.Name -eq 'wscript.exe' -and $_.CommandLine -like '*foquito*' } | % { Stop-Process -Id $_.ProcessId }"
 ```
 
 Después cerrá el daemon:
@@ -387,10 +387,10 @@ son para `cmd.exe`: en PowerShell o en Git Bash, `%LOCALAPPDATA%` y `%APPDATA%` 
 se expanden.
 
 ```
-schtasks /Delete /TN claude-light-daemon /F
-schtasks /Delete /TN claude-light-widget /F
-rmdir /s /q "%LOCALAPPDATA%\claude-light\autostart"
-del "%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\claude-light-*.vbs"
+schtasks /Delete /TN foquito-daemon /F
+schtasks /Delete /TN foquito-widget /F
+rmdir /s /q "%LOCALAPPDATA%\foquito\autostart"
+del "%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\foquito-*.vbs"
 ```
 
 ## Widgets nativos (Hammerspoon, AutoHotkey)
@@ -416,7 +416,7 @@ Lo que no se puede probar con los tests porque necesita el sistema real.
 2. `npm run install-autostart -- --dry-run --widget electron` y revisá rutas y comandos.
 3. `npm run install-autostart -- --widget electron`. Debería decir `ok` en los dos
    `bootstrap` y la luz debería aparecer en unos segundos.
-4. `launchctl list | grep claude-light` muestra los dos con PID, y
+4. `launchctl list | grep foquito` muestra los dos con PID, y
    `curl http://127.0.0.1:7777/health` responde.
 5. Correrlo de nuevo: sale bien y queda igual.
 6. Matar el daemon con `kill -9 <pid>`: launchd lo relanza (puede tardar hasta 30 s).
@@ -425,7 +425,7 @@ Lo que no se puede probar con los tests porque necesita el sistema real.
    solos. Abrir una sesión de programación con los hooks instalados y ver que la luz cambia de color.
 9. Revisar `logs/daemon.log` y `logs/widget.log`. `logs/daemon-salida.log` está vacío.
 10. `npm run uninstall-autostart`: la luz se apaga, el daemon se detiene y no
-    quedan `.plist` de claude-light en `~/Library/LaunchAgents`. Correrlo de nuevo
+    quedan `.plist` de Foquito en `~/Library/LaunchAgents`. Correrlo de nuevo
     dice «Nada que hacer».
 
 ### Windows

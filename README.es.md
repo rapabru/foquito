@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="docs/img/logo.png" alt="Logo de Claude Light: un foquito violeta" width="72">
+  <img src="docs/img/logo.png" alt="Logo de Foquito: una lamparita violeta" width="72">
 </p>
 
-<h1 align="center">Claude Light</h1>
+<h1 align="center">Foquito</h1>
 
 <p align="center">
   Una luz chica en tu pantalla que te dice en qué anda Claude Code,<br>
@@ -12,8 +12,10 @@
 <p align="center"><a href="README.md">English</a> · <b>Español</b></p>
 
 <p align="center">
-  <a href="https://github.com/rapabru/claude-light/releases/latest"><img src="docs/img/download-es.png" alt="Descargar para macOS y Windows" width="295"></a>
+  <a href="https://github.com/rapabru/foquito/releases/latest"><img src="docs/img/download-es.png" alt="Descargar para macOS y Windows" width="295"></a>
 </p>
+
+<p align="center">¿Venías de Claude Light? Foquito es una app nueva: <a href="docs/empaquetado.md#si-venías-de-claude-light">desconectá y desinstalá la anterior primero</a>.</p>
 
 <p align="center">
   <picture>
@@ -61,7 +63,7 @@ Es un proyecto comunitario no oficial, sin afiliación ni aval de Anthropic.
 ## Descargar
 
 Solo necesitás Claude Code. Bajá tu archivo del
-[último release](https://github.com/rapabru/claude-light/releases/latest):
+[último release](https://github.com/rapabru/foquito/releases/latest):
 
 | Sistema | El archivo termina en |
 |---------|-----------------------|
@@ -101,8 +103,8 @@ desinstalarla, mirá [la app empaquetada](docs/empaquetado.md).
 Con Node.js 22.12 o posterior (alcanza con la 20 si no usás el widget de escritorio):
 
 ```bash
-git clone https://github.com/rapabru/claude-light.git
-cd claude-light
+git clone https://github.com/rapabru/foquito.git
+cd foquito
 npm run widget:install     # una sola vez: instala Electron
 npm run install-hooks      # la conecta con Claude Code, con respaldo de settings.json
 npm start                  # levanta el daemon; dejalo corriendo
@@ -167,9 +169,9 @@ Claude Code ejecuta un programa chico (un hook) en cada evento de la sesión: un
 mensaje, un permiso, el final. Ese programa le avisa al **daemon**, que lleva el estado
 de todas las sesiones y se lo pasa a las luces. La app para descargar trae todo junto.
 
-Antes de mandar un evento, el hook confirma que quien escucha es claude-light. Protege
+Antes de mandar un evento, el hook confirma que quien escucha es Foquito. Protege
 si otro programa ocupa el puerto por error, no de uno que se haga pasar por
-claude-light. Si el daemon está apagado, tus sesiones siguen como siempre: los hooks
+Foquito. Si el daemon está apagado, tus sesiones siguen como siempre: los hooks
 tienen un tiempo máximo corto y nunca devuelven un error.
 
 </details>

@@ -1,6 +1,6 @@
 [English](en/usage.md) · Español
 
-# Cómo se usa claude-light
+# Cómo se usa Foquito
 
 Cómo instalarla y empezar: [README](../README.es.md).
 
@@ -19,12 +19,12 @@ Cómo instalarla y empezar: [README](../README.es.md).
 La app no tiene ventana principal ni ícono en el Dock o en la barra de tareas:
 muestra la luz y un ícono en la barra de menú (macOS) o en la bandeja (Windows). En
 el primer arranque ofrece conectarse con Claude Code, salvo que ya haya hooks de
-claude-light. También se puede hacer después desde el menú:
+Foquito. También se puede hacer después desde el menú:
 
 | Opción del menú | Qué hace |
 |-----------------|----------|
 | **Conectar con Claude Code** | suma los hooks a `settings.json` (con backup), sin tocar los demás |
-| **Desconectar** | quita los hooks de claude-light |
+| **Desconectar** | quita los hooks de Foquito |
 | **Abrir al iniciar sesión** | la app arranca sola al iniciar sesión |
 | **Abrir la carpeta de configuración** | abre la carpeta de datos de la app |
 
@@ -35,7 +35,7 @@ Una línea arriba de esas opciones muestra la conexión:
 | **Claude Code: conectado** | está conectada |
 | **Claude Code: conectado a medias** | falta un hook o el ejecutable del hook, o apuntan a otro puerto |
 | **Claude Code: conectado por otra instalación** | los hooks son de otra instalación, por ejemplo la del repo |
-| **Claude Code: sin conectar** | no hay hooks de claude-light |
+| **Claude Code: sin conectar** | no hay hooks de Foquito |
 | **Claude Code: no pude leer settings.json** | no se pudo leer `settings.json` |
 
 Si está conectada pero sin el hook `Interrupt`, debajo aparece otra línea, según
@@ -97,19 +97,19 @@ conexión.
 </p>
 
 Las preferencias se guardan en `prefs.json`, en la carpeta de datos de la app
-(`~/Library/Application Support/claude-light-widget` en macOS,
-`%APPDATA%\claude-light-widget` en Windows). El puerto sale de `config.json` o
-de `CLAUDE_LIGHT_PORT`, igual que el del daemon. La app para descargar usa su
-propia carpeta, `claude-light`
+(`~/Library/Application Support/foquito-widget` en macOS,
+`%APPDATA%\foquito-widget` en Windows). El puerto sale de `config.json` o
+de `FOQUITO_PORT`, igual que el del daemon. La app para descargar usa su
+propia carpeta, `foquito`
 ([dónde quedan los datos](empaquetado.md#dónde-quedan-los-datos)).
 
 Para probarlo sin tocar tus preferencias ni el widget que ya está abierto, se lo
 puede lanzar contra otro daemon y con otra carpeta de datos:
 
 ```bash
-CLAUDE_LIGHT_PORT=7790 node daemon/index.js
+FOQUITO_PORT=7790 node daemon/index.js
 cd widget-electron
-CLAUDE_LIGHT_PORT=7790 npx electron . --user-data-dir=/tmp/claude-light-prueba
+FOQUITO_PORT=7790 npx electron . --user-data-dir=/tmp/foquito-prueba
 ```
 
 ## Hooks desde el repo
@@ -123,8 +123,8 @@ npm run uninstall-hooks    # quita solo lo que agregó
 
 Opciones: `--dry-run` (muestra qué cambiaría), `--settings <ruta>` y
 `--port <n>`. El backup queda junto al archivo, como
-`settings.json.claude-light-<fecha>.bak`. Los hooks ejecutan
-`node installer/claude-light-hook.mjs`: si movés el repo, volvé a correr
+`settings.json.foquito-<fecha>.bak`. Los hooks ejecutan
+`node installer/foquito-hook.mjs`: si movés el repo, volvé a correr
 `npm run install-hooks`.
 
 En macOS y Linux, al guardar, `settings.json` conserva sus permisos; si no
@@ -132,9 +132,9 @@ existía, queda legible solo por vos.
 
 ## CLI
 
-`claude-light` lee y fija el estado desde la terminal. Se ejecuta con
-`npm run cli -- <comando>` o `node bin/claude-light.js <comando>` (tras
-`npm link`, basta con `claude-light`):
+`foquito` lee y fija el estado desde la terminal. Se ejecuta con
+`npm run cli -- <comando>` o `node bin/foquito.js <comando>` (tras
+`npm link`, basta con `foquito`):
 
 ```bash
 npm run cli -- status                    # estado global y sesiones: proyecto, estado y hace cuánto
@@ -153,14 +153,14 @@ con `clear` (`clear --session-id <id>` para otra). `clear --all` quita todas las
 sesiones, por ejemplo después de un cuelgue; las de Claude Code vuelven con su
 próximo evento. Todos los
 comandos aceptan `--port <n>`; si no, usan el puerto del daemon (`config.json`
-o `CLAUDE_LIGHT_PORT`). Si el daemon no está corriendo, lo dicen y salen con
+o `FOQUITO_PORT`). Si el daemon no está corriendo, lo dicen y salen con
 código 1.
 
 La CLI también llega a la [app empaquetada](empaquetado.md) en macOS y
-Windows. Si no elegiste puerto (ni `--port`, ni `CLAUDE_LIGHT_PORT`, ni
-`CLAUDE_LIGHT_CONFIG`, ni `port` en el `config.json` del repo) y el de defecto
+Windows. Si no elegiste puerto (ni `--port`, ni `FOQUITO_PORT`, ni
+`FOQUITO_CONFIG`, ni `port` en el `config.json` del repo) y el de defecto
 rechaza la conexión, prueba el puerto del `config.json` de la app, comprueba que
-ahí conteste claude-light y lo dice en una línea por stderr. No encuentra una app
+ahí conteste Foquito y lo dice en una línea por stderr. No encuentra una app
 abierta con `--user-data-dir`.
 
 ## Notificaciones
@@ -198,7 +198,7 @@ npm run install-autostart -- --widget electron   # y también el widget Electron
 npm run uninstall-autostart                      # lo quita
 ```
 
-En macOS usa agentes de `launchd` (`~/Library/LaunchAgents/local.claude-light.*.plist`).
+En macOS usa agentes de `launchd` (`~/Library/LaunchAgents/local.foquito.*.plist`).
 En Windows, una tarea programada al iniciar sesión, sin ventana de consola, o con
 `--method startup` un lanzador en la carpeta Inicio. Opciones: `--dry-run`
 (muestra archivos y comandos sin tocar nada), `--widget electron|none` (por
@@ -224,7 +224,7 @@ editarlo.
 
 | Clave | Por defecto | Qué es |
 |-------|-------------|--------|
-| `port` | `7777` | puerto del daemon (también `CLAUDE_LIGHT_PORT`) |
+| `port` | `7777` | puerto del daemon (también `FOQUITO_PORT`) |
 | `doneToIdleMs` | `10000` | cuánto dura `done` |
 | `sessionTimeoutMs` | `1800000` | se olvida una sesión que lleva este tiempo sin dar señales |
 | `staleWorkingMs` | `600000` | descarta un `working` que nunca terminó |

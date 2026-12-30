@@ -82,7 +82,7 @@ ones in `config.json`.
 ```bash
 node daemon/index.js --dry-run                 # ningún adaptador toca la red
 node daemon/index.js --config /ruta/otro.json  # otro archivo de configuración
-CLAUDE_LIGHT_CONFIG=/ruta/otro.json node daemon/index.js
+FOQUITO_CONFIG=/ruta/otro.json node daemon/index.js
 ```
 
 (The comments in the block above mean: "no adapter touches the network" and
@@ -132,7 +132,7 @@ Example:
 | `port` | `6742` | port of the SDK server |
 | `devices` | all | indexes (`0`, `1`…) or parts of the name (`"k70"`, case-insensitive) |
 | `brightness` | `255` | scales the colours (0 to 255); OpenRGB has no brightness of its own in direct mode |
-| `clientName` | `claude-light` | name shown in OpenRGB's SDK Server tab |
+| `clientName` | `foquito` | name shown in OpenRGB's SDK Server tab |
 | `pulse` | `false` | in `working`, the colour "breathes" (see below); otherwise it stays solid |
 | `pulsePeriodMs` | `1600` | length of one full pulse with `pulse` (500 to 60000 ms); 1600 matches the widget's pulse |
 
@@ -231,7 +231,7 @@ the session that sets the global state (`null` if there are no sessions).
 Example automation in Home Assistant:
 
 ```yaml
-alias: claude-light
+alias: foquito
 triggers:
   - trigger: webhook
     webhook_id: un-id-largo-y-dificil
@@ -272,8 +272,8 @@ what is missing. To enable one:
 127.0.0.1 and shows what they receive. The tests use the same servers.
 
 ```bash
-node scripts/fake-hardware.js --config-out /tmp/cl-config.json   # terminal 1
-CLAUDE_LIGHT_PORT=7791 node daemon/index.js --config /tmp/cl-config.json   # terminal 2
+node scripts/fake-hardware.js --config-out /tmp/foquito-config.json   # terminal 1
+FOQUITO_PORT=7791 node daemon/index.js --config /tmp/foquito-config.json   # terminal 2
 curl -X POST "http://127.0.0.1:7791/state/working?session_id=demo"         # terminal 3
 ```
 

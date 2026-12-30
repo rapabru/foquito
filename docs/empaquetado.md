@@ -10,6 +10,26 @@ Probada en macOS con Apple Silicon y en Windows 11. Falta probar la versión x64
 una Mac Intel, los avisos de Gatekeeper y de SmartScreen con una descarga, y
 **Abrir al iniciar sesión**.
 
+## Si venías de Claude Light
+
+Foquito se llamaba Claude Light y es una app aparte: no toma sus ajustes ni toca
+sus hooks. Antes de conectar Foquito, sacá la anterior:
+
+1. En el menú de Claude Light: **Desconectar**, desmarcá **Abrir al iniciar
+   sesión** y elegí **Salir**.
+2. Desinstalala. Su carpeta de datos (`claude-light`) queda y la podés borrar
+   después de desconectar.
+3. Si la corrías desde el repo, hacelo con la versión anterior, porque la nueva no
+   reconoce sus hooks ni su autoarranque: `git checkout v0.6.0`,
+   `npm run uninstall-hooks`, `npm run uninstall-autostart`, cerrá el daemon y el
+   widget que sigan corriendo y volvé a la rama en
+   la que estabas. Si usabas variables `CLAUDE_LIGHT_*`, ahora son `FOQUITO_*`.
+
+Si Foquito ya está abierta mientras la anterior ocupa el puerto, muestra el aro
+punteado y no deja conectar: cerrá la anterior y volvé a abrir Foquito. Si
+borraste la anterior sin desconectarla, sacá a mano de `settings.json` los hooks
+que nombran `claude-light-hook`.
+
 ## Qué lleva adentro
 
 - Electron, con el daemon, la luz y el menú de la bandeja en un solo proceso.
@@ -23,11 +43,11 @@ una Mac Intel, los avisos de Gatekeeper y de SmartScreen con una descarga, y
   NSIS. Un test falla si la versión de Go o de electron-builder no es la que
   nombra el aviso; los plugins de NSIS no los controla nada.
 
-Si al arrancar ya hay un daemon de claude-light en el puerto, la app usa ese.
+Si al arrancar ya hay un daemon de Foquito en el puerto, la app usa ese.
 
 **Conectar con Claude Code** copia el hook a la carpeta de datos y agrega a
 `settings.json` hooks que ejecutan esa copia, con un backup del archivo y sin
-tocar los demás. Reemplaza los hooks de claude-light que hubiera, también los del
+tocar los demás. Reemplaza los hooks de Foquito que hubiera, también los del
 repo, y **Desconectar** los quita sean de la app o del repo. Al abrirse, la app
 pone al día la copia del hook y el puerto de sus propios hooks. No agrega hooks
 por su cuenta.
@@ -36,8 +56,8 @@ por su cuenta.
 
 | Sistema | Carpeta |
 |---------|---------|
-| macOS | `~/Library/Application Support/claude-light/` (por ejemplo, `/Users/ana/Library/Application Support/claude-light/`) |
-| Windows | `%APPDATA%\claude-light\` (por ejemplo, `C:\Users\ana\AppData\Roaming\claude-light\`) |
+| macOS | `~/Library/Application Support/foquito/` (por ejemplo, `/Users/ana/Library/Application Support/foquito/`) |
+| Windows | `%APPDATA%\foquito\` (por ejemplo, `C:\Users\ana\AppData\Roaming\foquito\`) |
 
 La abre **Abrir la carpeta de configuración**. El portable y el instalador usan la
 misma.
@@ -47,7 +67,7 @@ misma.
 | `config.json` | configuración del daemon. No se crea solo: partí de [config.example.json](../config.example.json) |
 | `prefs.json` | lo que elegís en el menú (esquina, tamaño, colores…) |
 | `logs/daemon.log` | el log |
-| `bin/claude-light-hook` (`.exe` en Windows) | la copia del hook que ejecuta Claude Code |
+| `bin/foquito-hook` (`.exe` en Windows) | la copia del hook que ejecuta Claude Code |
 
 Son aparte de los del repo y no se migran. La CLI del repo e `install-hooks` leen
 el `config.json` del repo, no el de la app. La excepción: si no elegiste puerto y
@@ -70,12 +90,12 @@ Desinstalar no toca `settings.json`. Antes de nada, elegí **Desconectar**.
 3. Quitá la app:
    - macOS: arrastrala a la Papelera.
    - Windows con instalador: **Configuración → Aplicaciones → Aplicaciones
-     instaladas → Claude Light → Desinstalar**. El desinstalador también quita la
+     instaladas → Foquito → Desinstalar**. El desinstalador también quita la
      entrada de inicio de sesión.
    - Windows portable: borrá el `.exe`.
 4. Si querés, borrá la carpeta de datos.
 
-Los backups `settings.json.claude-light-<fecha>.bak` quedan junto a
+Los backups `settings.json.foquito-<fecha>.bak` quedan junto a
 `settings.json`.
 
 Si desinstalaste sin desconectar, los hooks siguen apuntando al ejecutable de la
@@ -102,8 +122,8 @@ El resultado queda en `dist/`:
 
 | Sistema | Archivos |
 |---------|----------|
-| macOS | `claude-light-<versión>-mac-arm64.dmg` y `.zip`, `-mac-x64.dmg` y `.zip` (entre 117 y 128 MB) |
-| Windows | `claude-light-<versión>-win-x64-setup.exe` y `-win-x64-portable.exe` (unos 111 MB) |
+| macOS | `foquito-<versión>-mac-arm64.dmg` y `.zip`, `-mac-x64.dmg` y `.zip` (entre 117 y 128 MB) |
+| Windows | `foquito-<versión>-win-x64-setup.exe` y `-win-x64-portable.exe` (unos 111 MB) |
 
 Cada `dist:*` compila antes el hook y dibuja el ícono. La versión sale del
 `package.json` de la raíz. Para compilar solo el hook, para macOS (arm64 y x64) y

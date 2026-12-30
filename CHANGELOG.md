@@ -7,6 +7,16 @@ All notable changes to this project are listed here. The format follows
 ## [Unreleased]
 
 ### Changed
+- The project is now called Foquito (formerly claude-light). The app, the
+  `foquito` command, the `FOQUITO_*` environment variables, the data folder
+  (`foquito`), the hook, the autostart entries and the `name` in `/health` all
+  change with it. Nothing is migrated and the old names are no longer read.
+  Foquito is a separate app: it does not take over Claude Light's settings or
+  remove its hooks. Before connecting Foquito, disconnect and close Claude Light.
+  While Claude Light holds the port, Foquito shows a dashed ring and cannot
+  connect; open it again after closing the old one. Hooks left behind stay in
+  `settings.json` next to Foquito's and send it nothing. See
+  [Coming from Claude Light](docs/en/packaging.md#coming-from-claude-light).
 - New README design, in English and Spanish: the light shown in context, the five
   states in one table, a download button and the secondary details folded.
 
@@ -304,12 +314,12 @@ All notable changes to this project are listed here. The format follows
   desktop, with a tray menu for corner, size, display and watched project, saved
   preferences and automatic reconnection.
 
-[Unreleased]: https://github.com/rapabru/claude-light/compare/v0.6.0...HEAD
-[0.6.0]: https://github.com/rapabru/claude-light/compare/v0.5.1...v0.6.0
-[0.5.1]: https://github.com/rapabru/claude-light/compare/v0.5.0...v0.5.1
-[0.5.0]: https://github.com/rapabru/claude-light/compare/v0.4.0...v0.5.0
-[0.4.0]: https://github.com/rapabru/claude-light/compare/v0.3.1...v0.4.0
-[0.3.1]: https://github.com/rapabru/claude-light/compare/v0.3.0...v0.3.1
-[0.3.0]: https://github.com/rapabru/claude-light/compare/v0.2.0...v0.3.0
-[0.2.0]: https://github.com/rapabru/claude-light/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/rapabru/claude-light/releases/tag/v0.1.0
+[Unreleased]: https://github.com/rapabru/foquito/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/rapabru/foquito/compare/v0.5.1...v0.6.0
+[0.5.1]: https://github.com/rapabru/foquito/compare/v0.5.0...v0.5.1
+[0.5.0]: https://github.com/rapabru/foquito/compare/v0.4.0...v0.5.0
+[0.4.0]: https://github.com/rapabru/foquito/compare/v0.3.1...v0.4.0
+[0.3.1]: https://github.com/rapabru/foquito/compare/v0.3.0...v0.3.1
+[0.3.0]: https://github.com/rapabru/foquito/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/rapabru/foquito/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/rapabru/foquito/releases/tag/v0.1.0

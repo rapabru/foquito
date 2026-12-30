@@ -38,7 +38,7 @@ dice «Windows protegió su PC».
 **Causa probable.** Es SmartScreen. Los ejecutables no están firmados.
 
 **Qué hacer.** Comprobá que bajaste el archivo de la
-[página de releases](https://github.com/rapabru/claude-light/releases). Después
+[página de releases](https://github.com/rapabru/foquito/releases). Después
 pulsá **Más información → Ejecutar de todas formas**.
 
 ## macOS no deja abrir la app
@@ -51,7 +51,7 @@ según la versión de macOS.
 de un desarrollador registrado en Apple.
 
 **Qué hacer.** Comprobá que bajaste el archivo de la
-[página de releases](https://github.com/rapabru/claude-light/releases) y mové la
+[página de releases](https://github.com/rapabru/foquito/releases) y mové la
 app a Aplicaciones.
 
 - **macOS 14 o anterior**: clic derecho (o Control-clic) sobre la app → **Abrir**,
@@ -66,7 +66,7 @@ No hace falta desactivar Gatekeeper.
 
 ## El antivirus puso en cuarentena el hook
 
-**Síntoma.** En Windows, el antivirus avisa sobre `claude-light-hook.exe`. La luz
+**Síntoma.** En Windows, el antivirus avisa sobre `foquito-hook.exe`. La luz
 deja de reaccionar a las sesiones, o el menú dice **Claude Code: conectado a
 medias**.
 
@@ -81,7 +81,7 @@ código está en `hook/`.
    **Restaurar**. Si el antivirus lo permite, marcá solo ese archivo como
    permitido.
 2. Si no podés restaurarlo, elegí **Conectar con Claude Code** en el menú de la
-   bandeja: vuelve a copiar el hook a `%APPDATA%\claude-light\bin\`.
+   bandeja: vuelve a copiar el hook a `%APPDATA%\foquito\bin\`.
 3. Si la app muestra «No pude cambiar la conexión con Claude Code», el antivirus
    también pudo quitar la copia que trae la app. Restaurala o volvé a instalar.
 
@@ -92,7 +92,7 @@ No hace falta desactivar el antivirus.
 **Síntoma.** Arriba en el menú de la bandeja aparece uno de estos avisos.
 
 **«Usa el daemon que ya corre en el puerto 7777».** Ya hay un daemon de
-claude-light en ese puerto, por ejemplo el del repo. No es un error: la app usa
+Foquito en ese puerto, por ejemplo el del repo. No es un error: la app usa
 ese, y el hardware y las notificaciones salen de la configuración de ese daemon.
 Si lo cerrás, aparece «Se cerró el daemon que ya corría: volvé a abrir la app
 para usar el propio»: elegí **Salir** y volvé a abrirla. Si el daemon del repo
@@ -153,8 +153,8 @@ la sesión ya estaba abierta cuando los instalaste.
 correr `npm start`, el daemon se detiene con este mensaje:
 
 ```
-claude-light: el puerto 7777 ya está en uso. ¿Hay otro daemon corriendo?
-Cambiá "port" en <archivo de configuración> o usá la variable CLAUDE_LIGHT_PORT.
+foquito: el puerto 7777 ya está en uso. ¿Hay otro daemon corriendo?
+Cambiá "port" en <archivo de configuración> o usá la variable FOQUITO_PORT.
 ```
 
 **Causa probable.**
@@ -191,11 +191,11 @@ Cambiá "port" en <archivo de configuración> o usá la variable CLAUDE_LIGHT_PO
   variable de entorno, y volvé a instalar los hooks, porque llevan el puerto:
 
   ```bash
-  CLAUDE_LIGHT_PORT=7778 npm start
+  FOQUITO_PORT=7778 npm start
   npm run install-hooks
   ```
 
-  El widget Electron toma el puerto de `config.json` o de `CLAUDE_LIGHT_PORT`.
+  El widget Electron toma el puerto de `config.json` o de `FOQUITO_PORT`.
   Los widgets nativos tienen una clave `port` arriba del script. Si instalaste el
   arranque automático, volvé a correr también `npm run install-autostart` (mirá
   [El arranque automático no levanta nada](#el-arranque-automático-no-levanta-nada)).
@@ -228,7 +228,7 @@ pero no reacciona a tus sesiones de Claude Code.
    ```
 
    El instalador hace una copia de seguridad del archivo a su lado, como
-   `settings.json.claude-light-<fecha>.bak`, y respeta los hooks de otras
+   `settings.json.foquito-<fecha>.bak`, y respeta los hooks de otras
    herramientas.
 3. Cerrá la sesión de Claude Code que estaba abierta y abrí una nueva. Luego
    enviá un mensaje: la luz se pone azul.
@@ -241,7 +241,7 @@ Si usás otro archivo de settings u otro puerto, las opciones son
 **Síntoma.** Después de mover o renombrar la carpeta del repo, la luz ya no
 reacciona, o el arranque automático dejó de funcionar.
 
-**Causa probable.** Los hooks ejecutan `node installer/claude-light-hook.mjs` con
+**Causa probable.** Los hooks ejecutan `node installer/foquito-hook.mjs` con
 la ruta que tenía el repo cuando los instalaste. El arranque automático también
 guarda la ruta absoluta del repo y la de `node`.
 
@@ -336,9 +336,9 @@ widget mira otro puerto. El widget se recupera solo cuando el daemon vuelve.
 1. Revisá el daemon: `curl http://127.0.0.1:7777/health`. Si no responde,
    levantalo con `npm start` o configurá el arranque automático.
 2. Revisá el puerto. El widget Electron lo toma de `config.json` o de
-   `CLAUDE_LIGHT_PORT`. Los widgets nativos (Hammerspoon, AutoHotkey) lo toman de
+   `FOQUITO_PORT`. Los widgets nativos (Hammerspoon, AutoHotkey) lo toman de
    la clave `port` arriba del script, que tiene que coincidir con la del daemon.
-3. En Hammerspoon, `claudeLight.status()` en la consola muestra la conexión y la
+3. En Hammerspoon, `foquito.status()` en la consola muestra la conexión y la
    URL que consulta (`online` es `false` si no llega al daemon).
 
 ## El widget Electron no arranca
@@ -397,20 +397,20 @@ otro lado: el script del widget no se cargó, o el daemon está apagado.
 3. En la consola de Hammerspoon, revisá el widget:
 
    ```lua
-   claudeLight.status()
+   foquito.status()
    ```
 
-   Si `claudeLight` no existe, el script no se cargó: buscá un error en la
+   Si `foquito` no existe, el script no se cargó: buscá un error en la
    consola.
 4. Si la luz desaparece sola al rato, revisá que nada más en tu `init.lua` use el
-   nombre global `claudeLight`: el widget lo necesita para que Hammerspoon no lo
+   nombre global `foquito`: el widget lo necesita para que Hammerspoon no lo
    libere.
 5. Si aparece gris y atenuada, el daemon no responde (mirá
    [El widget está atenuado o muestra un aro punteado](#el-widget-está-atenuado-o-muestra-un-aro-punteado)).
 
 ## AutoHotkey no ejecuta el script (v1 en lugar de v2)
 
-**Síntoma.** Hacés doble clic en `widget-native\win\claude-light.ahk` y la luz no
+**Síntoma.** Hacés doble clic en `widget-native\win\foquito.ahk` y la luz no
 aparece, o AutoHotkey muestra un error.
 
 **Causa probable.** Tenés AutoHotkey v1. El script necesita la **v2** (declara
@@ -460,8 +460,8 @@ siguen funcionando.
    Assistant falsos en 127.0.0.1 y muestra lo que reciben:
 
    ```bash
-   node scripts/fake-hardware.js --config-out /tmp/cl-config.json   # terminal 1
-   CLAUDE_LIGHT_PORT=7791 node daemon/index.js --config /tmp/cl-config.json   # terminal 2
+   node scripts/fake-hardware.js --config-out /tmp/foquito-config.json   # terminal 1
+   FOQUITO_PORT=7791 node daemon/index.js --config /tmp/foquito-config.json   # terminal 2
    curl -X POST "http://127.0.0.1:7791/state/working?session_id=demo"         # terminal 3
    ```
 
@@ -533,8 +533,8 @@ daemon o no hay widget.
 1. Mirá si launchd tiene los agentes y cuál fue su último código de salida:
 
    ```bash
-   launchctl list | grep claude-light
-   launchctl print gui/$(id -u)/local.claude-light.daemon | grep -E 'state|pid|last exit'
+   launchctl list | grep foquito
+   launchctl print gui/$(id -u)/local.foquito.daemon | grep -E 'state|pid|last exit'
    curl http://127.0.0.1:7777/health
    ```
 
@@ -567,7 +567,7 @@ daemon o no hay widget.
 1. Mirá la tarea y su estado:
 
    ```
-   schtasks /Query /TN claude-light-daemon /V /FO LIST
+   schtasks /Query /TN foquito-daemon /V /FO LIST
    curl http://127.0.0.1:7777/health
    ```
 
