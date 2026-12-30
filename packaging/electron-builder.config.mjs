@@ -7,8 +7,8 @@ import { readFileSync } from 'node:fs';
 const lock = JSON.parse(readFileSync(new URL('../widget-electron/package-lock.json', import.meta.url), 'utf8'));
 
 export default {
-  appId: 'io.github.rapabru.claude-light',
-  productName: 'Claude Light',
+  appId: 'io.github.rapabru.foquito',
+  productName: 'Foquito',
   electronVersion: lock.packages['node_modules/electron'].version,
   directories: { app: '..', output: '../dist' },
   extraMetadata: { main: 'widget-electron/main.js' },
@@ -44,7 +44,7 @@ export default {
       { target: 'dmg', arch: ['arm64', 'x64'] },
       { target: 'zip', arch: ['arm64', 'x64'] },
     ],
-    artifactName: 'claude-light-${version}-mac-${arch}.${ext}',
+    artifactName: 'foquito-${version}-mac-${arch}.${ext}',
     category: 'public.app-category.developer-tools',
     extendInfo: { LSUIElement: true }, // vive en la bandeja, sin ícono en el dock
     identity: '-',
@@ -61,11 +61,11 @@ export default {
     ],
   },
   nsis: {
-    artifactName: 'claude-light-${version}-win-${arch}-setup.${ext}',
+    artifactName: 'foquito-${version}-win-${arch}-setup.${ext}',
     createDesktopShortcut: false,
     include: 'installer.nsh',
     differentialPackage: false,
     packElevateHelper: false,
   },
-  portable: { artifactName: 'claude-light-${version}-win-${arch}-portable.${ext}' },
+  portable: { artifactName: 'foquito-${version}-win-${arch}-portable.${ext}' },
 };

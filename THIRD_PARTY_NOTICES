@@ -1,14 +1,14 @@
 THIRD-PARTY NOTICES
 
-The Claude Light executables include the third-party components listed below.
-Claude Light itself is MIT licensed (see LICENSE).
+The Foquito executables include the third-party components listed below.
+Foquito itself is MIT licensed (see LICENSE).
 
 Electron and Chromium are not repeated here: their notices ship next to the app
 as LICENSE.electron.txt and LICENSES.chromium.html.
 
 Components:
 
-  1. Go runtime and standard library   claude-light-hook (macOS and Windows)
+  1. Go runtime and standard library   foquito-hook (macOS and Windows)
   2. NSIS 3.04                         Windows installer, uninstaller, portable
   3. StdUtils plug-in 1.14             Windows installer, uninstaller, portable
   4. Nsis7z plug-in 19.00              Windows installer, portable
@@ -21,7 +21,7 @@ Components:
 1. Go runtime and standard library, version 1.27.5
 ==============================================================================
 
-Included in: claude-light-hook (claude-light-hook.exe on Windows), compiled in.
+Included in: foquito-hook (foquito-hook.exe on Windows), compiled in.
 Project: https://go.dev/
 
 ------------------------------------------------------------------------------

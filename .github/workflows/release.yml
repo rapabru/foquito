@@ -43,10 +43,10 @@ jobs:
         include:
           - os: macos-latest
             script: dist:mac
-            files: dist/claude-light-*-mac-*.dmg dist/claude-light-*-mac-*.zip
+            files: dist/foquito-*-mac-*.dmg dist/foquito-*-mac-*.zip
           - os: windows-latest
             script: dist:win
-            files: dist/claude-light-*-win-*.exe
+            files: dist/foquito-*-win-*.exe
     runs-on: ${{ matrix.os }}
     permissions:
       contents: write
