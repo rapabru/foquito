@@ -1,11 +1,11 @@
-// Argumentos de la CLI `claude-light` (lógica pura, sin E/S).
+// Argumentos de la CLI `foquito` (lógica pura, sin E/S).
 
 import { STATES } from '../../daemon/state.js';
 
 export const COMMANDS = Object.freeze(['status', 'set', 'clear', 'test']);
 export const DEFAULT_DELAY_MS = 2000;
 
-export const USAGE = `Uso: claude-light <comando> [opciones]
+export const USAGE = `Uso: foquito <comando> [opciones]
 
 Comandos:
   status              muestra el estado global y las sesiones
@@ -14,7 +14,7 @@ Comandos:
   test                recorre idle → working → waiting → done con una sesión de prueba
 
 Opciones:
-  --port <n>          puerto del daemon (por defecto el de config.json o CLAUDE_LIGHT_PORT;
+  --port <n>          puerto del daemon (por defecto el de config.json o FOQUITO_PORT;
                       si no elegiste ninguno y el 7777 no contesta, prueba el de la app)
   --json              status, set y clear: imprime el JSON del daemon tal cual
   --project <nombre>  status: solo las sesiones de ese proyecto

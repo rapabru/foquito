@@ -3,7 +3,7 @@
 //
 // Opciones:
 //   --dry-run            los adaptadores de hardware solo anotan en el log lo que mandarían
-//   --config <archivo>   otro config.json (también: variable CLAUDE_LIGHT_CONFIG)
+//   --config <archivo>   otro config.json (también: variable FOQUITO_CONFIG)
 //   --log-file <archivo> escribe el log en ese archivo, con rotación por tamaño
 //                        (también: "logFile" en config.json; el argumento gana)
 
@@ -24,7 +24,7 @@ let args;
 try {
   args = parseArgs(process.argv.slice(2));
 } catch (err) {
-  console.error(`claude-light: ${err.message}\n${USAGE}`);
+  console.error(`foquito: ${err.message}\n${USAGE}`);
   process.exit(2);
 }
 if (args.help) {
@@ -52,7 +52,7 @@ const logger = createLogger({
   files: config.logFiles,
 });
 const { log, warn, error } = logger;
-if (logger.file && process.stdout.isTTY) console.log(`claude-light: log en ${logger.file}`);
+if (logger.file && process.stdout.isTTY) console.log(`foquito: log en ${logger.file}`);
 
 let daemon = null;
 let fatal = false;
@@ -87,7 +87,7 @@ try {
   if (err.code === 'EADDRINUSE') {
     error(
       `el puerto ${config.port} ya está en uso. ¿Hay otro daemon corriendo?\n` +
-        `Cambiá "port" en ${configFile} o usá la variable CLAUDE_LIGHT_PORT.`,
+        `Cambiá "port" en ${configFile} o usá la variable FOQUITO_PORT.`,
     );
   } else {
     error(`no se pudo escuchar en ${HOST}:${config.port}: ${err.message}`);

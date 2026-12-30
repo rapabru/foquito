@@ -1,4 +1,4 @@
-// El hook tiene dos implementaciones: claude-light-hook.mjs (repo) y hook/ en Go
+// El hook tiene dos implementaciones: foquito-hook.mjs (repo) y hook/ en Go
 // (app empaquetada). Los mismos casos corren contra las dos para que no se separen.
 
 import { test, before, after } from 'node:test';
@@ -17,7 +17,7 @@ import { normalizeConfig } from '../../daemon/config.js';
 
 const HOOK_DIR = fileURLToPath(new URL('../../hook/', import.meta.url));
 const EVENT = '{"session_id":"p1","hook_event_name":"Stop"}';
-const HEALTH = '{"ok":true,"name":"claude-light","version":"0.4.0","pid":1,"uptimeSec":0}';
+const HEALTH = '{"ok":true,"name":"foquito","version":"0.4.0","pid":1,"uptimeSec":0}';
 
 // Dentro de hook/, `go version` también falla si Go es más viejo que el de go.mod
 // y no puede bajar el que pide.
@@ -35,8 +35,8 @@ let requests = [];
 
 before(async () => {
   if (skip) return;
-  tmp = mkdtempSync(path.join(os.tmpdir(), 'claude-light-hook-'));
-  exe = path.join(tmp, process.platform === 'win32' ? 'claude-light-hook.exe' : 'claude-light-hook');
+  tmp = mkdtempSync(path.join(os.tmpdir(), 'foquito-hook-'));
+  exe = path.join(tmp, process.platform === 'win32' ? 'foquito-hook.exe' : 'foquito-hook');
   const build = spawnSync('go', ['build', '-o', exe, '.'], { cwd: HOOK_DIR, encoding: 'utf8' });
   assert.equal(build.status, 0, build.stderr);
 
@@ -103,7 +103,7 @@ function runHook([command, ...first], { input, args = [], envPort, env = process
   return new Promise((resolve) => {
     const started = Date.now();
     const child = spawn(command, [...first, ...args], {
-      env: { ...env, CLAUDE_LIGHT_PORT: String(envPort) },
+      env: { ...env, FOQUITO_PORT: String(envPort) },
     });
     let output = '';
     child.stdout.on('data', (c) => (output += c));
@@ -117,12 +117,12 @@ function assertSilent(r) {
   assert.deepEqual([r.code, r.output], [0, '']);
 }
 
-// Un caso por cada respuesta que no es la de claude-light.
+// Un caso por cada respuesta que no es la de Foquito.
 const FOREIGN = [
-  ['no es JSON', (s) => s.write(reply('<h1>claude-light</h1>'))],
+  ['no es JSON', (s) => s.write(reply('<h1>Foquito</h1>'))],
   ['JSON que no es un objeto', (s) => s.write(reply('null'))],
   ['otro name', (s) => s.write(reply('{"ok":true,"name":"otro"}'))],
-  ['la clave es Name', (s) => s.write(reply('{"Name":"claude-light"}'))],
+  ['la clave es Name', (s) => s.write(reply('{"Name":"foquito"}'))],
   ['estado 404', (s) => s.write(reply(HEALTH, { status: '404 Not Found' }))],
   ['estado 201', (s) => s.write(reply(HEALTH, { status: '201 Created' }))],
   ['no es HTTP', (s) => s.write('SSH-2.0-OpenSSH_9.0\r\n')],
@@ -243,7 +243,7 @@ for (const [name, command] of IMPLEMENTATIONS) {
     assert.ok(r.ms < 3000, `tardó ${r.ms} ms`);
   });
 
-  test(`${name}: --port gana sobre CLAUDE_LIGHT_PORT, que vale si no hay --port`, { skip }, async () => {
+  test(`${name}: --port gana sobre FOQUITO_PORT, que vale si no hay --port`, { skip }, async () => {
     requests = [];
     assertSilent(await runHook(command(), { input: EVENT, args: ['--port', String(port)], envPort: await freePort() }));
     assert.equal(requests.length, 2);
@@ -297,7 +297,7 @@ for (const [name, command] of IMPLEMENTATIONS) {
   test(`${name}: entiende /health partido en varios paquetes`, { skip }, async () => {
     const text = reply(HEALTH).replace('Content-Length', 'content-length');
     // Cortes dentro de la línea de estado, de una cabecera, del fin de cabeceras y del JSON.
-    const cuts = [5, 40, text.indexOf('\r\n\r\n') + 2, text.indexOf('claude-') + 3, text.length];
+    const cuts = [5, 40, text.indexOf('\r\n\r\n') + 2, text.indexOf('foquito') + 3, text.length];
     const own = await rawServer(async (socket, request) => {
       if (!isHealth(request)) return socket.end(reply('{}'));
       socket.setNoDelay(true);

@@ -35,11 +35,11 @@ test('cabecera y paquetes: bytes exactos, little-endian', () => {
   const p = orgb.encodePacket(3, PKT.SETCUSTOMMODE);
   assert.deepEqual([...p], [0x4f, 0x52, 0x47, 0x42, 3, 0, 0, 0, 0x4c, 0x04, 0, 0, 0, 0, 0, 0]);
 
-  const name = orgb.encodeClientName('claude-light');
+  const name = orgb.encodeClientName('foquito');
   assert.equal(name.toString('ascii', 0, 4), 'ORGB');
   assert.equal(name.readUInt32LE(8), 50);
-  assert.equal(name.readUInt32LE(12), 13);
-  assert.equal(name.subarray(16).toString('utf8'), 'claude-light\0');
+  assert.equal(name.readUInt32LE(12), 8);
+  assert.equal(name.subarray(16).toString('utf8'), 'foquito\0');
 
   const up = orgb.encodeUpdateLeds(1, [0x2f, 0x7b, 0xff], 2);
   assert.deepEqual(
@@ -113,7 +113,7 @@ test('flujo completo: versión, nombre, dispositivos, SETCUSTOMMODE una vez y UP
     [PKT.REQUEST_CONTROLLER_DATA, 2],
   ]);
   assert.equal(fake.packets[0].data.readUInt32LE(0), orgb.PROTOCOL_VERSION);
-  assert.equal(fake.packets[1].data.toString(), 'claude-light\0');
+  assert.equal(fake.packets[1].data.toString(), 'foquito\0');
   assert.equal(fake.packets[3].data.readUInt32LE(0), 4, 'pide los datos en la versión negociada');
   assert.ok(lines.some((l) => l.includes('protocolo v4') && l.includes('0: Teclado (3 LEDs); 2: RAM (2 LEDs)')));
 
@@ -283,7 +283,7 @@ test('validación de opciones', () => {
     port: 6742,
     devices: null,
     brightness: 255,
-    clientName: 'claude-light',
+    clientName: 'foquito',
     pulse: false,
     pulsePeriodMs: 1600,
   });

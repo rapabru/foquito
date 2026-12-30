@@ -39,7 +39,7 @@ test('interruptSupport: distingue una versión vieja de no poder saberlo', async
 });
 
 test('findClaude busca en el PATH y en las carpetas conocidas, sin repetir', (t) => {
-  const home = mkdtempSync(path.join(tmpdir(), 'claude-light-version-'));
+  const home = mkdtempSync(path.join(tmpdir(), 'foquito-version-'));
   t.after(() => rmSync(home, { recursive: true, force: true }));
   const win = process.platform === 'win32';
   const put = (...dir) => {
@@ -58,7 +58,7 @@ test('findClaude busca en el PATH y en las carpetas conocidas, sin repetir', (t)
 });
 
 test('pregunta la versión de verdad a un ejecutable en una carpeta con espacios', async (t) => {
-  const dir = path.join(mkdtempSync(path.join(tmpdir(), 'claude-light-version-')), 'con espacios');
+  const dir = path.join(mkdtempSync(path.join(tmpdir(), 'foquito-version-')), 'con espacios');
   t.after(() => rmSync(path.dirname(dir), { recursive: true, force: true }));
   mkdirSync(dir);
   const win = process.platform === 'win32';
@@ -75,7 +75,7 @@ test('pregunta la versión de verdad a un ejecutable en una carpeta con espacios
 });
 
 test('un claude que no contesta e ignora SIGTERM no deja la consulta colgada', { skip: process.platform === 'win32' }, async (t) => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'claude-light-version-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'foquito-version-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const file = path.join(dir, 'claude');
   writeFileSync(file, '#!/bin/sh\ntrap "" TERM\nn=0\nwhile [ $n -lt 15 ]; do sleep 1; n=$((n+1)); done\n');
@@ -88,7 +88,7 @@ test('un claude que no contesta e ignora SIGTERM no deja la consulta colgada', {
 const MODULE = new URL('../claude-version.js', import.meta.url).href;
 
 function tempDir(t) {
-  const dir = mkdtempSync(path.join(tmpdir(), 'claude-light-version-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'foquito-version-'));
   t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   return dir;
 }

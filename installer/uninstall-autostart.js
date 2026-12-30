@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Quita el autoarranque de claude-light (solo lo propio; no falla si no había nada).
+// Quita el autoarranque de Foquito (solo lo propio; no falla si no había nada).
 
 import { run } from './autostart-cli.js';
 

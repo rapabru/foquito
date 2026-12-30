@@ -5,9 +5,9 @@
 //
 // Antes pregunta GET /health: el evento lleva el texto de los pedidos y, si otro
 // programa ocupa el puerto, no tiene que llegarle. Cubre un puerto equivocado, no
-// a un programa que se haga pasar por claude-light.
+// a un programa que se haga pasar por Foquito.
 //
-// Uso: node claude-light-hook.mjs [--port 7777]
+// Uso: node foquito-hook.mjs [--port 7777]
 
 import http from 'node:http';
 
@@ -22,7 +22,7 @@ setTimeout(quit, HARD_LIMIT_MS);
 
 function portFromArgs(argv) {
   const i = argv.indexOf('--port');
-  const raw = i !== -1 ? argv[i + 1] : process.env.CLAUDE_LIGHT_PORT;
+  const raw = i !== -1 ? argv[i + 1] : process.env.FOQUITO_PORT;
   const n = Number(raw);
   return Number.isInteger(n) && n > 0 && n < 65536 ? n : 7777;
 }
@@ -37,10 +37,10 @@ process.stdin.on('end', () => {
   // Un solo reloj para los dos pedidos: con uno para cada uno, un servidor lento
   // frenaría la sesión el doble.
   setTimeout(quit, REQUEST_TIMEOUT_MS);
-  ifClaudeLight(() => sendEvent(body));
+  ifFoquito(() => sendEvent(body));
 });
 
-function ifClaudeLight(next) {
+function ifFoquito(next) {
   // Sin agente, la conexión no se reusa: el POST no depende de que el servidor
   // la haya dejado abierta.
   const req = http.get({ host: '127.0.0.1', port, path: '/health', agent: false }, (res) => {
@@ -52,7 +52,7 @@ function ifClaudeLight(next) {
     res.on('error', quit);
     res.on('end', () => {
       // Si no es JSON, JSON.parse lanza y uncaughtException termina el proceso.
-      if (JSON.parse(Buffer.concat(parts))?.name !== 'claude-light') quit();
+      if (JSON.parse(Buffer.concat(parts))?.name !== 'foquito') quit();
       next();
     });
   });

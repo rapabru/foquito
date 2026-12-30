@@ -36,13 +36,13 @@
 import path from 'node:path';
 
 export const LABELS = Object.freeze({
-  daemon: 'local.claude-light.daemon',
-  widget: 'local.claude-light.widget',
+  daemon: 'local.foquito.daemon',
+  widget: 'local.foquito.widget',
 });
 
 export const TASK_NAMES = Object.freeze({
-  daemon: 'claude-light-daemon',
-  widget: 'claude-light-widget',
+  daemon: 'foquito-daemon',
+  widget: 'foquito-widget',
 });
 
 export const COMPONENTS = Object.freeze(['daemon', 'widget']);
@@ -76,7 +76,7 @@ export function winPaths({ home, repoDir, env = {} }) {
   const p = path.win32;
   const localAppData = env.LOCALAPPDATA || p.join(home, 'AppData', 'Local');
   const appData = env.APPDATA || p.join(home, 'AppData', 'Roaming');
-  const ownParent = p.join(localAppData, 'claude-light');
+  const ownParent = p.join(localAppData, 'foquito');
   const ownDir = p.join(ownParent, 'autostart');
   const startupDir = p.join(appData, 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup');
   return {
@@ -233,7 +233,7 @@ export function winLauncher(component, { repoDir, nodePath }) {
   const cwd = component === 'daemon' ? repoDir : path.win32.join(repoDir, 'widget-electron');
   checkWinPath(cwd, component);
   return [
-    `' claude-light: arranca el ${component} sin ventana de consola y lo vuelve a lanzar si muere con error.`,
+    `' Foquito: arranca el ${component} sin ventana de consola y lo vuelve a lanzar si muere con error.`,
     `' Lo generó install-autostart; se borra con uninstall-autostart.`,
     'Option Explicit',
     'Dim sh, fso, cmd, code, started, quick',
@@ -275,7 +275,7 @@ export function winTaskXml(component, { launcherPath, workingDir, user }) {
     '<?xml version="1.0" encoding="UTF-16"?>',
     '<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">',
     '  <RegistrationInfo>',
-    `    <Description>claude-light: ${component} al iniciar sesión (install-autostart)</Description>`,
+    `    <Description>Foquito: ${component} al iniciar sesión (install-autostart)</Description>`,
     `    <URI>\\${TASK_NAMES[component]}</URI>`,
     '  </RegistrationInfo>',
     '  <Triggers>',
@@ -591,7 +591,7 @@ const PROGRAMS = Object.freeze({
 
 const normalizeWinPath = (s) => s.replaceAll('/', '\\').toLowerCase();
 
-/** `needle` aparece en `text` como ruta completa, no como prefijo de otra (…\claude-light-otro). */
+/** `needle` aparece en `text` como ruta completa, no como prefijo de otra (…\foquito-otro). */
 function containsPath(text, needle) {
   for (let i = text.indexOf(needle); i !== -1; i = text.indexOf(needle, i + 1)) {
     const next = text[i + needle.length];
@@ -635,7 +635,7 @@ const SCRIPT_HOSTS = Object.freeze(['wscript.exe', 'cscript.exe']);
  * VBScript; cscript si alguien cambió con qué se abren los .vbs) con esa ruta
  * completa en la línea de comandos, sin importar mayúsculas ni el tipo de barra.
  * La ruta tiene que estar entera y suelta (entre comillas, espacios o en los
- * bordes): no vale un sufijo, ni …\claude-light-daemon.vbs.bak. Otros programas
+ * bordes): no vale un sufijo, ni …\foquito-daemon.vbs.bak. Otros programas
  * con la ruta en su línea (un editor que tiene abierto el .vbs) no cuentan.
  * Devuelve [{ pid, name }].
  */

@@ -116,7 +116,7 @@ test('GET /health', async () => {
   assert.equal(r.status, 200);
   assert.equal(r.headers['content-type'], 'application/json; charset=utf-8');
   assert.equal(r.json.ok, true);
-  assert.equal(r.json.name, 'claude-light');
+  assert.equal(r.json.name, 'foquito');
   assert.equal(r.json.version, '9.9.9');
   assert.equal(r.json.pid, process.pid);
   assert.equal(typeof r.json.uptimeSec, 'number');

@@ -19,7 +19,7 @@ test('normalizePrefs: valores válidos pasan, el resto vuelve al defecto', () =>
 });
 
 test('loadPrefs / savePrefs: ida y vuelta, y archivo roto o ausente → defecto', () => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'claude-light-prefs-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'foquito-prefs-'));
   try {
     const file = path.join(dir, 'sub', 'prefs.json');
     assert.deepEqual(loadPrefs(file), DEFAULT_PREFS);

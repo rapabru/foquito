@@ -17,12 +17,12 @@ const IS_WINDOWS = process.platform === 'win32';
 const INDEX = fileURLToPath(new URL('../index.js', import.meta.url));
 
 function startDaemon(t, config, extraArgs = []) {
-  const dir = mkdtempSync(path.join(tmpdir(), 'claude-light-e2e-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'foquito-e2e-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const file = path.join(dir, 'config.json');
   writeFileSync(file, JSON.stringify(config));
   const child = spawn(process.execPath, [INDEX, '--config', file, ...extraArgs], {
-    env: { ...process.env, CLAUDE_LIGHT_PORT: '0', CLAUDE_LIGHT_CONFIG: '' },
+    env: { ...process.env, FOQUITO_PORT: '0', FOQUITO_CONFIG: '' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   const d = { child, out: '', port: null, exited: null };

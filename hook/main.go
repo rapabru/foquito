@@ -1,4 +1,4 @@
-// Packaged counterpart of installer/claude-light-hook.mjs, for machines without
+// Packaged counterpart of installer/foquito-hook.mjs, for machines without
 // Node. Both must behave the same: installer/test/hook-parity.test.js runs the
 // same cases against each one.
 package main
@@ -34,7 +34,7 @@ func main() {
 	if err != nil || len(body) == 0 {
 		return
 	}
-	forward(portFrom(os.Args[1:], os.Getenv("CLAUDE_LIGHT_PORT")), body)
+	forward(portFrom(os.Args[1:], os.Getenv("FOQUITO_PORT")), body)
 }
 
 // Requests are written by hand because net/http more than doubles the binary,
@@ -44,7 +44,7 @@ func forward(port int, body []byte) {
 	// session for twice as long.
 	deadline := time.Now().Add(requestTimeout)
 	addr := fmt.Sprintf("127.0.0.1:%d", port)
-	if !isClaudeLight(addr, deadline) {
+	if !isFoquito(addr, deadline) {
 		return
 	}
 	conn, err := dial(addr, deadline)
@@ -74,8 +74,8 @@ func dial(addr string, deadline time.Time) (net.Conn, error) {
 
 // The event carries the text of the prompts, so it must not reach another program
 // that took the port. This catches a wrong port, not a program that pretends to be
-// claude-light.
-func isClaudeLight(addr string, deadline time.Time) bool {
+// Foquito.
+func isFoquito(addr string, deadline time.Time) bool {
 	conn, err := dial(addr, deadline)
 	if err != nil {
 		return false
@@ -124,7 +124,7 @@ func isHealthResponse(r io.Reader) bool {
 	}
 	// A map and not a struct: struct fields also match "Name" and "NAME".
 	var health map[string]any
-	return json.Unmarshal(body, &health) == nil && health["name"] == "claude-light"
+	return json.Unmarshal(body, &health) == nil && health["name"] == "foquito"
 }
 
 // A bad --port falls back to the default, not to the environment, as in the .mjs.

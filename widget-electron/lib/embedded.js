@@ -5,17 +5,17 @@ import path from 'node:path';
 
 /** Carpeta de datos a fijar, o null si se deja la de Electron. */
 export function userDataOverride({ embedded, hasUserDataDir, appData }) {
-  return embedded && !hasUserDataDir ? path.join(appData, 'claude-light') : null;
+  return embedded && !hasUserDataDir ? path.join(appData, 'foquito') : null;
 }
 
 /** Normalizado, para comparar con la dirección de una página: Chromium no escribe el puerto 80. */
 export const daemonOrigin = (port) => new URL(`http://127.0.0.1:${port}`).origin;
 
-export function isClaudeLight(health) {
-  return health?.ok === true && health?.name === 'claude-light';
+export function isFoquito(health) {
+  return health?.ok === true && health?.name === 'foquito';
 }
 
-/** Si lo que escucha en `port` es un daemon de claude-light. */
+/** Si lo que escucha en `port` es un daemon de Foquito. */
 export function probeHealth(port, { timeoutMs = 1500 } = {}) {
   return new Promise((resolve) => {
     // node:http con agente propio y no fetch: con NODE_USE_ENV_PROXY, fetch pasa por HTTP_PROXY.
@@ -29,7 +29,7 @@ export function probeHealth(port, { timeoutMs = 1500 } = {}) {
         // Una redirección no cuenta, aunque su cuerpo parezca el del daemon.
         if (res.statusCode >= 300 && res.statusCode < 400) return resolve(false);
         try {
-          resolve(isClaudeLight(JSON.parse(body)));
+          resolve(isFoquito(JSON.parse(body)));
         } catch {
           resolve(false);
         }
@@ -46,7 +46,7 @@ export function probeHealth(port, { timeoutMs = 1500 } = {}) {
 
 /**
  * Arranca el daemon con `start()`; si el puerto está ocupado, `probe()` dice si es otro
- * claude-light. Devuelve `{ mode, daemon?, error? }`, con `mode`:
+ * Foquito. Devuelve `{ mode, daemon?, error? }`, con `mode`:
  * 'own' (el propio), 'external' (uno que ya corría), 'blocked' (el puerto es de otro
  * programa) o 'failed'.
  */

@@ -8,7 +8,7 @@ import { readSettings, backupSettings, writeSettings } from '../../installer/set
 
 /** `source`: el hook que trae la app; `exe`: la copia que ejecuta Claude Code. */
 export function hookPaths({ platform, arch, packaged, resourcesPath, repoDir, dataDir }) {
-  const name = platform === 'win32' ? 'claude-light-hook.exe' : 'claude-light-hook';
+  const name = platform === 'win32' ? 'foquito-hook.exe' : 'foquito-hook';
   const dir = packaged ? path.join(resourcesPath, 'hook') : path.join(repoDir, 'dist', 'hook', `${platform}-${arch}`);
   return { source: path.join(dir, name), exe: path.join(dataDir, 'bin', name) };
 }

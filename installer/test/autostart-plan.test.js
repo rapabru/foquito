@@ -28,9 +28,9 @@ import {
   stopProcessesCommand,
 } from '../autostart-plan.js';
 
-const MAC_REPO = '/Users/ana/mis proyectos/R&D <luz>/claude-light';
+const MAC_REPO = '/Users/ana/mis proyectos/R&D <luz>/foquito';
 const MAC_NODE = '/opt/homebrew/bin/node';
-const WIN_REPO = 'C:\\Users\\Ana Pérez\\mis proyectos & co\\claude-light';
+const WIN_REPO = 'C:\\Users\\Ana Pérez\\mis proyectos & co\\foquito';
 const WIN_NODE = 'C:\\Program Files\\nodejs\\node.exe';
 const WIN_ENV = { USERNAME: 'ana', USERDOMAIN: 'PC-ANA', LOCALAPPDATA: 'C:\\Users\\Ana Pérez\\AppData\\Local', APPDATA: 'C:\\Users\\Ana Pérez\\AppData\\Roaming' };
 
@@ -83,7 +83,7 @@ const plutil = spawnSync('plutil', ['-help'], { encoding: 'utf8' });
 const hasPlutil = !plutil.error;
 
 test('plutil -lint acepta los plist generados y devuelve las mismas rutas', { skip: hasPlutil ? false : 'plutil no está disponible' }, () => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'claude-light-plist-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'foquito-plist-'));
   try {
     for (const c of ['daemon', 'widget']) {
       const agent = macAgent(c, { repoDir: MAC_REPO, nodePath: MAC_NODE });
@@ -157,7 +157,7 @@ test('XML de la tarea: inicio de sesión de este usuario, sin elevar, sin límit
   assert.match(xml, /<ExecutionTimeLimit>PT0S<\/ExecutionTimeLimit>/);
   assert.match(xml, /<MultipleInstancesPolicy>IgnoreNew<\/MultipleInstancesPolicy>/);
   assert.match(xml, /<Arguments>\/\/B \/\/Nologo &quot;C:\\a &amp; b\\daemon\.vbs&quot;<\/Arguments>/);
-  assert.match(xml, /<WorkingDirectory>C:\\Users\\Ana Pérez\\mis proyectos &amp; co\\claude-light<\/WorkingDirectory>/);
+  assert.match(xml, /<WorkingDirectory>C:\\Users\\Ana Pérez\\mis proyectos &amp; co\\foquito<\/WorkingDirectory>/);
   assert.doesNotMatch(xml, /& /);
   assert.match(xml, /^<\?xml version="1\.0" encoding="UTF-16"\?>/);
 });
@@ -169,7 +169,7 @@ test('winUser arma DOMINIO\\usuario y falla sin USERNAME', () => {
 });
 
 test('Windows usa /XML (sin /TR ni su límite de 261 caracteres) y archivos UTF-16 con BOM', () => {
-  const longRepo = `C:\\Users\\Ana Pérez\\${'carpeta con nombre largo\\'.repeat(8)}claude-light`;
+  const longRepo = `C:\\Users\\Ana Pérez\\${'carpeta con nombre largo\\'.repeat(8)}foquito`;
   const steps = buildInstallPlan({ platform: 'win32', widget: 'electron', method: 'task', repoDir: longRepo, nodePath: WIN_NODE, home: 'C:\\Users\\Ana Pérez', env: WIN_ENV });
   const creates = steps.filter((s) => s.kind === 'run' && s.args[0] === '/Create');
   assert.equal(creates.length, 2);
@@ -187,16 +187,16 @@ test('Windows usa /XML (sin /TR ni su límite de 261 caracteres) y archivos UTF-
 test('método startup: lanzador en la carpeta Inicio del usuario', () => {
   const steps = buildInstallPlan({ platform: 'win32', widget: 'none', method: 'startup', repoDir: WIN_REPO, nodePath: WIN_NODE, home: 'C:\\Users\\Ana Pérez', env: WIN_ENV });
   const writes = steps.filter((s) => s.kind === 'write').map((s) => s.path);
-  assert.deepEqual(writes, ['C:\\Users\\Ana Pérez\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\claude-light-daemon.vbs']);
+  assert.deepEqual(writes, ['C:\\Users\\Ana Pérez\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\foquito-daemon.vbs']);
   assert.ok(!steps.some((s) => s.kind === 'run' && s.args[0] === '/Create'));
 });
 
 test('describePlan muestra archivos con su contenido y los comandos', () => {
   const steps = buildInstallPlan({ platform: 'darwin', widget: 'none', repoDir: MAC_REPO, nodePath: MAC_NODE, home: '/Users/ana', uid: 501 });
   const text = describePlan(steps).join('\n');
-  assert.match(text, /escribir +\/Users\/ana\/Library\/LaunchAgents\/local\.claude-light\.daemon\.plist/);
-  assert.match(text, /│ +<string>local\.claude-light\.daemon<\/string>/);
-  assert.match(text, /launchctl bootstrap gui\/501 \/Users\/ana\/Library\/LaunchAgents\/local\.claude-light\.daemon\.plist/);
+  assert.match(text, /escribir +\/Users\/ana\/Library\/LaunchAgents\/local\.foquito\.daemon\.plist/);
+  assert.match(text, /│ +<string>local\.foquito\.daemon<\/string>/);
+  assert.match(text, /launchctl bootstrap gui\/501 \/Users\/ana\/Library\/LaunchAgents\/local\.foquito\.daemon\.plist/);
   assert.match(text, /si falla: +launchctl load -w/);
 });
 
@@ -213,18 +213,18 @@ test('los nombres de los archivos del plan no dependen del sistema donde corren 
 // ---------------------------------------------------------------------------
 // Cierre del daemon y el widget al desinstalar en Windows
 
-const ANA_REPO = 'C:\\Users\\ana\\claude-light';
+const ANA_REPO = 'C:\\Users\\ana\\foquito';
 const proc = (ProcessId, Name, CommandLine) => ({ ProcessId, Name, CommandLine });
 const pids = (list, repo = ANA_REPO) => processesToStop(list, repo).map((t) => t.pid);
 
 test('processesToStop agarra el daemon y el widget de este repo, con cualquier forma de ruta', () => {
   const list = [
     proc(11, 'node.exe', `"C:\\Program Files\\nodejs\\node.exe" "${ANA_REPO}\\daemon\\index.js" --log-file "${ANA_REPO}\\logs\\daemon.log"`),
-    proc(12, 'node.exe', 'node c:/users/ana/claude-light/daemon/index.js'),
-    proc(13, 'Node.exe', 'node.exe C:\\USERS\\ANA\\CLAUDE-LIGHT\\DAEMON\\INDEX.JS --dry-run'),
+    proc(12, 'node.exe', 'node c:/users/ana/foquito/daemon/index.js'),
+    proc(13, 'Node.exe', 'node.exe C:\\USERS\\ANA\\FOQUITO\\DAEMON\\INDEX.JS --dry-run'),
     proc(21, 'electron.exe', `"${ANA_REPO}\\widget-electron\\node_modules\\electron\\dist\\electron.exe" "${ANA_REPO}\\widget-electron"`),
     // npm run widget: electron .
-    proc(22, 'electron.exe', 'c:/Users/ana/claude-light/widget-electron/node_modules/electron/dist/electron.exe .'),
+    proc(22, 'electron.exe', 'c:/Users/ana/foquito/widget-electron/node_modules/electron/dist/electron.exe .'),
   ];
   assert.deepEqual(processesToStop(list, ANA_REPO), [
     { component: 'daemon', pid: 11, name: 'node.exe' },
@@ -234,16 +234,16 @@ test('processesToStop agarra el daemon y el widget de este repo, con cualquier f
     { component: 'widget', pid: 22, name: 'electron.exe' },
   ]);
   assert.deepEqual(pids(list, `${ANA_REPO}\\`), [11, 12, 13, 21, 22], 'la ruta del repo con barra final');
-  assert.deepEqual(pids(list, 'c:/users/ana/claude-light'), [11, 12, 13, 21, 22], 'la ruta del repo con barras normales');
+  assert.deepEqual(pids(list, 'c:/users/ana/foquito'), [11, 12, 13, 21, 22], 'la ruta del repo con barras normales');
 });
 
 test('processesToStop no agarra otros repos, otros node ni otros procesos del mismo repo', () => {
-  const other = 'C:\\Users\\ana\\claude-light-otro';
+  const other = 'C:\\Users\\ana\\foquito-otro';
   const list = [
     proc(1, 'node.exe', `"C:\\Program Files\\nodejs\\node.exe" "${other}\\daemon\\index.js" --log-file "${other}\\logs\\daemon.log"`),
     proc(2, 'electron.exe', `"${other}\\widget-electron\\node_modules\\electron\\dist\\electron.exe" "${other}\\widget-electron"`),
-    proc(3, 'node.exe', 'C:\\Users\\ana\\claude-light2\\daemon\\index.js'),
-    proc(4, 'node.exe', 'D:\\Users\\ana\\claude-light\\daemon\\index.js'),
+    proc(3, 'node.exe', 'C:\\Users\\ana\\foquito2\\daemon\\index.js'),
+    proc(4, 'node.exe', 'D:\\Users\\ana\\foquito\\daemon\\index.js'),
     proc(5, 'node.exe', 'node C:\\Users\\ana\\otra-app\\server.js'),
     proc(6, 'node.exe', '"C:\\Program Files\\nodejs\\node.exe" "C:\\Program Files\\nodejs\\node_modules\\npm\\bin\\npm-cli.js" run uninstall-autostart'),
     proc(7, 'node.exe', `node "${ANA_REPO}\\installer\\install-hooks.js"`),
@@ -257,25 +257,25 @@ test('processesToStop no agarra otros repos, otros node ni otros procesos del mi
     proc(16, 'electron.exe', `electron.exe "${ANA_REPO}\\daemon\\index.js"`),
     // subprocesos de Electron: se cierran con el principal
     proc(17, 'electron.exe', `"${ANA_REPO}\\widget-electron\\node_modules\\electron\\dist\\electron.exe" --type=renderer --user-data-dir="C:\\x"`),
-    proc(18, 'electron.exe', '"C:\\Program Files\\Otra App\\electron.exe" C:\\Users\\ana\\claude-light-widget-electron'),
+    proc(18, 'electron.exe', '"C:\\Program Files\\Otra App\\electron.exe" C:\\Users\\ana\\foquito-widget-electron'),
     // un node relativo del mismo repo (npm start) no lleva la ruta del repo
     proc(19, 'node.exe', 'node daemon/index.js'),
     proc(20, 'node.exe', null),
     proc(23, 'node.exe', ''),
     proc(undefined, 'node.exe', `node "${ANA_REPO}\\daemon\\index.js"`),
     proc(24, 'cmd.exe', `cmd.exe /d /s /c ""node.exe" "${ANA_REPO}\\daemon\\index.js" >> "${ANA_REPO}\\logs\\daemon-salida.log" 2>&1"`),
-    proc(25, 'wscript.exe', 'wscript.exe //B //Nologo "C:\\Users\\ana\\AppData\\Local\\claude-light\\autostart\\daemon.vbs"'),
+    proc(25, 'wscript.exe', 'wscript.exe //B //Nologo "C:\\Users\\ana\\AppData\\Local\\foquito\\autostart\\daemon.vbs"'),
   ];
   assert.deepEqual(pids(list), []);
   assert.deepEqual(pids(list, other), [1, 2], 'y los del otro repo sí, con su ruta');
 });
 
 test('processesToStop compara la ruta como texto: espacios, apóstrofes, corchetes y asteriscos no son comodines', () => {
-  const repo = "C:\\Users\\Ana Pérez\\mis proyectos [v2]\\l'luz * 2\\claude-light";
+  const repo = "C:\\Users\\Ana Pérez\\mis proyectos [v2]\\l'luz * 2\\foquito";
   const daemon = proc(1, 'node.exe', `"C:\\Program Files\\nodejs\\node.exe" "${repo}\\daemon\\index.js"`);
-  const lookalike = proc(2, 'node.exe', '"C:\\Program Files\\nodejs\\node.exe" "C:\\Users\\Ana Pérez\\mis proyectos v\\l\'luz x 2\\claude-light\\daemon\\index.js"');
+  const lookalike = proc(2, 'node.exe', '"C:\\Program Files\\nodejs\\node.exe" "C:\\Users\\Ana Pérez\\mis proyectos v\\l\'luz x 2\\foquito\\daemon\\index.js"');
   assert.deepEqual(pids([daemon, lookalike], repo), [1]);
-  assert.deepEqual(pids([daemon], 'C:\\Users\\Ana Pérez\\mis proyectos [v2]\\l\'luz ? 2\\claude-light'), []);
+  assert.deepEqual(pids([daemon], 'C:\\Users\\Ana Pérez\\mis proyectos [v2]\\l\'luz ? 2\\foquito'), []);
 });
 
 test('parseProcessList lee el JSON en base64 (lista, un solo objeto, vacío, con BOM)', () => {
@@ -315,7 +315,7 @@ test('desinstalar en Windows: cierra después de schtasks /End, primero el lanza
     const stop = steps.indexOf(s);
     assert.equal(s.repoDir, WIN_REPO);
     assert.deepEqual(s.list, { cmd: POWERSHELL, args: ['-NoProfile', '-NonInteractive', '-Command', LIST_PROCESSES_SCRIPT] });
-    assert.ok(s.launcher.endsWith(`\\Startup\\claude-light-${s.component}.vbs`), 'el de la tarea lo corta /End');
+    assert.ok(s.launcher.endsWith(`\\Startup\\foquito-${s.component}.vbs`), 'el de la tarea lo corta /End');
     for (const v of vbs) assert.ok(stop < steps.indexOf(v), 'los dos cierres van antes de borrar cualquier .vbs');
     for (const i of at('/End')) assert.ok(i < stop, 'schtasks /End va antes');
     assert.deepEqual(s.onlyIf, { anyExists: vbs.map((v) => v.path) });
@@ -324,7 +324,7 @@ test('desinstalar en Windows: cierra después de schtasks /End, primero el lanza
 });
 
 test('sin --restart, instalar solo cierra lo del otro método (y solo si está), y en macOS nunca', () => {
-  const own = 'C:\\Users\\Ana Pérez\\AppData\\Local\\claude-light\\autostart';
+  const own = 'C:\\Users\\Ana Pérez\\AppData\\Local\\foquito\\autostart';
   const startup = 'C:\\Users\\Ana Pérez\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Startup';
   for (const method of ['task', 'startup']) {
     for (const widget of ['none', 'electron']) {
@@ -332,7 +332,7 @@ test('sin --restart, instalar solo cierra lo del otro método (y solo si está),
       const wanted = widget === 'electron' ? ['daemon', 'widget'] : ['daemon'];
       assert.deepEqual(stops.map((s) => s.component), ['daemon', 'widget'], `install ${method} ${widget}`);
       for (const s of stops.filter((x) => wanted.includes(x.component))) {
-        const other = method === 'task' ? `${startup}\\claude-light-${s.component}.vbs` : `${own}\\${s.component}.vbs`;
+        const other = method === 'task' ? `${startup}\\foquito-${s.component}.vbs` : `${own}\\${s.component}.vbs`;
         assert.deepEqual(s.onlyIf, { exists: other }, `install ${method} ${widget}: solo si estaba el otro método`);
       }
     }
@@ -356,7 +356,7 @@ test('describePlan muestra el cierre: qué busca, cuáles cierra y con qué', ()
 // Método startup: no lanzar un segundo lanzador si ya corre
 
 const ANA_STARTUP = 'C:\\Users\\ana\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Startup';
-const ANA_VBS = `${ANA_STARTUP}\\claude-light-daemon.vbs`;
+const ANA_VBS = `${ANA_STARTUP}\\foquito-daemon.vbs`;
 const launcherPids = (list, vbs = ANA_VBS) => runningLaunchers(list, vbs).map((t) => t.pid);
 
 test('runningLaunchers agarra el wscript con la ruta completa del .vbs, con cualquier mayúscula y barra', () => {
@@ -376,7 +376,7 @@ test('runningLaunchers agarra el wscript con la ruta completa del .vbs, con cual
   ]);
   assert.deepEqual(launcherPids(list, ANA_VBS.replaceAll('\\', '/').toUpperCase()), [1, 2, 3, 4, 5], 'la ruta buscada también se normaliza');
   // sin comillas (una ruta sin espacios) y como último argumento
-  assert.deepEqual(launcherPids([proc(6, 'wscript.exe', 'wscript.exe C:\\x\\Startup\\claude-light-daemon.vbs')], 'C:\\x\\Startup\\claude-light-daemon.vbs'), [6]);
+  assert.deepEqual(launcherPids([proc(6, 'wscript.exe', 'wscript.exe C:\\x\\Startup\\foquito-daemon.vbs')], 'C:\\x\\Startup\\foquito-daemon.vbs'), [6]);
 });
 
 test('runningLaunchers no agarra otros usuarios, rutas parecidas, el otro componente ni otros programas', () => {
@@ -384,14 +384,14 @@ test('runningLaunchers no agarra otros usuarios, rutas parecidas, el otro compon
     proc(1, 'wscript.exe', `wscript.exe "${ANA_VBS.replace('\\ana\\', '\\otra\\')}"`),
     proc(2, 'wscript.exe', `wscript.exe "${ANA_VBS.replace('\\Startup\\', '\\Startup2\\')}"`),
     proc(3, 'wscript.exe', `wscript.exe "${ANA_VBS}.bak"`),
-    proc(4, 'wscript.exe', `wscript.exe "${ANA_STARTUP}\\claude-light-widget.vbs"`),
+    proc(4, 'wscript.exe', `wscript.exe "${ANA_STARTUP}\\foquito-widget.vbs"`),
     proc(5, 'wscript.exe', `wscript.exe "${ANA_STARTUP}\\Hermes_Gateway.vbs"`),
-    proc(6, 'wscript.exe', `wscript.exe "${ANA_STARTUP}\\viejo-claude-light-daemon.vbs"`),
+    proc(6, 'wscript.exe', `wscript.exe "${ANA_STARTUP}\\viejo-foquito-daemon.vbs"`),
     // la ruta buscada como sufijo de otra más larga
     proc(7, 'wscript.exe', `wscript.exe "D:\\copia${ANA_VBS}"`),
     proc(8, 'wscript.exe', `wscript.exe "${ANA_VBS}\\otra.vbs"`),
     // el lanzador del método tarea es otro archivo
-    proc(9, 'wscript.exe', 'wscript.exe //B //Nologo "C:\\Users\\ana\\AppData\\Local\\claude-light\\autostart\\daemon.vbs"'),
+    proc(9, 'wscript.exe', 'wscript.exe //B //Nologo "C:\\Users\\ana\\AppData\\Local\\foquito\\autostart\\daemon.vbs"'),
     // otros programas con el .vbs en su línea de comandos
     proc(10, 'notepad.exe', `notepad.exe "${ANA_VBS}"`),
     proc(11, 'Code.exe', `"C:\\Users\\ana\\AppData\\Local\\Programs\\Microsoft VS Code\\Code.exe" "${ANA_VBS}"`),
@@ -406,7 +406,7 @@ test('runningLaunchers no agarra otros usuarios, rutas parecidas, el otro compon
   ];
   assert.deepEqual(launcherPids(list), []);
   assert.deepEqual(launcherPids(list, ''), [], 'sin ruta no agarra nada');
-  assert.deepEqual(launcherPids(list, `${ANA_STARTUP}\\claude-light-widget.vbs`), [4], 'el del widget, con su ruta');
+  assert.deepEqual(launcherPids(list, `${ANA_STARTUP}\\foquito-widget.vbs`), [4], 'el del widget, con su ruta');
 });
 
 test('instalar con el método startup mira si el lanzador ya corre antes de lanzarlo', () => {
@@ -415,7 +415,7 @@ test('instalar con el método startup mira si el lanzador ya corre antes de lanz
   assert.equal(spawns.length, 2);
   const startup = 'C:\\Users\\Ana Pérez\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Startup';
   for (const [s, c] of spawns.map((s, i) => [s, ['daemon', 'widget'][i]])) {
-    const vbs = `${startup}\\claude-light-${c}.vbs`;
+    const vbs = `${startup}\\foquito-${c}.vbs`;
     assert.deepEqual(s.args, ['//B', '//Nologo', vbs]);
     assert.deepEqual(s.unlessRunning, {
       component: c,
@@ -435,15 +435,15 @@ test('la lista de procesos incluye los hosts de VBScript y describePlan muestra 
   const launch = lines.findIndex((l) => l.startsWith('lanzar '));
   assert.ok(check !== -1 && check < launch, lines.join('\n'));
   assert.match(lines[check + 1], /^ +buscar: +powershell\.exe -NoProfile -NonInteractive -Command "\$ErrorActionPreference/);
-  assert.match(lines[check + 2], /^ +cuáles: +wscript\.exe o cscript\.exe con C:\\Users\\Ana Pérez\\.*\\Startup\\claude-light-daemon\.vbs en su línea de comandos$/);
+  assert.match(lines[check + 2], /^ +cuáles: +wscript\.exe o cscript\.exe con C:\\Users\\Ana Pérez\\.*\\Startup\\foquito-daemon\.vbs en su línea de comandos$/);
   assert.match(lines[launch], /# lo arranca ahora; si no corría ya$/);
 });
 
 // Con PowerShell de verdad (solo Windows): un node que imita al daemon desde un
 // repo temporal con espacios, apóstrofe y corchetes. Solo cierra ese proceso.
 test('Windows real: la lista de PowerShell encuentra el daemon de un repo de prueba y lo cierra', { skip: process.platform === 'win32' ? false : 'solo Windows', timeout: 60_000 }, async () => {
-  const root = mkdtempSync(path.join(tmpdir(), 'claude-light-stop-'));
-  const repo = path.join(root, "mis proyectos [v2] l'luz", 'claude-light');
+  const root = mkdtempSync(path.join(tmpdir(), 'foquito-stop-'));
+  const repo = path.join(root, "mis proyectos [v2] l'luz", 'foquito');
   mkdirSync(path.join(repo, 'daemon'), { recursive: true });
   writeFileSync(path.join(repo, 'daemon', 'index.js'), 'setInterval(() => {}, 1000);\n');
   const child = spawn(process.execPath, [path.join(repo, 'daemon', 'index.js')], { stdio: 'ignore', windowsHide: true });
@@ -472,10 +472,10 @@ test('Windows real: la lista de PowerShell encuentra el daemon de un repo de pru
 // Con PowerShell de verdad (solo Windows): un wscript que corre un .vbs de prueba
 // desde una carpeta con espacios, apóstrofe y corchetes.
 test('Windows real: la lista de PowerShell encuentra el wscript que corre un .vbs', { skip: process.platform === 'win32' ? false : 'solo Windows', timeout: 60_000 }, async () => {
-  const root = mkdtempSync(path.join(tmpdir(), 'claude-light-launcher-'));
+  const root = mkdtempSync(path.join(tmpdir(), 'foquito-launcher-'));
   const dir = path.join(root, "Start Menu [v2] l'luz", 'Startup');
   mkdirSync(dir, { recursive: true });
-  const vbs = path.join(dir, 'claude-light-daemon.vbs');
+  const vbs = path.join(dir, 'foquito-daemon.vbs');
   writeFileSync(vbs, 'WScript.Sleep 60000\r\n');
   const child = spawn('wscript.exe', ['//B', '//Nologo', vbs], { stdio: 'ignore', windowsHide: true });
   const exited = new Promise((resolve) => child.once('exit', resolve));
@@ -488,7 +488,7 @@ test('Windows real: la lista de PowerShell encuentra el wscript que corre un .vb
     assert.equal(listed.status, 0, listed.stderr);
     const all = parseProcessList(listed.stdout);
     assert.deepEqual(runningLaunchers(all, vbs).map((p) => p.pid), [child.pid]);
-    assert.deepEqual(runningLaunchers(all, path.join(dir, 'claude-light-widget.vbs')), []);
+    assert.deepEqual(runningLaunchers(all, path.join(dir, 'foquito-widget.vbs')), []);
     assert.deepEqual(processesToStop(all, root), [], 'processesToStop no toca los wscript');
   } finally {
     if (child.pid && child.exitCode === null && child.signalCode === null) {
@@ -502,12 +502,12 @@ test('Windows real: la lista de PowerShell encuentra el wscript que corre un .vb
 // ---------------------------------------------------------------------------
 // --restart y cambio de método: cerrar antes de lanzar
 
-const ANA_PLAN = { platform: 'win32', repoDir: 'C:\\Users\\ana\\claude-light', nodePath: WIN_NODE, home: 'C:\\Users\\ana', env: { USERNAME: 'ana', USERDOMAIN: 'PC' } };
-const ANA_OWN = 'C:\\Users\\ana\\AppData\\Local\\claude-light\\autostart';
-const vbsOf = (c) => `${ANA_STARTUP}\\claude-light-${c}.vbs`;
+const ANA_PLAN = { platform: 'win32', repoDir: 'C:\\Users\\ana\\foquito', nodePath: WIN_NODE, home: 'C:\\Users\\ana', env: { USERNAME: 'ana', USERDOMAIN: 'PC' } };
+const ANA_OWN = 'C:\\Users\\ana\\AppData\\Local\\foquito\\autostart';
+const vbsOf = (c) => `${ANA_STARTUP}\\foquito-${c}.vbs`;
 const kinds = (steps, c) =>
   steps
-    .filter((s) => s.component === c || s.unlessRunning?.component === c || (s.kind === 'run' && s.args.includes(`claude-light-${c}`)))
+    .filter((s) => s.component === c || s.unlessRunning?.component === c || (s.kind === 'run' && s.args.includes(`foquito-${c}`)))
     .map((s) => (s.kind === 'run' ? `run ${s.args[0]}` : s.kind === 'stop' ? `stop${s.launcher ? '+lanzador' : ''}${s.onlyIf ? '?' : ''}` : s.kind));
 
 test('--restart con el método startup: cierra el lanzador y el programa de cada componente justo antes de lanzarlo', () => {
@@ -537,7 +537,7 @@ test('--restart con el método tarea: /Create, /End, cerrar el programa y /Run',
     assert.deepEqual(kinds(steps, c), ['stop+lanzador?', 'run /Create', 'run /End', 'stop+lanzador', 'run /Run'], c);
     const stop = steps.find((s) => s.kind === 'stop' && s.component === c && !s.onlyIf);
     assert.equal(stop.launcher, `${ANA_OWN}\\${c}.vbs`, 'si schtasks /End no cortó el lanzador, no cierra el programa sin cerrarlo antes');
-    const end = steps.find((s) => s.kind === 'run' && s.args[0] === '/End' && s.args.includes(`claude-light-${c}`));
+    const end = steps.find((s) => s.kind === 'run' && s.args[0] === '/End' && s.args.includes(`foquito-${c}`));
     assert.ok(end.ignoreFailure, '/End falla si la tarea no corría');
     assert.equal(end.cuts.launcher, stop.launcher);
   }
@@ -549,9 +549,9 @@ test('pasar de tarea a startup: corta la tarea, cierra su programa y la borra an
     const steps = buildInstallPlan({ ...ANA_PLAN, method: 'startup', widget: 'electron', restart });
     for (const c of ['daemon', 'widget']) {
       const at = (pred) => steps.findIndex(pred);
-      const end = at((s) => s.kind === 'run' && s.args[0] === '/End' && s.args.includes(`claude-light-${c}`));
+      const end = at((s) => s.kind === 'run' && s.args[0] === '/End' && s.args.includes(`foquito-${c}`));
       const stopOld = at((s) => s.kind === 'stop' && s.component === c && s.onlyIf);
-      const del = at((s) => s.kind === 'run' && s.args[0] === '/Delete' && s.args.includes(`claude-light-${c}`));
+      const del = at((s) => s.kind === 'run' && s.args[0] === '/Delete' && s.args.includes(`foquito-${c}`));
       const removeOld = at((s) => s.kind === 'remove' && s.path === `${ANA_OWN}\\${c}.vbs`);
       const spawn = at((s) => s.kind === 'spawn' && s.unlessRunning.component === c);
       assert.ok(end < stopOld && stopOld < del && del < removeOld && removeOld < spawn, `${c}, restart ${restart}`);
@@ -568,8 +568,8 @@ test('pasar de startup a tarea: cierra el lanzador de Inicio y su programa, y bo
       const at = (pred) => steps.findIndex(pred);
       const stopOld = at((s) => s.kind === 'stop' && s.component === c && s.onlyIf);
       const removeOld = at((s) => s.kind === 'remove' && s.path === vbsOf(c));
-      const create = at((s) => s.kind === 'run' && s.args[0] === '/Create' && s.args.includes(`claude-light-${c}`));
-      const run = at((s) => s.kind === 'run' && s.args[0] === '/Run' && s.args.includes(`claude-light-${c}`));
+      const create = at((s) => s.kind === 'run' && s.args[0] === '/Create' && s.args.includes(`foquito-${c}`));
+      const run = at((s) => s.kind === 'run' && s.args[0] === '/Run' && s.args.includes(`foquito-${c}`));
       assert.ok(stopOld < removeOld && removeOld < create && create < run, `${c}, restart ${restart}`);
       assert.equal(steps[stopOld].launcher, vbsOf(c), 'primero su wscript, que nadie más corta');
       assert.deepEqual(steps[stopOld].onlyIf, { exists: vbsOf(c) });
@@ -586,7 +586,7 @@ test('un componente que deja de pedirse se cierra al instalar solo si estaba ins
     assert.deepEqual(stops[0].onlyIf, { anyExists: [own, startup] });
     assert.equal(stops[0].launcher, startup);
     const stop = steps.indexOf(stops[0]);
-    const end = steps.findIndex((s) => s.kind === 'run' && s.args[0] === '/End' && s.args.includes('claude-light-widget'));
+    const end = steps.findIndex((s) => s.kind === 'run' && s.args[0] === '/End' && s.args.includes('foquito-widget'));
     assert.ok(end !== -1 && end < stop, 'schtasks /End va antes');
     for (const vbs of [own, startup]) assert.ok(stop < steps.findIndex((s) => s.kind === 'remove' && s.path === vbs), vbs);
   }
@@ -597,14 +597,14 @@ test('describePlan muestra con --restart el cierre (lanzador primero) antes de l
   const close = startup.findIndex((l) => /^cerrar +el lanzador del daemon y después el daemon de este repo, si están corriendo +# con --restart: primero el lanzador/.test(l));
   const launch = startup.findIndex((l) => l.startsWith('lanzar '));
   assert.ok(close !== -1 && close < launch, startup.join('\n'));
-  assert.match(startup[close + 2], /^ +primero: +wscript\.exe o cscript\.exe con C:\\Users\\ana\\.*\\Startup\\claude-light-daemon\.vbs en su línea de comandos$/);
-  assert.match(startup[close + 3], /^ +después: +node\.exe con C:\\Users\\ana\\claude-light\\daemon\\index\.js en su línea de comandos$/);
+  assert.match(startup[close + 2], /^ +primero: +wscript\.exe o cscript\.exe con C:\\Users\\ana\\.*\\Startup\\foquito-daemon\.vbs en su línea de comandos$/);
+  assert.match(startup[close + 3], /^ +después: +node\.exe con C:\\Users\\ana\\foquito\\daemon\\index\.js en su línea de comandos$/);
   assert.match(startup[close + 4], /^ +cerrar con: +powershell\.exe .*Stop-Process -Force -Id <PID>,…"$/);
 
   const task = describePlan(buildInstallPlan({ ...ANA_PLAN, method: 'task', widget: 'none', restart: true }));
-  const end = task.findIndex((l) => /^ejecutar +schtasks \/End \/TN claude-light-daemon +# con --restart/.test(l));
+  const end = task.findIndex((l) => /^ejecutar +schtasks \/End \/TN foquito-daemon +# con --restart/.test(l));
   const stop = task.findIndex((l) => /^cerrar +el lanzador del daemon y después el daemon de este repo, si están corriendo +# con --restart/.test(l));
   const run = task.findIndex((l) => /^ejecutar +schtasks \/Run /.test(l));
   assert.ok(end !== -1 && end < stop && stop < run, task.join('\n'));
-  assert.match(task.find((l) => /^cerrar +el lanzador del daemon/.test(l)), /\(solo si existe C:\\Users\\ana\\.*\\Startup\\claude-light-daemon\.vbs\) +# deja el método startup/);
+  assert.match(task.find((l) => /^cerrar +el lanzador del daemon/.test(l)), /\(solo si existe C:\\Users\\ana\\.*\\Startup\\foquito-daemon\.vbs\) +# deja el método startup/);
 });

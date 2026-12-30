@@ -66,7 +66,7 @@ function askVersion(file, timeoutMs) {
       // Node no ejecuta un .cmd sin shell. La ruta va en una variable porque cmd.exe expande los
       // `%` aun entre comillas, pero no vuelve a expandir los del valor.
       child = file.endsWith('.cmd')
-        ? spawn('"%CLAUDE_LIGHT_CMD%" --version', { ...options, env: { ...env, CLAUDE_LIGHT_CMD: file }, shell: true })
+        ? spawn('"%FOQUITO_CMD%" --version', { ...options, env: { ...env, FOQUITO_CMD: file }, shell: true })
         : spawn(file, ['--version'], options);
     } catch {
       // Con un archivo que no es un ejecutable válido (ENOEXEC), spawn lanza en vez de emitir 'error'.

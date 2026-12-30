@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Quita del settings.json del usuario solo los hooks de claude-light, con backup previo.
+// Quita del settings.json del usuario solo los hooks de Foquito, con backup previo.
 
 import { run } from './cli.js';
 

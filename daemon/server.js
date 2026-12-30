@@ -205,7 +205,7 @@ export function createDaemon({ config, version = '0.0.0', pingIntervalMs = 15_00
     if (pathname === '/health' && method === 'GET') {
       sendJson(res, 200, {
         ok: true,
-        name: 'claude-light',
+        name: 'foquito',
         version,
         pid: process.pid,
         uptimeSec: Math.floor((Date.now() - startedAt) / 1000),

@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { loadConfig, DEFAULTS } from '../../daemon/config.js';
 import { HOST } from '../../daemon/server.js';
-import { userDataOverride, isClaudeLight } from '../../widget-electron/lib/embedded.js';
+import { userDataOverride, isFoquito } from '../../widget-electron/lib/embedded.js';
 import { request, isAbort, DEFAULT_TIMEOUT_MS } from './client.js';
 
 const HEALTH_TIMEOUT_MS = 1500;
@@ -43,7 +43,7 @@ async function isDaemon(port, signal) {
   const timer = setTimeout(stop, HEALTH_TIMEOUT_MS);
   signal?.addEventListener('abort', stop, { once: true });
   try {
-    return isClaudeLight((await request(port, 'GET', '/health', { signal: limit.signal })).json);
+    return isFoquito((await request(port, 'GET', '/health', { signal: limit.signal })).json);
   } catch {
     signal?.throwIfAborted();
     return false;
@@ -53,7 +53,7 @@ async function isDaemon(port, signal) {
   }
 }
 
-/** Puerto de la app si es otro que `defaultPort` y ahí contesta un claude-light; si no, null. */
+/** Puerto de la app si es otro que `defaultPort` y ahí contesta un Foquito; si no, null. */
 export async function findAppPort({ defaultPort, platform, env, home, signal }) {
   const dataDir = appDataDir({ platform, env, home });
   if (!dataDir) return null;

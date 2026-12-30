@@ -18,7 +18,7 @@ test('valores por defecto', () => {
 test('config.json pisa los valores por defecto y el entorno pisa a config.json', () => {
   const cfg = normalizeConfig(
     { port: 8000, doneToIdleMs: 5000, colors: { done: '#00ff00' } },
-    { CLAUDE_LIGHT_PORT: '9000' },
+    { FOQUITO_PORT: '9000' },
   );
   assert.equal(cfg.port, 9000);
   assert.equal(cfg.doneToIdleMs, 5000);
@@ -28,14 +28,14 @@ test('config.json pisa los valores por defecto y el entorno pisa a config.json',
 
 test('valores inválidos dan un error claro', () => {
   assert.throws(() => normalizeConfig({ port: 70000 }), /puerto/);
-  assert.throws(() => normalizeConfig({}, { CLAUDE_LIGHT_PORT: 'abc' }), /CLAUDE_LIGHT_PORT/);
+  assert.throws(() => normalizeConfig({}, { FOQUITO_PORT: 'abc' }), /FOQUITO_PORT/);
   assert.throws(() => normalizeConfig({ doneToIdleMs: -1 }), /doneToIdleMs/);
   assert.throws(() => normalizeConfig({ idlePromptIsWaiting: 'si' }), /idlePromptIsWaiting/);
   assert.throws(() => normalizeConfig({ colors: { done: 'red; x' } }), /colors\.done/);
 });
 
 test('loadConfig: sin archivo usa los valores por defecto; JSON roto falla', () => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'claude-light-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'foquito-'));
   try {
     assert.equal(loadConfig({ file: path.join(dir, 'no-existe.json'), env: {} }).port, 7777);
     const file = path.join(dir, 'config.json');
@@ -51,7 +51,7 @@ test('loadConfig: sin archivo usa los valores por defecto; JSON roto falla', () 
 });
 
 test('loadConfig con dataDir: lee su config.json y, sin logFile, el log va a logs/daemon.log', () => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'claude-light-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'foquito-'));
   try {
     const missing = loadConfig({ dataDir: dir, env: {} });
     assert.equal(missing.port, 7777);
@@ -90,7 +90,7 @@ test('opciones de log: valores por defecto, validación y logFile relativo al co
   assert.throws(() => normalizeConfig({ logFiles: 0 }), /config\.logFiles/);
   assert.throws(() => normalizeConfig({ logFiles: 101 }), /config\.logFiles/);
 
-  const dir = mkdtempSync(path.join(tmpdir(), 'claude-light-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'foquito-'));
   try {
     const file = path.join(dir, 'config.json');
     writeFileSync(file, JSON.stringify({ logFile: path.join('registros', 'daemon.log') }));

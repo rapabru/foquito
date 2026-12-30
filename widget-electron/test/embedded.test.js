@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import path from 'node:path';
-import { userDataOverride, isClaudeLight, probeHealth, bringUpDaemon, closeWithin, daemonOrigin } from '../lib/embedded.js';
+import { userDataOverride, isFoquito, probeHealth, bringUpDaemon, closeWithin, daemonOrigin } from '../lib/embedded.js';
 import { loginItemOptions, opensAtLogin, LOGIN_ITEM_NAME } from '../lib/login-item.js';
 import { normalizePrefs } from '../lib/prefs.js';
 import { createDaemon } from '../../daemon/server.js';
@@ -12,12 +12,12 @@ const listenError = (code) => Object.assign(new Error(`listen ${code}`), { code 
 
 test('userDataOverride: solo con el daemon adentro y sin --user-data-dir', () => {
   const appData = path.join('datos', 'ana');
-  assert.equal(userDataOverride({ embedded: true, hasUserDataDir: false, appData }), path.join(appData, 'claude-light'));
+  assert.equal(userDataOverride({ embedded: true, hasUserDataDir: false, appData }), path.join(appData, 'foquito'));
   assert.equal(userDataOverride({ embedded: true, hasUserDataDir: true, appData }), null);
   assert.equal(userDataOverride({ embedded: false, hasUserDataDir: false, appData }), null);
 });
 
-test('bringUpDaemon: puerto libre, de otro claude-light, de otro programa, y otro error', async () => {
+test('bringUpDaemon: puerto libre, de otro Foquito, de otro programa, y otro error', async () => {
   const daemon = {};
   const never = () => assert.fail('no hacía falta preguntar');
   const busy = async () => {
@@ -37,10 +37,10 @@ test('bringUpDaemon: puerto libre, de otro claude-light, de otro programa, y otr
   );
 });
 
-test('isClaudeLight exige ok y el nombre', () => {
-  assert.equal(isClaudeLight({ ok: true, name: 'claude-light', version: '0.4.0' }), true);
-  for (const h of [null, undefined, 'claude-light', { ok: true }, { ok: false, name: 'claude-light' }, { ok: true, name: 'otro' }]) {
-    assert.equal(isClaudeLight(h), false);
+test('isFoquito exige ok y el nombre', () => {
+  assert.equal(isFoquito({ ok: true, name: 'foquito', version: '0.4.0' }), true);
+  for (const h of [null, undefined, 'foquito', { ok: true }, { ok: false, name: 'foquito' }, { ok: true, name: 'otro' }]) {
+    assert.equal(isFoquito(h), false);
   }
 });
 
@@ -61,7 +61,7 @@ test('probeHealth: reconoce un daemon real, y no a otro servidor, uno mudo ni un
     // El tiempo máximo cubre también el cuerpo.
     reply = (res) => res.write('{"ok":true,');
     assert.equal(await probeHealth(other.address().port, { timeoutMs: 50 }), false);
-    reply = (res) => res.writeHead(302, { Location: '/health' }).end('{"ok":true,"name":"claude-light"}');
+    reply = (res) => res.writeHead(302, { Location: '/health' }).end('{"ok":true,"name":"foquito"}');
     assert.equal(await probeHealth(other.address().port), false);
     reply = (res) => res.socket.end('HTTP/1.1 101 Switching Protocols\r\nUpgrade: x\r\nConnection: Upgrade\r\n\r\n');
     assert.equal(await probeHealth(other.address().port), false);
@@ -82,8 +82,8 @@ test('closeWithin: espera el cierre, pero no a uno colgado ni a uno que falla', 
 });
 
 test('loginItemOptions: en Windows, nombre fijo y la ruta del portable si lo es', () => {
-  const execPath = 'C:\\Users\\ana\\AppData\\Local\\Temp\\abc\\Claude Light.exe';
-  const portable = 'D:\\Programas de ana\\claude-light-portable.exe';
+  const execPath = 'C:\\Users\\ana\\AppData\\Local\\Temp\\abc\\Foquito.exe';
+  const portable = 'D:\\Programas de ana\\foquito-portable.exe';
   assert.deepEqual(loginItemOptions({ platform: 'win32', env: { PORTABLE_EXECUTABLE_FILE: portable }, execPath }), {
     name: LOGIN_ITEM_NAME,
     path: portable,

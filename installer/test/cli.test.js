@@ -8,7 +8,7 @@ import { run } from '../cli.js';
 import { addHooks } from '../settings-hooks.js';
 
 function sandbox() {
-  const dir = mkdtempSync(path.join(tmpdir(), 'claude-light-cli-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'foquito-cli-'));
   const file = path.join(dir, 'settings.json');
   const out = [];
   const io = { log: (m) => out.push(m), error: (m) => out.push(`ERR ${m}`) };
@@ -122,7 +122,7 @@ const NPM = { npm_lifecycle_event: 'install-hooks', npm_lifecycle_script: 'node 
 // En otro proceso: si la opción se perdiera, se escribiría en el settings.json por defecto,
 // que acá está en una carpeta temporal.
 function runIsolated(mode, argv, env = {}) {
-  const dir = mkdtempSync(path.join(tmpdir(), 'claude-light-cli-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'foquito-cli-'));
   const files = () =>
     readdirSync(dir, { recursive: true })
       .sort()

@@ -165,8 +165,8 @@ export function normalizeConfig(user = {}, env = {}) {
 
   if (user.notify !== undefined) cfg.notify = checkNotify(user.notify);
 
-  if (env.CLAUDE_LIGHT_PORT !== undefined && env.CLAUDE_LIGHT_PORT !== '') {
-    cfg.port = checkPort(env.CLAUDE_LIGHT_PORT, 'CLAUDE_LIGHT_PORT');
+  if (env.FOQUITO_PORT !== undefined && env.FOQUITO_PORT !== '') {
+    cfg.port = checkPort(env.FOQUITO_PORT, 'FOQUITO_PORT');
   }
   return cfg;
 }
@@ -217,9 +217,9 @@ export function parseArgs(argv) {
   return opts;
 }
 
-/** Archivo de configuración: --config, si no CLAUDE_LIGHT_CONFIG, si no config.json de la raíz. */
+/** Archivo de configuración: --config, si no FOQUITO_CONFIG, si no config.json de la raíz. */
 export function resolveConfigFile(args, env = {}) {
-  const chosen = args.config || env.CLAUDE_LIGHT_CONFIG;
+  const chosen = args.config || env.FOQUITO_CONFIG;
   return chosen ? path.resolve(chosen) : CONFIG_FILE;
 }
 

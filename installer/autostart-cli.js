@@ -50,7 +50,7 @@ quita el arranque del widget si estaba, y lo cierra). Los widgets nativos
 docs/autostart.md.`,
   uninstall: `Uso: npm run uninstall-autostart -- [--dry-run] [--platform darwin|win32]
 
-Quita todo el autoarranque de claude-light (daemon y widget, y en Windows los dos
+Quita todo el autoarranque de Foquito (daemon y widget, y en Windows los dos
 métodos). En Windows, además, cierra el daemon y el widget de este repo que estén
 corriendo (primero su lanzador), como hace launchd en macOS. No toca nada más y no
 falla si no había nada instalado.`,
@@ -86,11 +86,11 @@ export function parseArgs(mode, argv) {
 
 /** Datos de ejemplo para la vista previa de otro sistema (--dry-run --platform). */
 const PREVIEW = {
-  darwin: { home: '/Users/ana', uid: 501, repoDir: '/Users/ana/proyectos/claude-light', nodePath: '/usr/local/bin/node', env: {} },
+  darwin: { home: '/Users/ana', uid: 501, repoDir: '/Users/ana/proyectos/foquito', nodePath: '/usr/local/bin/node', env: {} },
   win32: {
     home: 'C:\\Users\\ana',
     uid: undefined,
-    repoDir: 'C:\\Users\\ana\\mis proyectos\\claude-light',
+    repoDir: 'C:\\Users\\ana\\mis proyectos\\foquito',
     nodePath: 'C:\\Program Files\\nodejs\\node.exe',
     env: { USERNAME: 'ana', USERDOMAIN: 'EQUIPO', LOCALAPPDATA: 'C:\\Users\\ana\\AppData\\Local', APPDATA: 'C:\\Users\\ana\\AppData\\Roaming' },
   },
@@ -405,7 +405,7 @@ function summary(mode, { platform, opts, repoDir, uid, stats = {} }) {
   const lines = [];
   const comps = opts.widget === 'electron' ? 'daemon y widget Electron' : 'daemon';
   if (mode === 'uninstall') {
-    lines.push('Autoarranque de claude-light quitado.');
+    lines.push('Autoarranque de Foquito quitado.');
     if (platform === 'win32' && stats.programClosed) {
       lines.push('Se cerró el daemon o widget de este repo que estaba corriendo (arriba, «cerrado»), aunque lo hubieras abierto a mano.');
     }
@@ -473,7 +473,7 @@ export function run(mode, argv, deps = {}) {
     for (const note of npm.notes) log(note);
     opts = parseArgs(mode, npm.argv);
   } catch (err) {
-    error(`claude-light: ${err.message}`);
+    error(`foquito: ${err.message}`);
     return 2;
   }
   if (opts.help) {
@@ -485,11 +485,11 @@ export function run(mode, argv, deps = {}) {
   const platform = opts.platform ?? hostPlatform;
   const preview = platform !== hostPlatform;
   if (preview && !opts.dryRun) {
-    error('claude-light: --platform con otro sistema solo sirve junto con --dry-run');
+    error('foquito: --platform con otro sistema solo sirve junto con --dry-run');
     return 2;
   }
   if (opts.method && platform !== 'win32') {
-    error('claude-light: --method solo se usa en Windows');
+    error('foquito: --method solo se usa en Windows');
     return 2;
   }
 
@@ -552,14 +552,14 @@ export function run(mode, argv, deps = {}) {
       warnHidden(stats, log);
     }
     if (mode === 'uninstall' && changed === 0) {
-      log('No había autoarranque de claude-light instalado. Nada que hacer.');
+      log('No había autoarranque de Foquito instalado. Nada que hacer.');
       return 0;
     }
     for (const line of summary(mode, { platform, opts, repoDir: ctx.repoDir, uid: ctx.uid, stats })) log(line);
     for (const line of warning) log(line);
     return 0;
   } catch (err) {
-    error(`claude-light: ${err.message}`);
+    error(`foquito: ${err.message}`);
     return 1;
   }
 }

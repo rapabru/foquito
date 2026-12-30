@@ -8,7 +8,7 @@ import { createLogger, describeError, DEFAULT_LOG_MAX_BYTES, DEFAULT_LOG_FILES }
 const FIXED = () => new Date(2026, 11, 3, 9, 5, 7);
 
 function tempDir(t) {
-  const dir = mkdtempSync(path.join(tmpdir(), 'claude-light-log-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'foquito-log-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   return dir;
 }
@@ -117,7 +117,7 @@ test('si no puede escribir el archivo avisa una vez por stderr y sigue por la co
   logger.error('tres');
   assert.equal(logger.file, null);
   assert.equal(c.err.length, 2);
-  assert.match(c.err[0], /^claude-light: no se pudo abrir el log .*daemon\.log: .*Sigo por la consola\.$/);
+  assert.match(c.err[0], /^foquito: no se pudo abrir el log .*daemon\.log: .*Sigo por la consola\.$/);
   assert.equal(c.err[1], '[09:05:07] error: tres');
   assert.deepEqual(c.out, ['[09:05:07] uno', '[09:05:07] dos']);
 });

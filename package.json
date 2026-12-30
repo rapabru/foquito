@@ -1,5 +1,5 @@
 {
-  "name": "claude-light",
+  "name": "foquito",
   "version": "0.6.0",
   "private": true,
   "description": "Luz de estado (pantalla y hardware RGB) para sesiones de Claude Code en macOS y Windows",
@@ -8,7 +8,7 @@
     "node": ">=20"
   },
   "bin": {
-    "claude-light": "bin/claude-light.js"
+    "foquito": "bin/foquito.js"
   },
   "scripts": {
     "start": "node daemon/index.js",
@@ -19,7 +19,7 @@
     "install-autostart": "node installer/install-autostart.js",
     "uninstall-autostart": "node installer/uninstall-autostart.js",
     "test": "node --test",
-    "cli": "node bin/claude-light.js"
+    "cli": "node bin/foquito.js"
   },
   "license": "MIT"
 }

@@ -12,7 +12,7 @@ const FOREIGN = { hooks: { Stop: [{ hooks: [{ type: 'command', command: 'otro' }
 
 /** Carpeta temporal con un hook de mentira en la app y la configuración de Claude Code aparte. */
 function setup(t, { settings } = {}) {
-  const dir = mkdtempSync(path.join(tmpdir(), 'claude-light-app-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'foquito-app-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const repoDir = path.join(dir, 'repo');
   const paths = hookPaths({ platform: 'darwin', arch: 'arm64', packaged: false, repoDir, dataDir: path.join(dir, 'datos') });
@@ -35,12 +35,12 @@ function setup(t, { settings } = {}) {
 test('hookPaths: de los recursos si está empaquetada, de dist/hook si no; .exe en Windows', () => {
   const base = { arch: 'x64', resourcesPath: 'recursos', repoDir: 'repo', dataDir: 'datos' };
   assert.deepEqual(hookPaths({ ...base, platform: 'win32', packaged: true }), {
-    source: path.join('recursos', 'hook', 'claude-light-hook.exe'),
-    exe: path.join('datos', 'bin', 'claude-light-hook.exe'),
+    source: path.join('recursos', 'hook', 'foquito-hook.exe'),
+    exe: path.join('datos', 'bin', 'foquito-hook.exe'),
   });
   assert.equal(
     hookPaths({ ...base, platform: 'darwin', packaged: false }).source,
-    path.join('repo', 'dist', 'hook', 'darwin-x64', 'claude-light-hook'),
+    path.join('repo', 'dist', 'hook', 'darwin-x64', 'foquito-hook'),
   );
 });
 
@@ -106,7 +106,7 @@ test('un settings.json roto: conectar y desconectar dan error y no tocan nada', 
 });
 
 test('hooksStatus: otra instalación, hooks que faltan, otro puerto y ejecutable borrado', (t) => {
-  const h = setup(t, { settings: addHooks({}, { script: '/Users/ana/claude-light/installer/claude-light-hook.mjs' }).settings });
+  const h = setup(t, { settings: addHooks({}, { script: '/Users/ana/foquito/installer/foquito-hook.mjs' }).settings });
   assert.equal(hooksStatus(h), 'other');
   connectHooks(h);
   assert.equal(hooksStatus(h), 'connected');
@@ -145,7 +145,7 @@ test('syncHooks: no repone un hook que sacaron a mano ni toca los de otra instal
   assert.equal(syncHooks({ ...h, port: 7796 }).updated, false);
   assert.deepEqual(h.read(), settings);
 
-  const other = addHooks({}, { exe: '/Users/ana/otra/claude-light-hook' }).settings;
+  const other = addHooks({}, { exe: '/Users/ana/otra/foquito-hook' }).settings;
   writeFileSync(h.settingsFile, JSON.stringify(other));
   assert.equal(syncHooks(h), null);
   assert.deepEqual(h.read(), other);
@@ -213,7 +213,7 @@ test('lacksInterrupt: sin conectar, a medias, de otra instalación o ilegible, n
   delete settings.hooks.Stop;
   writeFileSync(h.settingsFile, JSON.stringify(settings));
   check('partial');
-  writeFileSync(h.settingsFile, JSON.stringify(addHooks({}, { exe: '/Users/ana/otra/claude-light-hook' }).settings));
+  writeFileSync(h.settingsFile, JSON.stringify(addHooks({}, { exe: '/Users/ana/otra/foquito-hook' }).settings));
   check('other');
   writeFileSync(h.settingsFile, '{ roto');
   check('unreadable');
@@ -276,7 +276,7 @@ test('syncHooks conserva lo que otro programa escribió mientras copiaba el ejec
 
 test('syncHooks: si mientras copiaba sacaron los hooks o pasaron a otra instalación, no los repone', (t) => {
   const h = setup(t);
-  const others = [FOREIGN, addHooks({}, { exe: '/Users/ana/otra/claude-light-hook' }).settings];
+  const others = [FOREIGN, addHooks({}, { exe: '/Users/ana/otra/foquito-hook' }).settings];
   for (const [i, theirs] of others.entries()) {
     writeFileSync(h.settingsFile, '{}');
     connectHooks(h);

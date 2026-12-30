@@ -1,7 +1,7 @@
 // «Abrir al iniciar sesión».
 
 // packaging/installer.nsh borra esta entrada del registro al desinstalar: es el mismo nombre.
-export const LOGIN_ITEM_NAME = 'Claude Light';
+export const LOGIN_ITEM_NAME = 'Foquito';
 
 /** Opciones de `app.setLoginItemSettings` y `app.getLoginItemSettings`. */
 export function loginItemOptions({ platform, env, execPath }) {

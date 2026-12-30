@@ -45,7 +45,7 @@ function fakeSystem({ files = [], failCommands = [], processes = [], launchersRu
         return 0;
       case '/End':
         if (!tasks.has(name)) return 1;
-        for (const [pid, p] of procs) if (p.CommandLine?.includes(`\\autostart\\${name.replace('claude-light-', '')}.vbs`)) procs.delete(pid);
+        for (const [pid, p] of procs) if (p.CommandLine?.includes(`\\autostart\\${name.replace('foquito-', '')}.vbs`)) procs.delete(pid);
         return 0;
       case '/Query':
       case '/Run':
@@ -109,11 +109,11 @@ function fakeSystem({ files = [], failCommands = [], processes = [], launchersRu
   return { fs, dirs, loaded, tasks, procs, calls, out, effects, io };
 }
 
-const MAC = { platform: 'darwin', home: '/Users/ana', uid: 501, repoDir: '/Users/ana/mis proyectos/claude-light', nodePath: '/usr/local/bin/node', env: {} };
+const MAC = { platform: 'darwin', home: '/Users/ana', uid: 501, repoDir: '/Users/ana/mis proyectos/foquito', nodePath: '/usr/local/bin/node', env: {} };
 const WIN = {
   platform: 'win32',
   home: 'C:\\Users\\Ana Pérez',
-  repoDir: 'C:\\Users\\Ana Pérez\\mis proyectos\\claude-light',
+  repoDir: 'C:\\Users\\Ana Pérez\\mis proyectos\\foquito',
   nodePath: 'C:\\Program Files\\nodejs\\node.exe',
   env: { USERNAME: 'ana', USERDOMAIN: 'PC-ANA', LOCALAPPDATA: 'C:\\Users\\Ana Pérez\\AppData\\Local', APPDATA: 'C:\\Users\\Ana Pérez\\AppData\\Roaming' },
 };
@@ -121,7 +121,7 @@ const deps = (base, sys) => ({ ...base, effects: sys.effects, ...sys.io });
 
 const plist = (c) => `/Users/ana/Library/LaunchAgents/${LABELS[c]}.plist`;
 const STARTUP = 'C:\\Users\\Ana Pérez\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Startup';
-const OWN = 'C:\\Users\\Ana Pérez\\AppData\\Local\\claude-light\\autostart';
+const OWN = 'C:\\Users\\Ana Pérez\\AppData\\Local\\foquito\\autostart';
 
 const snapshot = (sys) => ({
   files: Object.fromEntries([...sys.fs].map(([k, v]) => [k, v.content]).sort()),
@@ -135,7 +135,7 @@ test('macOS: instala el daemon, es idempotente y desinstalar deja todo como esta
   assert.ok(sys.fs.has(plist('daemon')));
   assert.ok(!sys.fs.has(plist('widget')));
   assert.deepEqual([...sys.loaded], [LABELS.daemon]);
-  assert.ok(sys.dirs.has('/Users/ana/mis proyectos/claude-light/logs'));
+  assert.ok(sys.dirs.has('/Users/ana/mis proyectos/foquito/logs'));
   const content = sys.fs.get(plist('daemon')).content;
   assert.match(content, /<string>\/usr\/local\/bin\/node<\/string>/);
   assert.equal(sys.fs.get(plist('daemon')).mode, 0o644);
@@ -241,7 +241,7 @@ test('macOS: si bootstrap falla usa launchctl load; si los dos fallan, código 1
 
   const broken = fakeSystem({ failCommands: [(cmd, args) => ['bootstrap', 'load'].includes(args[0])] });
   assert.equal(run('install', [], deps(MAC, broken)), 1);
-  assert.match(broken.out.at(-1), /^ERR claude-light: falló «launchctl load -w/);
+  assert.match(broken.out.at(-1), /^ERR foquito: falló «launchctl load -w/);
 });
 
 test('Windows (tarea): lanzador y XML en UTF-16, schtasks con /XML, idempotente y reversible', () => {
@@ -277,17 +277,17 @@ test('Windows: cambiar a --method startup quita la tarea y deja el lanzador en I
 
   assert.equal(run('install', ['--widget', 'electron', '--method', 'startup'], deps(WIN, sys)), 0);
   assert.equal(sys.tasks.size, 0);
-  assert.ok(sys.fs.has(`${STARTUP}\\claude-light-daemon.vbs`));
-  assert.ok(sys.fs.has(`${STARTUP}\\claude-light-widget.vbs`));
+  assert.ok(sys.fs.has(`${STARTUP}\\foquito-daemon.vbs`));
+  assert.ok(sys.fs.has(`${STARTUP}\\foquito-widget.vbs`));
   assert.ok(![...sys.fs.keys()].some((f) => f.startsWith(OWN)));
   assert.deepEqual(
     sys.calls.filter((c) => c[0] === 'spawn').map((c) => c.at(-1)),
-    [`${STARTUP}\\claude-light-daemon.vbs`, `${STARTUP}\\claude-light-widget.vbs`],
+    [`${STARTUP}\\foquito-daemon.vbs`, `${STARTUP}\\foquito-widget.vbs`],
   );
 
   assert.equal(run('install', ['--method', 'task'], deps(WIN, sys)), 0);
-  assert.ok(!sys.fs.has(`${STARTUP}\\claude-light-daemon.vbs`));
-  assert.ok(!sys.fs.has(`${STARTUP}\\claude-light-widget.vbs`));
+  assert.ok(!sys.fs.has(`${STARTUP}\\foquito-daemon.vbs`));
+  assert.ok(!sys.fs.has(`${STARTUP}\\foquito-widget.vbs`));
   assert.deepEqual([...sys.tasks.keys()], [TASK_NAMES.daemon]);
 
   assert.equal(run('uninstall', [], deps(WIN, sys)), 0);
@@ -319,7 +319,7 @@ test('--dry-run no escribe ni ejecuta nada (macOS y Windows, instalar y desinsta
   }
   const sys = fakeSystem();
   run('install', ['--dry-run'], deps(MAC, sys));
-  assert.ok(sys.out.some((l) => /│ +<string>local\.claude-light\.daemon<\/string>/.test(l)), 'muestra el contenido');
+  assert.ok(sys.out.some((l) => /│ +<string>local\.foquito\.daemon<\/string>/.test(l)), 'muestra el contenido');
 });
 
 test('--platform muestra la vista previa del otro sistema solo con --dry-run', () => {
@@ -352,7 +352,7 @@ test('sistema no soportado → código 1', () => {
 // Con los efectos reales sobre un home y un repo temporales (los comandos siguen simulados).
 const host = process.platform;
 test('efectos reales en un home temporal: escribe, es idempotente y borra solo lo propio', { skip: ['darwin', 'win32'].includes(host) ? false : 'solo macOS y Windows' }, () => {
-  const root = mkdtempSync(path.join(tmpdir(), 'claude-light-autostart-'));
+  const root = mkdtempSync(path.join(tmpdir(), 'foquito-autostart-'));
   try {
     const home = path.join(root, 'home con espacios');
     const repoDir = path.join(root, 'repo & <luz>'.replace(host === 'win32' ? /[<>]/g : /$^/, ''));
@@ -368,13 +368,13 @@ test('efectos reales en un home temporal: escribe, es idempotente y borra solo l
     };
 
     // Un archivo ajeno en la misma carpeta no se toca.
-    const foreign = host === 'darwin' ? path.join(home, 'Library', 'LaunchAgents', 'otra.app.plist') : path.join(env.LOCALAPPDATA, 'claude-light', 'notas.txt');
+    const foreign = host === 'darwin' ? path.join(home, 'Library', 'LaunchAgents', 'otra.app.plist') : path.join(env.LOCALAPPDATA, 'foquito', 'notas.txt');
     mkdirSync(path.dirname(foreign), { recursive: true });
     writeFileSync(foreign, 'ajeno');
 
     assert.equal(run('install', [], base), 0, sim.out.join('\n'));
     assert.ok(existsSync(path.join(repoDir, 'logs')));
-    const own = host === 'darwin' ? path.join(home, 'Library', 'LaunchAgents', `${LABELS.daemon}.plist`) : path.join(env.LOCALAPPDATA, 'claude-light', 'autostart', 'daemon-task.xml');
+    const own = host === 'darwin' ? path.join(home, 'Library', 'LaunchAgents', `${LABELS.daemon}.plist`) : path.join(env.LOCALAPPDATA, 'foquito', 'autostart', 'daemon-task.xml');
     const bytes = readFileSync(own);
     if (host === 'win32') assert.deepEqual([...bytes.subarray(0, 2)], [0xff, 0xfe]);
     else assert.match(bytes.toString('utf8'), /&amp; &lt;luz&gt;/);
@@ -400,7 +400,7 @@ const RUNNING = [
   { ProcessId: 4120, Name: 'node.exe', CommandLine: `"${NODE}" "${W}\\daemon\\index.js" --log-file "${W}\\logs\\daemon.log"` },
   { ProcessId: 5012, Name: 'electron.exe', CommandLine: `"${ELECTRON}" "${W}\\widget-electron"` },
   { ProcessId: 5013, Name: 'electron.exe', CommandLine: `"${ELECTRON}" --type=gpu-process` },
-  { ProcessId: 6000, Name: 'node.exe', CommandLine: `"${NODE}" "C:\\Users\\Ana Pérez\\mis proyectos\\claude-light-otro\\daemon\\index.js"` },
+  { ProcessId: 6000, Name: 'node.exe', CommandLine: `"${NODE}" "C:\\Users\\Ana Pérez\\mis proyectos\\foquito-otro\\daemon\\index.js"` },
   { ProcessId: 6001, Name: 'node.exe', CommandLine: `"${NODE}" "${W}\\installer\\uninstall-autostart.js"` },
   { ProcessId: 6002, Name: 'node.exe', CommandLine: 'node C:\\Users\\Ana Pérez\\otra-app\\server.js' },
 ];
@@ -461,7 +461,7 @@ test('Windows: si PowerShell falla, avisa y la desinstalación sigue', () => {
   assert.equal(sys.procs.size, RUNNING.length);
   const out = sys.out.join('\n');
   assert.match(out, /aviso +no se pudo ver si el lanzador o el daemon siguen abiertos \(error simulado/);
-  assert.match(out, /Autoarranque de claude-light quitado/);
+  assert.match(out, /Autoarranque de Foquito quitado/);
   assert.match(sys.out.at(-1), /docs\/autostart\.md/);
 
   const broken = fakeSystem({ processes: RUNNING, failCommands: [(cmd, args) => cmd === 'powershell.exe' && args.at(-1).startsWith('Stop-Process')] });
@@ -504,7 +504,7 @@ test('--dry-run de desinstalar en Windows muestra el cierre antes de borrar los 
 // Windows (startup): instalar de nuevo no lanza un segundo lanzador
 
 const isSpawn = (c) => c[0] === 'spawn';
-const STARTUP_VBS = (c) => `${STARTUP}\\claude-light-${c}.vbs`;
+const STARTUP_VBS = (c) => `${STARTUP}\\foquito-${c}.vbs`;
 const wscriptProc = (ProcessId, vbs) => ({ ProcessId, Name: 'wscript.exe', CommandLine: `"C:\\WINDOWS\\System32\\WScript.exe" "${vbs}"` });
 
 test('Windows (startup): instalar dos veces seguidas no deja dos lanzadores', () => {
@@ -523,7 +523,7 @@ test('Windows (startup): instalar dos veces seguidas no deja dos lanzadores', ()
   const writes = sys.calls.filter((c) => c[0] === 'write').map((c) => c[1]);
   assert.deepEqual(writes, [STARTUP_VBS('daemon'), STARTUP_VBS('widget')], 'el .vbs nuevo se escribe igual');
   const out = sys.out.join('\n');
-  assert.match(out, /sin lanzar wscript\.exe .*claude-light-daemon\.vbs.*: el lanzador del daemon ya estaba corriendo \(wscript\.exe, PID 9000\); lo nuevo vale desde el próximo inicio de sesión/);
+  assert.match(out, /sin lanzar wscript\.exe .*foquito-daemon\.vbs.*: el lanzador del daemon ya estaba corriendo \(wscript\.exe, PID 9000\); lo nuevo vale desde el próximo inicio de sesión/);
   assert.match(out, /el lanzador del widget ya estaba corriendo \(wscript\.exe, PID 9001\)/);
   assert.match(out, /El lanzador del daemon y del widget ya estaba corriendo: no se lanzó otro .*Usá --restart para relanzarlo ahora\./);
   assert.doesNotMatch(out, /Se lanzó ahora/);
@@ -537,16 +537,16 @@ test('Windows (startup): solo deja de lanzar el componente cuyo lanzador ya corr
   const out = sys.out.join('\n');
   assert.match(out, /el lanzador del daemon ya estaba corriendo \(wscript\.exe, PID 700\)/);
   assert.match(out, /El lanzador del daemon ya estaba corriendo: no se lanzó otro/);
-  assert.match(out, /lanzado +wscript\.exe .*claude-light-widget\.vbs/);
+  assert.match(out, /lanzado +wscript\.exe .*foquito-widget\.vbs/);
 });
 
 test('Windows (startup): otros wscript corriendo no frenan el lanzamiento', () => {
   const others = [
     wscriptProc(801, STARTUP_VBS('daemon').replace('Ana Pérez', 'otra')),
-    wscriptProc(802, `${STARTUP}\\claude-light-daemon.vbs.bak`),
+    wscriptProc(802, `${STARTUP}\\foquito-daemon.vbs.bak`),
     wscriptProc(803, `${STARTUP}\\Hermes_Gateway.vbs`),
     { ProcessId: 804, Name: 'notepad.exe', CommandLine: `notepad.exe "${STARTUP_VBS('daemon')}"` },
-    wscriptProc(805, `C:\\Users\\Ana Pérez\\AppData\\Local\\claude-light\\autostart\\daemon.vbs`),
+    wscriptProc(805, `C:\\Users\\Ana Pérez\\AppData\\Local\\foquito\\autostart\\daemon.vbs`),
   ];
   const sys = fakeSystem({ processes: [...RUNNING, ...others] });
   assert.equal(run('install', ['--method', 'startup'], deps(WIN, sys)), 0);
@@ -613,19 +613,19 @@ test('Windows (startup) --restart: cierra el wscript, después el node, y recié
     'cerrar 4120',
     'esperar',
     'listar',
-    'lanzar claude-light-daemon.vbs',
+    'lanzar foquito-daemon.vbs',
     'listar',
     `cerrar ${wLauncher}`,
     'cerrar 5012',
     'esperar',
     'listar',
-    'lanzar claude-light-widget.vbs',
+    'lanzar foquito-widget.vbs',
   ]);
   assert.ok(!sys.procs.has(4120) && !sys.procs.has(5012));
   assert.equal([...sys.procs.values()].filter((p) => p.Name === 'wscript.exe').length, 2, 'un lanzador por componente, no dos');
   assert.ok(sys.procs.has(5013) && sys.procs.has(6000), 'no toca otros procesos');
   const out = sys.out.join('\n');
-  assert.match(out, new RegExp(`cerrado +lanzador del daemon \\(wscript\\.exe, PID ${dLauncher}\\)\\n +cerrado +daemon \\(node\\.exe, PID 4120\\)\\n +lanzado +wscript\\.exe //B //Nologo ".*claude-light-daemon\\.vbs"`));
+  assert.match(out, new RegExp(`cerrado +lanzador del daemon \\(wscript\\.exe, PID ${dLauncher}\\)\\n +cerrado +daemon \\(node\\.exe, PID 4120\\)\\n +lanzado +wscript\\.exe //B //Nologo ".*foquito-daemon\\.vbs"`));
   assert.match(out, new RegExp(`cerrado +lanzador del widget \\(wscript\\.exe, PID ${wLauncher}\\)\\n +cerrado +widget \\(electron\\.exe, PID 5012\\)`));
   assert.match(out, /Se lanzó ahora y arranca solo/);
   assert.match(out, /Con --restart: se cerró lo que corría \(arriba, «cerrado»\) y se lanzó lo nuevo\./);
@@ -635,13 +635,13 @@ test('Windows (startup) --restart: cierra el wscript, después el node, y recié
 test('Windows (startup) --restart sin lanzador corriendo: cierra el node si está y lanza; si no hay nada, solo lanza', () => {
   const sys = fakeSystem({ processes: RUNNING });
   assert.equal(run('install', ['--method', 'startup', '--restart'], deps(WIN, sys)), 0);
-  assert.deepEqual(timeline(sys), ['listar', 'cerrar 4120', 'esperar', 'listar', 'lanzar claude-light-daemon.vbs']);
+  assert.deepEqual(timeline(sys), ['listar', 'cerrar 4120', 'esperar', 'listar', 'lanzar foquito-daemon.vbs']);
   assert.match(sys.out.join('\n'), /cerrado +daemon \(node\.exe, PID 4120\)/);
   assert.ok(sys.procs.has(5012), 'el widget no se pidió: no se toca');
 
   const empty = fakeSystem({ processes: [RUNNING[3]] });
   assert.equal(run('install', ['--method', 'startup', '--restart'], deps(WIN, empty)), 0);
-  assert.deepEqual(timeline(empty), ['listar', 'listar', 'lanzar claude-light-daemon.vbs']);
+  assert.deepEqual(timeline(empty), ['listar', 'listar', 'lanzar foquito-daemon.vbs']);
   const out = empty.out.join('\n');
   assert.match(out, /cerrar +no queda corriendo el daemon de este repo ni su lanzador/);
   assert.match(out, /Con --restart: no había nada de este repo corriendo; se lanzó lo nuevo\./);
@@ -735,7 +735,7 @@ test('Windows (tarea) --restart: /End de la tarea, cierra el node y /Run', () =>
   assert.equal(run('install', ['--restart'], deps(WIN, sys)), 0);
   assert.deepEqual(timeline(sys), [`/Create ${TASK_NAMES.daemon}`, 'listar', `/End ${TASK_NAMES.daemon}`, 'listar', 'cerrar 4120', 'esperar', 'listar', `/Run ${TASK_NAMES.daemon}`]);
   const out = sys.out.join('\n');
-  assert.match(out, /ok +schtasks \/End \/TN claude-light-daemon\n +cerrado +daemon \(node\.exe, PID 4120\)\n +ok +schtasks \/Run \/TN claude-light-daemon/);
+  assert.match(out, /ok +schtasks \/End \/TN foquito-daemon\n +cerrado +daemon \(node\.exe, PID 4120\)\n +ok +schtasks \/Run \/TN foquito-daemon/);
   assert.match(out, /Con --restart: se cerró lo que corría/);
 });
 
@@ -748,7 +748,7 @@ test('Windows: de tarea a startup quita y cierra lo de la tarea antes de lanzar 
     const t = timeline(sys);
     const prefix = [`/End ${TASK_NAMES.daemon}`, 'listar', 'cerrar 4120', 'esperar', `/Delete ${TASK_NAMES.daemon}`];
     assert.deepEqual(t.slice(0, 5), prefix, restart.join(''));
-    assert.equal(t.at(-1), 'lanzar claude-light-daemon.vbs');
+    assert.equal(t.at(-1), 'lanzar foquito-daemon.vbs');
     const removeOld = sys.calls.findIndex((c) => c[0] === 'remove' && c[1] === `${OWN}\\daemon.vbs`);
     assert.ok(removeOld !== -1 && removeOld < sys.calls.findIndex(isSpawn), 'el .vbs de la tarea se borra antes de lanzar');
     assert.equal(sys.tasks.size, 0);
@@ -892,7 +892,7 @@ test('Windows (tarea): con la tarea ya corriendo no dice «Se lanzó ahora»', (
   assert.equal(run('install', [], deps(WIN, sys)), 0);
   assert.ok(!sys.calls.some(isRun));
   const out = sys.out.join('\n');
-  assert.match(out, /sin lanzar schtasks \/Run \/TN claude-light-daemon: el lanzador del daemon ya estaba corriendo \(wscript\.exe, PID 700\); lo nuevo vale desde el próximo inicio de sesión/);
+  assert.match(out, /sin lanzar schtasks \/Run \/TN foquito-daemon: el lanzador del daemon ya estaba corriendo \(wscript\.exe, PID 700\); lo nuevo vale desde el próximo inicio de sesión/);
   assert.match(out, /El lanzador del daemon ya estaba corriendo: no se lanzó otro .*Usá --restart para relanzarlo ahora\./);
   assert.doesNotMatch(out, /Se lanzó ahora/);
 });
@@ -1002,9 +1002,9 @@ test('Windows (tarea): si schtasks /Run falla, dice que no se pudo lanzar y que 
   const sys = fakeSystem({ failCommands: [failRun('daemon')] });
   assert.equal(run('install', [], deps(WIN, sys)), 0);
   const out = sys.out.join('\n');
-  assert.match(out, /sin efecto schtasks \/Run \/TN claude-light-daemon \(error simulado \(1\)\)/);
+  assert.match(out, /sin efecto schtasks \/Run \/TN foquito-daemon \(error simulado \(1\)\)/);
   assert.match(out, /: daemon\. Arranca solo en cada inicio de sesión\./);
-  assert.match(out, /^No se pudo lanzar ahora el daemon \(arriba, «sin efecto»\): arranca en el próximo inicio de sesión\. Para reintentarlo sin cerrar sesión: schtasks \/Run \/TN claude-light-daemon$/m);
+  assert.match(out, /^No se pudo lanzar ahora el daemon \(arriba, «sin efecto»\): arranca en el próximo inicio de sesión\. Para reintentarlo sin cerrar sesión: schtasks \/Run \/TN foquito-daemon$/m);
   assert.doesNotMatch(out, /[Ss]e lanzó/);
 });
 
@@ -1132,7 +1132,7 @@ test('Windows: si el plan se corta después de un cierre, el aviso de los oculto
   const sys = fakeSystem({ files: [STARTUP_VBS('daemon')], processes: [hidden(4120, 'node.exe')], failCommands: [(cmd, args) => args[0] === '/Create'] });
   assert.equal(run('install', [], deps(WIN, sys)), 1);
   assert.equal(hiddenWarnings(sys).length, 1);
-  assert.match(sys.out.at(-1), /^ERR claude-light: falló/);
+  assert.match(sys.out.at(-1), /^ERR foquito: falló/);
 });
 
 // ---------------------------------------------------------------------------
@@ -1187,7 +1187,7 @@ test('Windows: una tarea del widget sin su .vbs también cuenta como instalada',
 // Windows: un lanzador vivo sin su .vbs
 
 test('Windows: desinstalar no cierra un lanzador vivo sin su .vbs: esa ruta es la misma para todas las copias del repo', () => {
-  const other = { ...WIN, repoDir: 'C:\\Users\\Ana Pérez\\otra copia\\claude-light' };
+  const other = { ...WIN, repoDir: 'C:\\Users\\Ana Pérez\\otra copia\\foquito' };
   const vbsPaths = (base) => {
     const sys = fakeSystem();
     for (const method of ['task', 'startup']) assert.equal(run('install', ['--method', method], deps(base, sys)), 0);
@@ -1208,7 +1208,7 @@ test('Windows: el lanzador que schtasks /End acaba de cortar no se avisa como oc
     const { run: run0, sleep: sleep0 } = sys.effects;
     sys.effects.run = (cmd, args) => {
       const r = run0(cmd, args);
-      if (args[0] === '/End' && args.at(-1) === 'claude-light-daemon') sys.procs.set(700, hidden(700, 'wscript.exe'));
+      if (args[0] === '/End' && args.at(-1) === 'foquito-daemon') sys.procs.set(700, hidden(700, 'wscript.exe'));
       return r;
     };
     sys.effects.sleep = (ms) => {

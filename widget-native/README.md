@@ -8,7 +8,7 @@ instalar Node ni Electron del lado del widget:
 | Sistema | Archivo                                  | Necesita |
 |---------|------------------------------------------|----------|
 | macOS   | [`mac/init.lua`](mac/init.lua)           | [Hammerspoon](https://www.hammerspoon.org) |
-| Windows | [`win/claude-light.ahk`](win/claude-light.ahk) | [AutoHotkey v2](https://www.autohotkey.com) |
+| Windows | [`win/foquito.ahk`](win/foquito.ahk) | [AutoHotkey v2](https://www.autohotkey.com) |
 
 Los dos consultan `GET /state` del daemon cada segundo (el daemon tiene que estar
 corriendo: `npm start`). Usan los mismos colores que el widget HTML, pulsan en
@@ -62,11 +62,11 @@ solos, pero en estos scripts hay que cambiarlos a mano.
    de `~/.hammerspoon` y cargalo con `require`:
 
    ```
-   ln -s "/ruta/al/repo/widget-native/mac/init.lua" ~/.hammerspoon/claude_light.lua
+   ln -s "/ruta/al/repo/widget-native/mac/init.lua" ~/.hammerspoon/foquito.lua
    ```
 
    ```lua
-   require("claude_light")
+   require("foquito")
    ```
 
 3. Recargá la configuración: menú de Hammerspoon → **Reload Config** (o
@@ -81,19 +81,19 @@ puede chocar con tus cambios. Mejor definí, **antes** del `dofile` o el
 `require`, una tabla con solo lo que quieras cambiar:
 
 ```lua
-claudeLightConfig = { project = "mi proyecto", corner = "top-left", size = 48 }
+foquitoConfig = { project = "mi proyecto", corner = "top-left", size = 48 }
 dofile(os.getenv("HOME") .. "/ruta/al/repo/widget-native/mac/init.lua")
 ```
 
 Después, Reload Config. Desde la consola de Hammerspoon también se puede:
 
 ```lua
-claudeLight.status()                       -- estado, conexión, seq y URL que consulta
-claudeLight.stop()                         -- quita la luz
-claudeLight.start({ project = "otro" })    -- la vuelve a mostrar, con cambios
+foquito.status()                       -- estado, conexión, seq y URL que consulta
+foquito.stop()                         -- quita la luz
+foquito.start({ project = "otro" })    -- la vuelve a mostrar, con cambios
 ```
 
-El módulo queda guardado en la global `claudeLight`. Hace falta: sin una
+El módulo queda guardado en la global `foquito`. Hace falta: sin una
 referencia viva, Hammerspoon libera el lienzo y los timers y la luz desaparece
 sola al rato. No uses ese nombre para otra cosa en tu `init.lua`.
 
@@ -101,7 +101,7 @@ sola al rato. No uses ese nombre para otra cosa en tu `init.lua`.
 
 Con el daemon apagado y el widget cargado:
 
-1. La luz se ve gris y atenuada (sin daemon). `claudeLight.status().online` es `false`.
+1. La luz se ve gris y atenuada (sin daemon). `foquito.status().online` es `false`.
 2. Levantá el daemon (`npm start`). En un segundo la luz pasa a gris tenue (`idle`).
 3. Recorré los estados con una sesión de prueba (si tenés sesiones reales
    abiertas, el estado global las incluye: el más urgente gana):
@@ -114,7 +114,7 @@ Con el daemon apagado y el widget cargado:
    ```
 
 4. Filtro por proyecto: cargá el widget con
-   `claudeLightConfig = { project = "mi proyecto" }` y recargá.
+   `foquitoConfig = { project = "mi proyecto" }` y recargá.
 
    ```
    curl 'http://127.0.0.1:7777/state/waiting?session_id=otra&cwd=/tmp/otro'   # la luz NO cambia
@@ -140,10 +140,10 @@ Con el daemon apagado y el widget cargado:
 
 ### Desinstalar
 
-Borrá la línea del `dofile` o el `require` (y `claudeLightConfig`, si la
+Borrá la línea del `dofile` o el `require` (y `foquitoConfig`, si la
 agregaste) de `~/.hammerspoon/init.lua` y recargá. Si hiciste el enlace,
-borralo: `rm ~/.hammerspoon/claude_light.lua`. Para sacar la luz solo por un
-rato: `claudeLight.stop()` en la consola.
+borralo: `rm ~/.hammerspoon/foquito.lua`. Para sacar la luz solo por un
+rato: `foquito.stop()` en la consola.
 
 ---
 
@@ -153,7 +153,7 @@ rato: `claudeLight.stop()` en la consola.
 
 1. Instalá AutoHotkey **v2** (no la v1) desde <https://www.autohotkey.com>, o con
    `winget install AutoHotkey.AutoHotkey`.
-2. Doble clic en `widget-native\win\claude-light.ahk`. La luz aparece abajo a la
+2. Doble clic en `widget-native\win\foquito.ahk`. La luz aparece abajo a la
    derecha de la pantalla principal y el ícono verde de AutoHotkey en la bandeja
    (puede quedar en los ocultos, debajo de la flechita). Al pasar el ratón por el
    ícono dice qué mira y en qué estado está; su menú tiene **Reload Script** y
@@ -224,7 +224,7 @@ lo creaste. AutoHotkey se desinstala desde Configuración → Aplicaciones.
 - Se configuran en el archivo, no desde un menú.
 - Consultan `/state` cada segundo en vez de escuchar `/events`: un cambio puede
   tardar hasta `pollIntervalMs` en verse.
-- En Mac no hay tooltip (la luz no recibe el ratón); `claudeLight.status()` da
+- En Mac no hay tooltip (la luz no recibe el ratón); `foquito.status()` da
   la misma información. En Windows está en el ícono de la bandeja.
 - En Windows el círculo es un recorte de la ventana: no tiene halo y el borde no
   tiene suavizado. Sobre fondos claros el borde del círculo se ve escalonado,

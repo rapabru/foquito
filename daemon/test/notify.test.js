@@ -44,8 +44,8 @@ function setup({ config = ON, platform = 'darwin', result } = {}) {
 const settle = () => new Promise((r) => setImmediate(r));
 
 test('texto del aviso: proyecto y estado en palabras', () => {
-  assert.deepEqual(messageFor('mi-proyecto', 'waiting'), { title: 'claude-light', body: 'mi-proyecto: necesita tu respuesta' });
-  assert.deepEqual(messageFor('mi-proyecto', 'done'), { title: 'claude-light', body: 'mi-proyecto: terminó' });
+  assert.deepEqual(messageFor('mi-proyecto', 'waiting'), { title: 'Foquito', body: 'mi-proyecto: necesita tu respuesta' });
+  assert.deepEqual(messageFor('mi-proyecto', 'done'), { title: 'Foquito', body: 'mi-proyecto: terminó' });
   assert.equal(messageFor(null, 'done').body, 'Una sesión terminó');
   assert.equal(messageFor('a\u0000b', 'done').body, 'ab: terminó');
   assert.ok(messageFor('x'.repeat(500), 'done').body.length < 150);
@@ -60,7 +60,7 @@ test('texto del aviso en inglés con lang "en"; un idioma desconocido usa el cas
 });
 
 test('macOS: osascript con el texto por argv y afplay con un sonido fijo', () => {
-  const cmds = commandsFor('darwin', { title: 'claude-light', body: 'p: terminó', state: 'done', banner: true, sound: true });
+  const cmds = commandsFor('darwin', { title: 'Foquito', body: 'p: terminó', state: 'done', banner: true, sound: true });
   assert.deepEqual(cmds, [
     {
       cmd: 'osascript',
@@ -71,7 +71,7 @@ test('macOS: osascript con el texto por argv y afplay con un sonido fijo', () =>
         'display notification (item 2 of argv) with title (item 1 of argv)',
         '-e',
         'end run',
-        'claude-light',
+        'Foquito',
         'p: terminó',
       ],
     },
@@ -83,35 +83,35 @@ test('macOS: osascript con el texto por argv y afplay con un sonido fijo', () =>
 });
 
 test('Windows: powershell.exe con un script fijo y el texto por variables de entorno', () => {
-  const [c, ...rest] = commandsFor('win32', { title: 'claude-light', body: 'p: necesita tu respuesta', state: 'waiting', banner: true, sound: true });
+  const [c, ...rest] = commandsFor('win32', { title: 'Foquito', body: 'p: necesita tu respuesta', state: 'waiting', banner: true, sound: true });
   assert.equal(rest.length, 0);
   assert.equal(c.cmd, 'powershell.exe');
   assert.deepEqual(c.args.slice(0, 3), ['-NoProfile', '-NonInteractive', '-Command']);
   assert.equal(c.args.length, 4);
   const script = c.args[3];
-  assert.match(script, /\$env:CLAUDE_LIGHT_BODY/);
+  assert.match(script, /\$env:FOQUITO_BODY/);
   assert.ok(!script.includes('"'), 'el script no lleva comillas dobles (se pasan mal por la línea de comandos)');
   assert.deepEqual(c.env, {
-    CLAUDE_LIGHT_TITLE: 'claude-light',
-    CLAUDE_LIGHT_BODY: 'p: necesita tu respuesta',
-    CLAUDE_LIGHT_BANNER: '1',
-    CLAUDE_LIGHT_SOUND: 'waiting',
+    FOQUITO_TITLE: 'Foquito',
+    FOQUITO_BODY: 'p: necesita tu respuesta',
+    FOQUITO_BANNER: '1',
+    FOQUITO_SOUND: 'waiting',
   });
   const quiet = commandsFor('win32', { title: 't', body: 'b', state: 'done', banner: true, sound: false })[0];
-  assert.equal(quiet.env.CLAUDE_LIGHT_SOUND, '');
+  assert.equal(quiet.env.FOQUITO_SOUND, '');
   assert.equal(quiet.args[3], script, 'el script no cambia con el texto ni las opciones');
   assert.deepEqual(commandsFor('win32', { title: 't', body: 'b', state: 'done', banner: false, sound: false }), []);
 });
 
 test('Linux: notify-send con el texto después de --', () => {
-  assert.deepEqual(commandsFor('linux', { title: 'claude-light', body: '-p: terminó', state: 'done', banner: true, sound: true }), [
+  assert.deepEqual(commandsFor('linux', { title: 'Foquito', body: '-p: terminó', state: 'done', banner: true, sound: true }), [
     {
       cmd: 'notify-send',
-      args: ['--app-name=claude-light', '--hint=string:sound-name:complete', '--', 'claude-light', '-p: terminó'],
+      args: ['--app-name=foquito', '--hint=string:sound-name:complete', '--', 'Foquito', '-p: terminó'],
     },
   ]);
   assert.deepEqual(commandsFor('linux', { title: 't', body: 'b', state: 'done', banner: true, sound: false })[0].args, [
-    '--app-name=claude-light',
+    '--app-name=foquito',
     '--',
     't',
     'b',
@@ -128,7 +128,7 @@ for (const platform of ['darwin', 'win32', 'linux']) {
     const body = `${HOSTILE}: necesita tu respuesta`;
     const { args, opts } = calls[0];
     if (platform === 'win32') {
-      assert.equal(opts.env.CLAUDE_LIGHT_BODY, body);
+      assert.equal(opts.env.FOQUITO_BODY, body);
       assert.ok(!args.some((a) => a.includes(HOSTILE)), 'el texto no aparece en los argumentos');
     } else {
       assert.equal(args.at(-1), body, 'último argumento, separado y sin tocar');
@@ -265,7 +265,7 @@ test('lanzador por defecto: sin shell, con error claro y cortando lo que se cuel
   await defaultRun(node, ['-e', 'process.exit(process.argv[1] === "$(x); `y`" ? 0 : 3)', '$(x); `y`']);
   await defaultRun(node, ['-e', 'process.exit(process.env.CL_T === "a\\nb" ? 0 : 3)'], { env: { CL_T: 'a\nb' } });
   await assert.rejects(defaultRun(node, ['-e', 'process.exit(3)']), /código 3/);
-  await assert.rejects(defaultRun('claude-light-no-existe-este-comando', []), /no está instalado/);
+  await assert.rejects(defaultRun('foquito-no-existe-este-comando', []), /no está instalado/);
   const t0 = Date.now();
   await assert.rejects(defaultRun(node, ['-e', 'setInterval(() => {}, 1000)'], { timeoutMs: 300 }), /tardó más de 300 ms/);
   assert.ok(Date.now() - t0 < 5000);

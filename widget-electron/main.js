@@ -258,7 +258,7 @@ if (!app.requestSingleInstanceLock()) {
       width: 320,
       height: 140,
       useContentSize: true,
-      title: 'Claude Light: elegir color',
+      title: 'Foquito: elegir color',
       resizable: false,
       minimizable: false,
       maximizable: false,
@@ -311,7 +311,7 @@ if (!app.requestSingleInstanceLock()) {
         width: 420,
         height: 230,
         useContentSize: true,
-        title: 'Claude Light',
+        title: 'Foquito',
         resizable: false,
         minimizable: false,
         maximizable: false,
@@ -390,7 +390,7 @@ if (!app.requestSingleInstanceLock()) {
       title: '¿Conectar con Claude Code?',
       text:
         'La luz muestra si tus sesiones están trabajando, te esperan o terminaron. Para eso hay que agregar ' +
-        'los hooks de Claude Light a la configuración de Claude Code (antes se guarda una copia). ' +
+        'los hooks de Foquito a la configuración de Claude Code (antes se guarda una copia). ' +
         'Las sesiones que ya estén abiertas pueden necesitar un reinicio. ' +
         'Podés conectar o desconectar cuando quieras desde el menú de la bandeja.',
       accept: 'Conectar',
@@ -403,7 +403,7 @@ if (!app.requestSingleInstanceLock()) {
 
   async function finishStarting() {
     backend = await starting;
-    if (backend.mode === 'external') logger.log(`el puerto ${config.port} ya lo tiene otro daemon de claude-light: uso ese`);
+    if (backend.mode === 'external') logger.log(`el puerto ${config.port} ya lo tiene otro daemon de Foquito: uso ese`);
     if (backend.mode === 'blocked') logger.error(`el puerto ${config.port} lo usa otro programa`);
     if (backend.mode === 'failed') logger.error(`no se pudo arrancar el daemon: ${backend.error}`);
     return backend.mode === 'own' || backend.mode === 'external';
