@@ -6,6 +6,10 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- New README design, in English and Spanish: the light shown in context, the five
+  states in one table, a download button and the secondary details folded.
+
 ## [0.6.0] - 2026-12-29
 
 ### Added
