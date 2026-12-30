@@ -6,6 +6,8 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-30
+
 ### Changed
 - The project is now called Foquito (formerly claude-light). The app, the
   `foquito` command, the `FOQUITO_*` environment variables, the data folder
@@ -314,7 +316,8 @@ All notable changes to this project are listed here. The format follows
   desktop, with a tray menu for corner, size, display and watched project, saved
   preferences and automatic reconnection.
 
-[Unreleased]: https://github.com/rapabru/foquito/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/rapabru/foquito/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/rapabru/foquito/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/rapabru/foquito/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/rapabru/foquito/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/rapabru/foquito/compare/v0.4.0...v0.5.0
