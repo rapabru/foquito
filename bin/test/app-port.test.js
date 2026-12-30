@@ -23,7 +23,7 @@ let daemon;
 let daemonPort;
 
 before(async () => {
-  tmp = mkdtempSync(path.join(tmpdir(), 'claude-light-app-'));
+  tmp = mkdtempSync(path.join(tmpdir(), 'foquito-app-'));
   daemon = createDaemon({ config: normalizeConfig({ port: 0 }), version: 'test' });
   daemonPort = await daemon.listen(0);
 });
@@ -60,14 +60,14 @@ async function fakeServer(t, handler) {
   return { port, hits };
 }
 
-const asDaemon = (_req, res) => res.end(JSON.stringify({ ok: true, name: 'claude-light', state: 'idle', sessions: [] }));
+const asDaemon = (_req, res) => res.end(JSON.stringify({ ok: true, name: 'foquito', state: 'idle', sessions: [] }));
 
 /** Una máquina de mentira; `appConfig` es el texto del config.json de la app, o null si no hay. */
 function machine(platform, appConfig) {
   const home = mkdtempSync(path.join(tmp, 'home-'));
   const appData = platform === 'win32' ? path.join(home, 'Datos', 'Roaming') : path.join(home, 'Library', 'Application Support');
   const env = platform === 'win32' ? { APPDATA: appData } : {};
-  const file = path.join(appData, 'claude-light', 'config.json');
+  const file = path.join(appData, 'foquito', 'config.json');
   if (appConfig !== null) {
     mkdirSync(path.dirname(file), { recursive: true });
     writeFileSync(file, appConfig);
@@ -134,8 +134,8 @@ for (const platform of ['darwin', 'win32']) {
 
     const ways = {
       '--port': [['status', '--port', String(closed)], {}],
-      CLAUDE_LIGHT_PORT: [['status'], { env: { ...m.env, CLAUDE_LIGHT_PORT: String(closed) } }],
-      CLAUDE_LIGHT_CONFIG: [['status'], { env: { ...m.env, CLAUDE_LIGHT_CONFIG: chosenFile } }],
+      FOQUITO_PORT: [['status'], { env: { ...m.env, FOQUITO_PORT: String(closed) } }],
+      FOQUITO_CONFIG: [['status'], { env: { ...m.env, FOQUITO_CONFIG: chosenFile } }],
       'port en el config.json del repo': [['status'], { configFile: repoConfig }],
     };
     for (const [way, [argv, extra]] of Object.entries(ways)) {
@@ -178,7 +178,7 @@ for (const platform of ['darwin', 'win32']) {
       html: (_req, res) => res.end('<html>hola</html>'),
       'otro JSON': (_req, res) => res.end('{"ok":true,"name":"otra-cosa"}'),
       'un 404': (_req, res) => res.writeHead(404).end('{}'),
-      'una redirección': (_req, res) => res.writeHead(302, { Location: '/otra' }).end('{"ok":true,"name":"claude-light"}'),
+      'una redirección': (_req, res) => res.writeHead(302, { Location: '/otra' }).end('{"ok":true,"name":"foquito"}'),
       'un 101': (req) => req.socket.end('HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: x\r\n\r\n'),
       'uno que nunca termina': (_req, res) => {
         const timer = setInterval(() => res.write(' '), 100);
@@ -200,7 +200,7 @@ for (const platform of ['darwin', 'win32']) {
 
 test('win32 sin APPDATA: usa AppData/Roaming de la carpeta personal', async () => {
   const m = machine('win32', null);
-  const dir = path.join(m.home, 'AppData', 'Roaming', 'claude-light');
+  const dir = path.join(m.home, 'AppData', 'Roaming', 'foquito');
   mkdirSync(dir, { recursive: true });
   writeFileSync(path.join(dir, 'config.json'), portConfig(daemonPort));
   const r = await cli(['status'], { ...m, env: {}, defaultPort: await closedPort() });
@@ -228,7 +228,7 @@ test('el puerto por defecto acepta la conexión pero no contesta, o contesta otr
   assert.equal(timedOut.code, EXIT.ERROR);
   assert.match(timedOut.err, /tiempo de espera agotado/);
   assert.equal(other.code, EXIT.ERROR);
-  assert.match(other.err, /no parece el daemon de claude-light/);
+  assert.match(other.err, /no parece el daemon de Foquito/);
   assert.deepEqual(app.hits, []);
 });
 
@@ -249,7 +249,7 @@ test('con el proxy de Node activado, la búsqueda no sale por el proxy', { skip:
   const proxy = await fakeServer(t, (_req, res) => res.end('{}'));
   const m = machine('darwin', portConfig(daemonPort));
   const options = JSON.stringify({ ...m, defaultPort: await closedPort() });
-  const own = Object.entries(process.env).filter(([k]) => !/^((http|https|all|no)_proxy|node_use_env_proxy|claude_light_.*)$/i.test(k));
+  const own = Object.entries(process.env).filter(([k]) => !/^((http|https|all|no)_proxy|node_use_env_proxy|foquito_.*)$/i.test(k));
   const env = { ...Object.fromEntries(own), NODE_NO_WARNINGS: '1', NODE_USE_ENV_PROXY: '1', HTTP_PROXY: `http://127.0.0.1:${proxy.port}` };
   const source = `import { run } from ${JSON.stringify(RUN_URL)};
     process.exitCode = await run(['status', '--json'], { ...${options}, error: () => {} });`;

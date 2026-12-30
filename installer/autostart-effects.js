@@ -13,7 +13,7 @@ export const realEffects = {
   /** Escribe con temporal y rename para no dejar un archivo a medias. */
   writeFile(p, content, { encoding = 'utf8', mode } = {}) {
     mkdirSync(path.dirname(p), { recursive: true });
-    const tmp = `${p}.claude-light-${process.pid}.tmp`;
+    const tmp = `${p}.foquito-${process.pid}.tmp`;
     try {
       writeFileSync(tmp, Buffer.from(content, encoding));
       if (mode !== undefined) chmodSync(tmp, mode);

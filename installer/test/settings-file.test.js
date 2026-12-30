@@ -10,7 +10,7 @@ import path from 'node:path';
 import { readSettings, backupSettings, writeSettings } from '../settings-file.js';
 
 test('readSettings acepta un settings.json guardado como UTF-8 con BOM', () => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'claude-light-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'foquito-'));
   try {
     const file = path.join(dir, 'settings.json');
     writeFileSync(file, '﻿{"model": "x"}');
@@ -24,7 +24,7 @@ test('readSettings acepta un settings.json guardado como UTF-8 con BOM', () => {
 
 // Carpeta temporal con `config` (donde Claude Code busca el archivo) y `dotfiles` aparte.
 function sandbox(t) {
-  const dir = mkdtempSync(path.join(tmpdir(), 'claude-light-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'foquito-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const config = path.join(dir, 'config');
   const dotfiles = path.join(dir, 'dotfiles');
@@ -123,7 +123,7 @@ test('writeSettings crea el archivo y sus carpetas si no existen', (t) => {
 
 const NO_MODES = process.platform === 'win32' && 'Windows no tiene permisos POSIX';
 const modeOf = (file) => (statSync(file).mode & 0o777).toString(8);
-const tmpOf = (file) => `${file}.claude-light-${process.pid}.tmp`;
+const tmpOf = (file) => `${file}.foquito-${process.pid}.tmp`;
 
 function setUmask(t, mask) {
   const previous = process.umask(mask);

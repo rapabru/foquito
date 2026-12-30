@@ -12,7 +12,7 @@ import { createDaemon } from '../../daemon/server.js';
 import { normalizeConfig, readVersion } from '../../daemon/config.js';
 import { run, runTest, TEST_SESSION_ID, EXIT } from '../lib/run.js';
 
-const BIN = fileURLToPath(new URL('../claude-light.js', import.meta.url));
+const BIN = fileURLToPath(new URL('../foquito.js', import.meta.url));
 
 let daemon;
 let port;
@@ -123,7 +123,7 @@ test('clear --session-id quita esa sesión; --all quita todas', async () => {
 });
 
 test('PowerShell pierde el `--`: --json se recupera y una opción con valor perdida sale con 2', async () => {
-  const npm = { npm_lifecycle_event: 'cli', npm_lifecycle_script: 'node bin/claude-light.js' };
+  const npm = { npm_lifecycle_event: 'cli', npm_lifecycle_script: 'node bin/foquito.js' };
   const r = await cli(['status', '--port', String(port)], { env: { ...npm, npm_config_json: 'true' } });
   assert.equal(r.code, EXIT.OK, r.errText());
   assert.deepEqual(JSON.parse(r.text()), daemon.store.snapshot());
@@ -208,27 +208,27 @@ test('algo que no es el daemon en ese puerto: código 1', async () => {
   try {
     const r = await cli(['status', '--port', String(srv.address().port)]);
     assert.equal(r.code, EXIT.ERROR);
-    assert.match(r.errText(), /no parece el daemon de claude-light/);
+    assert.match(r.errText(), /no parece el daemon de Foquito/);
   } finally {
     await new Promise((r) => srv.close(r));
   }
 });
 
-test('el puerto sale de CLAUDE_LIGHT_PORT o del config.json, como en el daemon', async (t) => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'claude-light-cli-'));
+test('el puerto sale de FOQUITO_PORT o del config.json, como en el daemon', async (t) => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'foquito-cli-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const good = path.join(dir, 'bueno.json');
   const wrong = path.join(dir, 'otro.json');
   writeFileSync(good, JSON.stringify({ port }));
   writeFileSync(wrong, JSON.stringify({ port: await closedPort() }));
 
-  const fromFile = await cli(['status'], { env: { CLAUDE_LIGHT_CONFIG: good } });
+  const fromFile = await cli(['status'], { env: { FOQUITO_CONFIG: good } });
   assert.equal(fromFile.code, EXIT.OK, fromFile.errText());
 
-  const fromEnv = await cli(['status'], { env: { CLAUDE_LIGHT_CONFIG: wrong, CLAUDE_LIGHT_PORT: String(port) } });
+  const fromEnv = await cli(['status'], { env: { FOQUITO_CONFIG: wrong, FOQUITO_PORT: String(port) } });
   assert.equal(fromEnv.code, EXIT.OK, fromEnv.errText());
 
-  const missing = await cli(['status'], { env: { CLAUDE_LIGHT_CONFIG: path.join(dir, 'no-existe.json') } });
+  const missing = await cli(['status'], { env: { FOQUITO_CONFIG: path.join(dir, 'no-existe.json') } });
   assert.equal(missing.code, EXIT.ERROR);
   assert.match(missing.errText(), /No se pudo leer/);
 });
@@ -236,12 +236,12 @@ test('el puerto sale de CLAUDE_LIGHT_PORT o del config.json, como en el daemon',
 test('--help y --version', async () => {
   const h = await cli(['--help']);
   assert.equal(h.code, EXIT.OK);
-  assert.match(h.text(), /^Uso: claude-light <comando>/);
+  assert.match(h.text(), /^Uso: foquito <comando>/);
   const v = await cli(['--version']);
-  assert.equal(v.text(), `claude-light ${readVersion()}`);
+  assert.equal(v.text(), `foquito ${readVersion()}`);
 });
 
-test('el ejecutable bin/claude-light.js funciona como proceso', async () => {
+test('el ejecutable bin/foquito.js funciona como proceso', async () => {
   daemon.store.setSessionState('s1', 'working', { cwd: 'mi-app' });
   const exec = (args) =>
     new Promise((resolve, reject) => {

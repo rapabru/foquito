@@ -1,4 +1,4 @@
-# PLAN: Claude Light
+# PLAN: Foquito
 
 Hoja de ruta por fases. Los cambios de cada versión están en
 [CHANGELOG.md](CHANGELOG.md).
@@ -58,13 +58,13 @@ Hoja de ruta por fases. Los cambios de cada versión están en
 - [x] Interfaz `init` / `setState` / `close`; gestor con timeout por llamada, reintentos con backoff, coalescencia, aislamiento de fallos, log sin repetir y cierre ordenado
 - [x] WLED (Breathe en `working`), OpenRGB (SDK por TCP, protocolo hasta v4, reconexión), Home Assistant (webhook)
 - [x] Plantillas sin activar: Hue, Govee (LAN UDP), Luxafor (`daemon/adapters/templates/`)
-- [x] `--dry-run` global y `dryRun` por adaptador; colores globales con override por adaptador; `--config` / `CLAUDE_LIGHT_CONFIG`
+- [x] `--dry-run` global y `dryRun` por adaptador; colores globales con override por adaptador; `--config` / `FOQUITO_CONFIG`
 - [x] Validación: un adaptador mal configurado se avisa y se saltea
 - [x] Tests con servidores falsos y prueba de punta a punta (123 en total); doc en `docs/hardware.md`
 - [ ] Probar con el hardware real (lista en `docs/hardware.md`)
 
 ## Fase 6: Autoarranque
-- [x] launchd (Mac): agentes `local.claude-light.daemon` y `.widget`, reinicio solo si falla, con `ThrottleInterval`
+- [x] launchd (Mac): agentes `local.foquito.daemon` y `.widget`, reinicio solo si falla, con `ThrottleInterval`
 - [x] Tarea programada (XML con disparador del usuario actual, sin admin) o lanzador en la carpeta Inicio (Windows), sin consola
 - [x] `install-autostart` / `uninstall-autostart` con `--widget`, `--method`, `--dry-run`; idempotentes (`docs/autostart.md`)
 - [x] Tests con `node:test` (105 en total; plist validado con `plutil -lint`)
@@ -78,21 +78,21 @@ Hoja de ruta por fases. Los cambios de cada versión están en
 
 ## Fase 7: Pulido y documentación
 - [x] Sonido o notificación nativa opcional
-- [x] CLI `claude-light` (`status`, `set`, `test`)
+- [x] CLI `foquito` (`status`, `set`, `test`)
 - [x] Logs rotativos y manejo de errores
 - [x] README en inglés y en español, con imágenes (v0.2.0)
 - [x] Guía de problemas frecuentes ampliada y documentación en inglés
 
 ## Fase 8: Ejecutables
 - [x] Daemon embebible: `startDaemon` en `daemon/run.js` y `loadConfig({ dataDir })`; `node daemon/index.js` se comporta igual
-- [x] Hook como ejecutable en Go (`hook/`), solo biblioteca estándar, con una prueba de paridad contra `claude-light-hook.mjs`
+- [x] Hook como ejecutable en Go (`hook/`), solo biblioteca estándar, con una prueba de paridad contra `foquito-hook.mjs`
 - [x] App empaquetada, un solo proceso con el daemon adentro: conectar y desconectar desde la bandeja, primer arranque, «Abrir al iniciar sesión»
 - [x] `packaging/` con electron-builder: dmg y zip (arm64 y x64) en macOS, instalador NSIS y portable (x64) en Windows, sin certificado
 - [x] Probada en macOS arm64 la app empaquetada: `/health`, conectar, eventos por el ejecutable, puerto ocupado y cierre
 - [x] Workflow Release con los ejecutables: corrió con la etiqueta v0.5.0
 - [x] Prueba en Windows 11 (2026-12-22): `dist:win`, instalador, portable, puerto ocupado, desinstalar y Defender, sin fallas de la app
 - [x] Una sesión real en Windows con la app conectada (2026-12-23): anda bien y no se abre una ventana de consola por evento
-- [x] El hook confirma con `/health` que escucha claude-light antes de mandar un evento
+- [x] El hook confirma con `/health` que escucha Foquito antes de mandar un evento
 - [x] Un `settings.json` que es un enlace simbólico se conserva
 - [x] El daemon apaga la luz al cancelar un pedido (evento `Interrupt`), probado con una sesión real
 - [x] El hook `Interrupt` se instala solo si se detecta Claude Code 2.1.335 o más nuevo; la app lo suma a quien ya estaba conectado

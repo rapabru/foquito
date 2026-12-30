@@ -3,7 +3,7 @@
 # Contrato HTTP del daemon (aprobado 2026-11-29)
 
 - Escucha **solo** en `127.0.0.1`, puerto `7777` por defecto (`port` en `config.json`
-  o variable de entorno `CLAUDE_LIGHT_PORT`).
+  o variable de entorno `FOQUITO_PORT`).
 - Todas las respuestas JSON llevan `Content-Type: application/json; charset=utf-8`.
 - Sin autenticación: al escuchar solo en loopback, únicamente procesos locales llegan.
   Para frenar peticiones desde páginas web (CSRF a localhost), los `POST` exigen
@@ -121,11 +121,11 @@ mirando (un proyecto o todas las sesiones) y las sesiones activas.
 ### `GET /health`
 
 ```json
-{ "ok": true, "name": "claude-light", "version": "0.1.0", "pid": 1234, "uptimeSec": 3600 }
+{ "ok": true, "name": "foquito", "version": "0.1.0", "pid": 1234, "uptimeSec": 3600 }
 ```
 
 El hook de eventos lo pide antes de cada `POST /hook` y solo manda el evento si
-la respuesta tiene estado `200`, `name: "claude-light"` y `Content-Length` (hasta
+la respuesta tiene estado `200`, `name: "foquito"` y `Content-Length` (hasta
 16 KB). Cambiar cualquiera de esas tres cosas deja sin eventos a los hooks ya
 instalados.
 

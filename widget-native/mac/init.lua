@@ -1,4 +1,4 @@
--- claude-light: widget nativo para Hammerspoon (macOS), Opción B.
+-- Foquito: widget nativo para Hammerspoon (macOS), Opción B.
 --
 -- Dibuja un círculo luminoso en una esquina de la pantalla principal con el
 -- estado de las sesiones de Claude Code, igual que el widget HTML del daemon
@@ -12,17 +12,17 @@
 --
 -- Cómo cargarlo, sin pisar tu ~/.hammerspoon/init.lua (ver widget-native/README.md):
 --   dofile("/ruta/al/repo/widget-native/mac/init.lua")
--- o, enlazado o copiado como ~/.hammerspoon/claude_light.lua:
---   require("claude_light")
+-- o, enlazado o copiado como ~/.hammerspoon/foquito.lua:
+--   require("foquito")
 --
 -- Para cambiar la configuración sin editar este archivo, definí antes de
 -- cargarlo una tabla global con solo las claves que quieras cambiar:
---   claudeLightConfig = { project = "mi-proyecto", corner = "top-left" }
+--   foquitoConfig = { project = "mi-proyecto", corner = "top-left" }
 --
 -- Desde la consola de Hammerspoon:
---   claudeLight.status()              estado actual (tabla)
---   claudeLight.stop()                quita la luz y frena los timers
---   claudeLight.start({ size = 48 })  la vuelve a mostrar, con cambios opcionales
+--   foquito.status()              estado actual (tabla)
+--   foquito.stop()                quita la luz y frena los timers
+--   foquito.start({ size = 48 })  la vuelve a mostrar, con cambios opcionales
 --
 -- El código es compatible con Lua 5.1 a 5.4 (Hammerspoon usa 5.4).
 
@@ -149,8 +149,8 @@ end
 -- Si el archivo ya se había cargado (por ejemplo, al recargar la config de
 -- Hammerspoon o al hacer dofile dos veces), se apaga la instancia anterior para
 -- no dejar dos luces ni timers huérfanos.
-if type(claudeLight) == "table" and type(claudeLight.stop) == "function" then
-  pcall(claudeLight.stop)
+if type(foquito) == "table" and type(foquito.stop) == "function" then
+  pcall(foquito.stop)
 end
 
 -- Estado de la instancia en marcha.
@@ -294,7 +294,7 @@ end
 --- Muestra la luz. `overrides`: claves de CONFIG a cambiar (opcional).
 function M.start(overrides)
   M.stop()
-  cfg = M.mergeConfig(M.mergeConfig(CONFIG, claudeLightConfig), overrides)
+  cfg = M.mergeConfig(M.mergeConfig(CONFIG, foquitoConfig), overrides)
   url = M.stateUrl(cfg)
   current, online, lastSeq, pendingSince = "idle", false, nil, nil
 
@@ -353,7 +353,7 @@ end
 -- Referencia global: Hammerspoon libera los objetos sin referencias vivas, y
 -- con ellos el lienzo y los timers (la luz desaparecería sola al rato). Guardar
 -- el módulo en una global los mantiene vivos y deja usarlo desde la consola.
-claudeLight = M
+foquito = M
 
 M.start()
 return M

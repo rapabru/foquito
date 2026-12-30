@@ -1,4 +1,4 @@
-; claude-light: widget nativo para AutoHotkey v2 (Windows), Opción B.
+; Foquito: widget nativo para AutoHotkey v2 (Windows), Opción B.
 ;
 ; Dibuja un círculo de color en una esquina de la pantalla principal con el
 ; estado de las sesiones de Claude Code, con el mismo lenguaje visual que el
@@ -91,7 +91,7 @@ url := StateUrl()
 ; Alt+Tab. +AlwaysOnTop: siempre encima. +E0x20 (WS_EX_TRANSPARENT): los clics
 ; la atraviesan; funciona junto con WS_EX_LAYERED, que agrega WinSetTransparent
 ; más abajo. -DPIScale: posiciones y tamaños en px reales.
-light := Gui("+AlwaysOnTop -Caption +ToolWindow -DPIScale +E0x20", "claude-light")
+light := Gui("+AlwaysOnTop -Caption +ToolWindow -DPIScale +E0x20", "Foquito")
 light.MarginX := 0
 light.MarginY := 0
 light.BackColor := ColorOf("idle")
@@ -100,7 +100,7 @@ Place(true)
 WinSetExStyle("+0x80020", light)
 Render()
 
-A_IconTip := "claude-light: conectando…"
+A_IconTip := "Foquito: conectando…"
 OnMessage(0x7E, OnDisplayChange)    ; WM_DISPLAYCHANGE: cambió la resolución o los monitores
 OnMessage(0x1A, OnDisplayChange)    ; WM_SETTINGCHANGE: por ejemplo, se movió la barra de tareas
 SetTimer(Poll, Max(200, CONFIG.pollIntervalMs))
@@ -204,7 +204,7 @@ PulseFrame() {
 UpdateTip() {
     global tipReady
     tipReady := true
-    who := Trim(CONFIG.project) != "" ? "claude-light · " Trim(CONFIG.project) : "claude-light (todas las sesiones)"
+    who := Trim(CONFIG.project) != "" ? "Foquito · " Trim(CONFIG.project) : "Foquito (todas las sesiones)"
     A_IconTip := online ? who ": " LABELS[current] : who ": sin conexión con el daemon"
 }
 

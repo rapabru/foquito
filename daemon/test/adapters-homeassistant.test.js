@@ -7,7 +7,7 @@ import { DEFAULTS } from '../config.js';
 import { startFakeHttp, freePort, waitUntil } from '../../scripts/fake-hardware.js';
 
 const FAST = { baseMs: 20, maxMs: 80, factor: 2 };
-const ID = 'claude_light_test-1234';
+const ID = 'foquito_test-1234';
 
 function makeEntry(raw, { dryRun = false, log = () => {}, project = null, colors = DEFAULTS.colors } = {}) {
   const adapter = ha.create(ha.validate(raw), { name: 'ha', dryRun, log, invalidate() {} });

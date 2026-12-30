@@ -54,7 +54,7 @@ export async function startDaemon({
     await daemon.listen();
     if (onFatal) daemon.server.on('error', onFatal);
 
-    log(`claude-light escuchando en http://${HOST}:${daemon.port}`);
+    log(`Foquito escuchando en http://${HOST}:${daemon.port}`);
     if (configFile && configFile !== CONFIG_FILE) log(`configuración: ${configFile}`);
 
     // Adaptadores de hardware: uno mal configurado se avisa y se saltea.

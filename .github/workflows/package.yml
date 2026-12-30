@@ -17,12 +17,12 @@ jobs:
             name: mac
             script: dist:mac
             files: |
-              dist/claude-light-*-mac-*.dmg
-              dist/claude-light-*-mac-*.zip
+              dist/foquito-*-mac-*.dmg
+              dist/foquito-*-mac-*.zip
           - os: windows-latest
             name: win
             script: dist:win
-            files: dist/claude-light-*-win-*.exe
+            files: dist/foquito-*-win-*.exe
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -42,7 +42,7 @@ jobs:
         run: npm --prefix packaging run ${{ matrix.script }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: claude-light-${{ matrix.name }}
+          name: foquito-${{ matrix.name }}
           path: ${{ matrix.files }}
           if-no-files-found: error
           retention-days: 3

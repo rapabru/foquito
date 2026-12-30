@@ -13,9 +13,9 @@ end
 
 -- 1. Funciones puras, sin `hs`.
 hs = nil
-claudeLight = nil
+foquito = nil
 local M = dofile(WIDGET)
-check(type(M) == "table" and claudeLight == nil, "sin hs devuelve el módulo y no arranca")
+check(type(M) == "table" and foquito == nil, "sin hs devuelve el módulo y no arranca")
 check(M.stateUrl({ port = 7777, project = "" }) == "http://127.0.0.1:7777/state", "url sin proyecto")
 check(M.stateUrl({ port = 7777, project = "  mi proyecto " })
   == "http://127.0.0.1:7777/state?project=mi%20proyecto", "url con espacios")
@@ -85,20 +85,20 @@ hs = {
 local function lastRequest() return requests[#requests] end
 local function canvas() return canvases[#canvases] end
 
-claudeLightConfig = { project = "mi proyecto" }
+foquitoConfig = { project = "mi proyecto" }
 dofile(WIDGET)
-check(type(claudeLight) == "table", "deja la referencia global claudeLight")
+check(type(foquito) == "table", "deja la referencia global foquito")
 check(#requests == 1 and lastRequest().url == "http://127.0.0.1:7777/state?project=mi%20proyecto",
   "primera petición con ?project= codificado")
 check(canvas().shown and canvas().lvl == 1000 and canvas().clickAct == false, "lienzo visible, nivel alto, sin activar")
 check(canvas().beh == 1 + 16 + 64 + 256, "todos los escritorios y pantalla completa")
-check(canvas().a == 0.25 and not claudeLight.status().online, "arranca atenuado hasta que responde el daemon")
+check(canvas().a == 0.25 and not foquito.status().online, "arranca atenuado hasta que responde el daemon")
 
 local pollTimer, pulseTimer = timers[1], nil
 bodies.W = { state = "working", seq = 5, sessions = { { state = "waiting" } } }
 lastRequest().cb(200, "W", {})
 for _, t in ipairs(timers) do if t.interval > 0 and t.interval < 0.1 then pulseTimer = t end end
-check(claudeLight.status().state == "working" and pulseTimer and pulseTimer:running(), "working pulsa")
+check(foquito.status().state == "working" and pulseTimer and pulseTimer:running(), "working pulsa")
 check(math.abs(canvas().attrs.radius - 16 * 0.86) < 1e-6 and math.abs(canvas().a - 0.6) < 1e-6, "pulso al mínimo")
 clock = clock + 0.8
 pulseTimer.fn()
@@ -110,10 +110,10 @@ pollTimer.fn()
 check(#requests == n, "no manda otra petición mientras una está en curso")
 clock = clock + 4
 pollTimer.fn()
-check(#requests == n + 1 and not claudeLight.status().online and canvas().a == 0.25,
+check(#requests == n + 1 and not foquito.status().online and canvas().a == 0.25,
   "si no responde a tiempo: atenuado y nueva petición")
 requests[n].cb(200, "W", {})
-check(not claudeLight.status().online, "la respuesta vieja se descarta")
+check(not foquito.status().online, "la respuesta vieja se descarta")
 lastRequest().cb(-1, nil, {})
 check(not pulseTimer:running() and canvas().attrs.withShadow == false, "daemon caído: sin pulso ni halo")
 
@@ -121,7 +121,7 @@ clock = clock + 2
 pollTimer.fn()
 bodies.D = { state = "done", seq = 7 }
 lastRequest().cb(200, "D", {})
-check(claudeLight.status().online and claudeLight.status().state == "done" and canvas().a == 1, "vuelve solo: done")
+check(foquito.status().online and foquito.status().state == "done" and canvas().a == 1, "vuelve solo: done")
 clock = clock + 2
 pollTimer.fn()
 bodies.I = { state = "idle", seq = 8 }
@@ -130,15 +130,15 @@ check(canvas().a == 0.7, "idle tenue")
 clock = clock + 2
 pollTimer.fn()
 lastRequest().cb(200, "no es json", {})
-check(not claudeLight.status().online, "respuesta inválida: atenuado")
+check(not foquito.status().online, "respuesta inválida: atenuado")
 
 local old = canvas()
 dofile(WIDGET)
 check(old.deleted and canvas() ~= old, "cargarlo de nuevo reemplaza la luz anterior")
-claudeLight.stop()
-check(canvas().deleted and not claudeLight.status().running, "stop quita la luz")
-claudeLight.start({ corner = "top-left", size = 48 })
+foquito.stop()
+check(canvas().deleted and not foquito.status().running, "stop quita la luz")
+foquito.start({ corner = "top-left", size = 48 })
 check(canvas().fr.x + 24 == 12 and canvas().fr.w == 96, "start con cambios")
-claudeLight.stop()
+foquito.stop()
 
 print("OK " .. passed)

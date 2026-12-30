@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// CLI de claude-light: `status`, `set <estado>`, `clear` y `test`. Ver `claude-light --help`.
+// CLI de Foquito: `status`, `set <estado>`, `clear` y `test`. Ver `foquito --help`.
 
 import { run, EXIT } from './lib/run.js';
 

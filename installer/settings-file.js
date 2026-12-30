@@ -36,10 +36,10 @@ function stamp(date) {
   );
 }
 
-/** Copia el archivo a <archivo>.claude-light-<fecha>.bak y devuelve la ruta del backup. */
+/** Copia el archivo a <archivo>.foquito-<fecha>.bak y devuelve la ruta del backup. */
 export function backupSettings(file, now = new Date()) {
-  let target = `${file}.claude-light-${stamp(now)}.bak`;
-  for (let i = 1; exists(target); i++) target = `${file}.claude-light-${stamp(now)}-${i}.bak`;
+  let target = `${file}.foquito-${stamp(now)}.bak`;
+  for (let i = 1; exists(target); i++) target = `${file}.foquito-${stamp(now)}-${i}.bak`;
   copyFileSync(file, target);
   return target;
 }
@@ -78,7 +78,7 @@ export function writeSettings(file, settings) {
   mkdirSync(path.dirname(file), { recursive: true });
   // El rename sobre un enlace lo reemplaza por un archivo común (p. ej. si apunta a unos dotfiles).
   const target = realTarget(file);
-  const tmp = `${target}.claude-light-${process.pid}.tmp`;
+  const tmp = `${target}.foquito-${process.pid}.tmp`;
   try {
     // `mode` y `wx` solo sirven si el temporal no existe: puede haber quedado uno de una corrida
     // cortada, o un enlace a otro archivo.

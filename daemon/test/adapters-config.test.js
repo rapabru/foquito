@@ -91,8 +91,8 @@ test('argumentos del daemon: --dry-run, --config y --log-file', () => {
   assert.equal(parseArgs(['--log-file=y.log']).logFile, path.resolve('y.log'));
   assert.throws(() => parseArgs(['--log-file']), /--log-file/);
   assert.equal(resolveConfigFile({ config: null }, {}), CONFIG_FILE);
-  assert.equal(resolveConfigFile({ config: null }, { CLAUDE_LIGHT_CONFIG: 'c.json' }), path.resolve('c.json'));
-  assert.equal(resolveConfigFile({ config: 'd.json' }, { CLAUDE_LIGHT_CONFIG: 'c.json' }), path.resolve('d.json'));
+  assert.equal(resolveConfigFile({ config: null }, { FOQUITO_CONFIG: 'c.json' }), path.resolve('c.json'));
+  assert.equal(resolveConfigFile({ config: 'd.json' }, { FOQUITO_CONFIG: 'c.json' }), path.resolve('d.json'));
 });
 
 test('loadConfig con required: un --config que no existe es un error', () => {

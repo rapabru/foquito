@@ -12,7 +12,7 @@ Un hook `command` sin shell, **síncrono**, en un grupo propio por evento:
 
 ```json
 { "type": "command", "command": "node",
-  "args": ["<repo>/installer/claude-light-hook.mjs", "--port", "7777"],
+  "args": ["<repo>/installer/foquito-hook.mjs", "--port", "7777"],
   "timeout": 3 }
 ```
 
@@ -20,9 +20,9 @@ El script reenvía el JSON del evento a `POST /hook` y **siempre** sale con 0 si
 escribir nada (corta solo a los 2 s).
 
 Antes de mandar el evento pide `GET /health`, y solo lo manda si contesta
-claude-light: el evento lleva el texto de los pedidos y, si otro programa ocupa
+Foquito: el evento lleva el texto de los pedidos y, si otro programa ocupa
 el puerto, no tiene que llegarle. Esto cubre un puerto equivocado, no a un
-programa que se haga pasar por claude-light. Los dos pedidos comparten un límite
+programa que se haga pasar por Foquito. Los dos pedidos comparten un límite
 de 1 s (ver el [contrato HTTP](http-contract.md#get-health)).
 
 Por qué no el hook `http`:
@@ -61,16 +61,16 @@ La [app empaquetada](empaquetado.md) no usa Node: ejecuta el mismo hook escrito
 en Go (`hook/`), con la ruta del ejecutable en `command`:
 
 ```json
-{ "type": "command", "command": "<carpeta de datos>/bin/claude-light-hook",
+{ "type": "command", "command": "<carpeta de datos>/bin/foquito-hook",
   "args": ["--port", "7777"],
   "timeout": 3 }
 ```
 
-En Windows el ejecutable es `claude-light-hook.exe`.
+En Windows el ejecutable es `foquito-hook.exe`.
 
-El instalador reconoce lo suyo por el nombre del script (`claude-light-hook.mjs`)
-en `args[0]` o por el nombre base de `command` (`claude-light-hook` o
-`claude-light-hook.exe`), así que funciona aunque cambie de carpeta. Por eso
+El instalador reconoce lo suyo por el nombre del script (`foquito-hook.mjs`)
+en `args[0]` o por el nombre base de `command` (`foquito-hook` o
+`foquito-hook.exe`), así que funciona aunque cambie de carpeta. Por eso
 instalar uno de los dos hooks reemplaza al otro.
 
 ## Formato en `~/.claude/settings.json`

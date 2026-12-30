@@ -1,5 +1,7 @@
 # Especificación original del proyecto
 
+> El proyecto se llamaba claude-light y hoy es Foquito. El texto queda como se escribió.
+
 El encargo tal como se definió al empezar (2026-11-20). Las decisiones que se
 tomaron después (contrato HTTP, eventos, nombres) están en `http-contract.md`; si
 algo choca, gana lo decidido después.

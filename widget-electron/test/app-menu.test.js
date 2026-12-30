@@ -26,7 +26,7 @@ test('sin el daemon adentro, el menú no cambia', () => {
     'Esquina',
     'Tamaño',
     'Colores',
-    'Claude Light',
+    'Foquito',
     'Salir',
   ]);
 });

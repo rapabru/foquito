@@ -8,7 +8,7 @@ installing Node or Electron on the widget side:
 | System  | File                                     | Needs |
 |---------|------------------------------------------|----------|
 | macOS   | [`mac/init.lua`](../../widget-native/mac/init.lua)           | [Hammerspoon](https://www.hammerspoon.org) |
-| Windows | [`win/claude-light.ahk`](../../widget-native/win/claude-light.ahk) | [AutoHotkey v2](https://www.autohotkey.com) |
+| Windows | [`win/foquito.ahk`](../../widget-native/win/foquito.ahk) | [AutoHotkey v2](https://www.autohotkey.com) |
 
 Both ask the daemon for `GET /state` every second (the daemon must be running:
 `npm start`). They use the same colours as the HTML widget, pulse in `working`,
@@ -63,11 +63,11 @@ pick them up by themselves, but in these scripts you must change them by hand.
    `~/.hammerspoon` and load it with `require`:
 
    ```
-   ln -s "/ruta/al/repo/widget-native/mac/init.lua" ~/.hammerspoon/claude_light.lua
+   ln -s "/ruta/al/repo/widget-native/mac/init.lua" ~/.hammerspoon/foquito.lua
    ```
 
    ```lua
-   require("claude_light")
+   require("foquito")
    ```
 
    (`ruta/al/repo` means "path/to/repo".)
@@ -84,22 +84,22 @@ clash with your changes. It is better to define, **before** the `dofile` or the
 `require`, a table with only what you want to change:
 
 ```lua
-claudeLightConfig = { project = "mi proyecto", corner = "top-left", size = 48 }
+foquitoConfig = { project = "mi proyecto", corner = "top-left", size = 48 }
 dofile(os.getenv("HOME") .. "/ruta/al/repo/widget-native/mac/init.lua")
 ```
 
 Then Reload Config. You can also do it from the Hammerspoon console:
 
 ```lua
-claudeLight.status()                       -- estado, conexión, seq y URL que consulta
-claudeLight.stop()                         -- quita la luz
-claudeLight.start({ project = "otro" })    -- la vuelve a mostrar, con cambios
+foquito.status()                       -- estado, conexión, seq y URL que consulta
+foquito.stop()                         -- quita la luz
+foquito.start({ project = "otro" })    -- la vuelve a mostrar, con cambios
 ```
 
 (The comments mean: "state, connection, seq and the URL it asks", "removes the
 light" and "shows it again, with changes".)
 
-The module is kept in the global `claudeLight`. This is needed: without a live
+The module is kept in the global `foquito`. This is needed: without a live
 reference, Hammerspoon frees the canvas and the timers, and the light disappears
 by itself after a while. Do not use that name for anything else in your
 `init.lua`.
@@ -108,7 +108,7 @@ by itself after a while. Do not use that name for anything else in your
 
 With the daemon off and the widget loaded:
 
-1. The light looks grey and dimmed (no daemon). `claudeLight.status().online` is
+1. The light looks grey and dimmed (no daemon). `foquito.status().online` is
    `false`.
 2. Start the daemon (`npm start`). Within a second the light turns dim grey
    (`idle`).
@@ -126,7 +126,7 @@ With the daemon off and the widget loaded:
    grey. `prueba` means "test".)
 
 4. Project filter: load the widget with
-   `claudeLightConfig = { project = "mi proyecto" }` and reload.
+   `foquitoConfig = { project = "mi proyecto" }` and reload.
 
    ```
    curl 'http://127.0.0.1:7777/state/waiting?session_id=otra&cwd=/tmp/otro'   # la luz NO cambia
@@ -157,10 +157,10 @@ With the daemon off and the widget loaded:
 
 ### Uninstall
 
-Delete the `dofile` or `require` line (and `claudeLightConfig`, if you added it)
+Delete the `dofile` or `require` line (and `foquitoConfig`, if you added it)
 from `~/.hammerspoon/init.lua` and reload. If you made the link, delete it:
-`rm ~/.hammerspoon/claude_light.lua`. To remove the light only for a while: run
-`claudeLight.stop()` in the console.
+`rm ~/.hammerspoon/foquito.lua`. To remove the light only for a while: run
+`foquito.stop()` in the console.
 
 ---
 
@@ -170,7 +170,7 @@ from `~/.hammerspoon/init.lua` and reload. If you made the link, delete it:
 
 1. Install AutoHotkey **v2** (not v1) from <https://www.autohotkey.com>, or with
    `winget install AutoHotkey.AutoHotkey`.
-2. Double-click `widget-native\win\claude-light.ahk`. The light appears at the
+2. Double-click `widget-native\win\foquito.ahk`. The light appears at the
    bottom right of the main screen, and the green AutoHotkey icon appears in the
    tray (it may be among the hidden ones, under the little arrow). If you hover
    over the icon, it says what it is watching and what state it is in. Its menu
@@ -243,7 +243,7 @@ one. AutoHotkey is uninstalled from Settings → Apps.
 - They ask `/state` every second instead of listening to `/events`: a change can
   take up to `pollIntervalMs` to show.
 - On Mac there is no tooltip (the light does not receive the mouse);
-  `claudeLight.status()` gives the same information. On Windows it is in the tray
+  `foquito.status()` gives the same information. On Windows it is in the tray
   icon.
 - On Windows the circle is a cut-out of the window: it has no halo and the edge
   is not smoothed. On light backgrounds the edge of the circle looks stepped,

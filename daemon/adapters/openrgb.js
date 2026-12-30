@@ -409,7 +409,7 @@ export function validate(raw) {
     port: optInt(raw, 'port', { min: 1, max: 65535, def: 6742 }),
     devices: devices?.length ? devices.map((d) => (typeof d === 'string' ? d.trim() : d)) : null,
     brightness: optInt(raw, 'brightness', { min: 0, max: 255, def: 255 }),
-    clientName: optString(raw, 'clientName', { def: 'claude-light' }),
+    clientName: optString(raw, 'clientName', { def: 'foquito' }),
     pulse: optBool(raw, 'pulse', false),
     pulsePeriodMs: optInt(raw, 'pulsePeriodMs', { min: 500, max: 60_000, def: PULSE_PERIOD_MS }),
   };

@@ -1,4 +1,4 @@
-// Comandos de la CLI `claude-light`: status, set, clear y test.
+// Comandos de la CLI `foquito`: status, set, clear y test.
 //
 // Códigos de salida: 0 bien, 1 el daemon no responde o falla, 2 error de uso,
 // 130 interrumpido (Ctrl+C).
@@ -14,7 +14,7 @@ import { findAppPort, refusesConnection } from './app-port.js';
 
 export const TEST_SESSION_ID = 'cli-test';
 // Sin separadores, para que el nombre mostrado sea el mismo en todas las plataformas.
-export const TEST_CWD = 'claude-light-test';
+export const TEST_CWD = 'foquito-test';
 export const TEST_STEPS = Object.freeze(['idle', 'working', 'waiting', 'done']);
 
 export const EXIT = Object.freeze({ OK: 0, ERROR: 1, USAGE: 2, INTERRUPTED: 130 });
@@ -28,14 +28,14 @@ function hasPort(file) {
 }
 
 /**
- * Puerto: --port, si no el del daemon (config.json o CLAUDE_LIGHT_CONFIG, y CLAUDE_LIGHT_PORT).
+ * Puerto: --port, si no el del daemon (config.json o FOQUITO_CONFIG, y FOQUITO_PORT).
  * Devuelve { port, chosen }; `chosen` es false si nadie lo eligió y es el de defecto.
  */
 export function resolvePort(opts, env, { configFile = CONFIG_FILE, defaultPort = DEFAULTS.port } = {}) {
   if (opts.port !== undefined) return { port: opts.port, chosen: true };
-  const file = env.CLAUDE_LIGHT_CONFIG ? resolveConfigFile({}, env) : configFile;
+  const file = env.FOQUITO_CONFIG ? resolveConfigFile({}, env) : configFile;
   const { port } = loadConfig({ file, env, required: file !== configFile });
-  const chosen = Boolean(env.CLAUDE_LIGHT_CONFIG || env.CLAUDE_LIGHT_PORT) || hasPort(file);
+  const chosen = Boolean(env.FOQUITO_CONFIG || env.FOQUITO_PORT) || hasPort(file);
   return { port: chosen ? port : defaultPort, chosen };
 }
 
@@ -150,7 +150,7 @@ export async function run(
     opts = parseArgs(npm.argv);
   } catch (err) {
     if (!(err instanceof UsageError)) throw err;
-    error(`claude-light: ${err.message}\nUsá \`claude-light --help\` para ver los comandos y las opciones.`);
+    error(`foquito: ${err.message}\nUsá \`foquito --help\` para ver los comandos y las opciones.`);
     return EXIT.USAGE;
   }
   if (opts.help) {
@@ -158,7 +158,7 @@ export async function run(
     return EXIT.OK;
   }
   if (opts.version) {
-    log(`claude-light ${readVersion()}`);
+    log(`foquito ${readVersion()}`);
     return EXIT.OK;
   }
 
@@ -167,7 +167,7 @@ export async function run(
   try {
     ({ port, chosen } = resolvePort(opts, env, { configFile, defaultPort }));
   } catch (err) {
-    error(`claude-light: ${err.message}`);
+    error(`foquito: ${err.message}`);
     return EXIT.ERROR;
   }
 
@@ -191,10 +191,10 @@ export async function run(
       return EXIT.INTERRUPTED;
     }
     if (err instanceof DaemonUnreachableError) {
-      error(`claude-light: ${err.message}. ¿Está corriendo? Inicialo con \`npm start\`.`);
+      error(`foquito: ${err.message}. ¿Está corriendo? Inicialo con \`npm start\`.`);
       return EXIT.ERROR;
     }
-    error(`claude-light: ${err.message}`);
+    error(`foquito: ${err.message}`);
     return EXIT.ERROR;
   }
 }

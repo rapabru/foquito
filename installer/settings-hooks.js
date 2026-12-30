@@ -5,9 +5,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 
-export const HOOK_SCRIPT_NAME = 'claude-light-hook.mjs';
+export const HOOK_SCRIPT_NAME = 'foquito-hook.mjs';
 export const HOOK_SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), HOOK_SCRIPT_NAME);
-const HOOK_EXE_NAMES = ['claude-light-hook', 'claude-light-hook.exe'];
+const HOOK_EXE_NAMES = ['foquito-hook', 'foquito-hook.exe'];
 
 /** Segundos que la sesión espera como máximo al hook (el script corta solo a los 2 s). */
 export const HOOK_TIMEOUT_SEC = 3;

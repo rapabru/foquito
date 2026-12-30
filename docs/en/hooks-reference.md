@@ -12,7 +12,7 @@ A `command` hook with no shell, **synchronous**, in its own group for each event
 
 ```json
 { "type": "command", "command": "node",
-  "args": ["<repo>/installer/claude-light-hook.mjs", "--port", "7777"],
+  "args": ["<repo>/installer/foquito-hook.mjs", "--port", "7777"],
   "timeout": 3 }
 ```
 
@@ -20,9 +20,9 @@ The script forwards the event JSON to `POST /hook` and **always** exits with 0
 without writing anything (it cuts itself off after 2 s).
 
 Before sending the event it requests `GET /health`, and sends it only if
-claude-light answers: the event carries the text of the prompts and, if another
+Foquito answers: the event carries the text of the prompts and, if another
 program holds the port, it must not get it. This covers a wrong port, not a
-program that pretends to be claude-light. Both requests share a 1-second limit
+program that pretends to be Foquito. Both requests share a 1-second limit
 (see the [HTTP contract](http-contract.md#get-health)).
 
 Why not the `http` hook:
@@ -62,16 +62,16 @@ The [packaged app](packaging.md) does not use Node: it runs the same hook writte
 in Go (`hook/`), with the path of the executable in `command`:
 
 ```json
-{ "type": "command", "command": "<data folder>/bin/claude-light-hook",
+{ "type": "command", "command": "<data folder>/bin/foquito-hook",
   "args": ["--port", "7777"],
   "timeout": 3 }
 ```
 
-On Windows the executable is `claude-light-hook.exe`.
+On Windows the executable is `foquito-hook.exe`.
 
-The installer recognises its own hooks by the script name (`claude-light-hook.mjs`)
-in `args[0]` or by the base name of `command` (`claude-light-hook` or
-`claude-light-hook.exe`), so it works even if they move to another folder. That is
+The installer recognises its own hooks by the script name (`foquito-hook.mjs`)
+in `args[0]` or by the base name of `command` (`foquito-hook` or
+`foquito-hook.exe`), so it works even if they move to another folder. That is
 why installing one of the two hooks replaces the other.
 
 ## Format in `~/.claude/settings.json`

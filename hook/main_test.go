@@ -47,24 +47,24 @@ func TestPortFromMatchesJavaScriptNumber(t *testing.T) {
 }
 
 func TestIsHealthResponse(t *testing.T) {
-	const ok = `{"ok":true,"name":"claude-light"}` // 33 bytes
+	const ok = `{"ok":true,"name":"foquito"}` // 28 bytes
 	cases := []struct {
 		name     string
 		response string
 		want     bool
 	}{
-		{"daemon", "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 33\r\n\r\n" + ok, true},
-		{"lower case header, no space, no reason", "HTTP/1.1 200\r\ncontent-length:33\r\n\r\n" + ok, true},
-		{"bytes after the body are ignored", "HTTP/1.1 200 OK\r\nContent-Length: 33\r\n\r\n" + ok + "x", true},
+		{"daemon", "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 28\r\n\r\n" + ok, true},
+		{"lower case header, no space, no reason", "HTTP/1.1 200\r\ncontent-length:28\r\n\r\n" + ok, true},
+		{"bytes after the body are ignored", "HTTP/1.1 200 OK\r\nContent-Length: 28\r\n\r\n" + ok + "x", true},
 		{"empty", "", false},
 		{"only the status line", "HTTP/1.1 200 OK\r\n", false},
-		{"not HTTP", "ICY 200 OK\r\nContent-Length: 33\r\n\r\n" + ok, false},
-		{"other status", "HTTP/1.1 404 Not Found\r\nContent-Length: 33\r\n\r\n" + ok, false},
+		{"not HTTP", "ICY 200 OK\r\nContent-Length: 28\r\n\r\n" + ok, false},
+		{"other status", "HTTP/1.1 404 Not Found\r\nContent-Length: 28\r\n\r\n" + ok, false},
 		{"no length", "HTTP/1.1 200 OK\r\n\r\n" + ok, false},
 		{"negative length", "HTTP/1.1 200 OK\r\nContent-Length: -1\r\n\r\n" + ok, false},
 		{"length that is not a number", "HTTP/1.1 200 OK\r\nContent-Length: abc\r\n\r\n" + ok, false},
 		{"length over the limit", "HTTP/1.1 200 OK\r\nContent-Length: 999999999999\r\n\r\n" + ok, false},
-		{"body cut short", "HTTP/1.1 200 OK\r\nContent-Length: 34\r\n\r\n" + ok, false},
+		{"body cut short", "HTTP/1.1 200 OK\r\nContent-Length: 29\r\n\r\n" + ok, false},
 		{"empty body", "HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n", false},
 	}
 	for _, c := range cases {

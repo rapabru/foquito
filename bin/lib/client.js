@@ -53,7 +53,7 @@ export function request(port, method, path, { body, signal, timeoutMs = DEFAULT_
           try {
             json = JSON.parse(text);
           } catch {
-            reject(new DaemonResponseError(`lo que responde en http://${HOST}:${port} no parece el daemon de claude-light`, res.statusCode));
+            reject(new DaemonResponseError(`lo que responde en http://${HOST}:${port} no parece el daemon de Foquito`, res.statusCode));
             return;
           }
         }
@@ -70,7 +70,7 @@ export function request(port, method, path, { body, signal, timeoutMs = DEFAULT_
     // Sin esto, ante un 101 node corta el socket sin avisar y la promesa no terminaría nunca.
     req.on('upgrade', (res, socket) => {
       socket.destroy();
-      reject(new DaemonResponseError(`lo que responde en http://${HOST}:${port} no parece el daemon de claude-light`, res.statusCode));
+      reject(new DaemonResponseError(`lo que responde en http://${HOST}:${port} no parece el daemon de Foquito`, res.statusCode));
     });
     req.end(data);
   });
@@ -79,7 +79,7 @@ export function request(port, method, path, { body, signal, timeoutMs = DEFAULT_
 function expectSnapshot(res, port) {
   const snap = res.json;
   if (!snap || typeof snap.state !== 'string' || !Array.isArray(snap.sessions)) {
-    throw new DaemonResponseError(`lo que responde en http://${HOST}:${port} no parece el daemon de claude-light`, res.status);
+    throw new DaemonResponseError(`lo que responde en http://${HOST}:${port} no parece el daemon de Foquito`, res.status);
   }
   return snap;
 }

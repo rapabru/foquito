@@ -2,7 +2,7 @@
 //
 // Qué falta para usarla:
 // 1. Crear un usuario de la API en el bridge: apretar el botón del bridge y, dentro
-//    de los 30 s, `curl -X POST http://<bridge>/api -d '{"devicetype":"claude-light#pc"}'`.
+//    de los 30 s, `curl -X POST http://<bridge>/api -d '{"devicetype":"foquito#pc"}'`.
 //    La respuesta trae "username": va en config.json como "username" (es un secreto).
 // 2. Averiguar el id de la luz o del grupo: GET http://<bridge>/api/<username>/lights
 //    (o /groups). Ponerlo en "light" (o "group").

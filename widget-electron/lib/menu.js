@@ -227,7 +227,7 @@ export function buildMenuTemplate(ctx, act) {
   if (ctx.embedded) template.push({ type: 'separator' }, ...appItems(ctx.embedded, act));
   template.push(
     { type: 'separator' },
-    { label: `Claude Light ${ctx.version ?? ''}`.trim(), enabled: false },
+    { label: `Foquito ${ctx.version ?? ''}`.trim(), enabled: false },
     { label: 'Salir', click: () => act.quit() },
   );
   return template;

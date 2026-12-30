@@ -33,7 +33,7 @@ export const DEFAULT_NOTIFY = Object.freeze({
   cooldownMs: 10_000,
 });
 export const DEFAULT_TIMEOUT_MS = 10_000;
-export const TITLE = 'claude-light';
+export const TITLE = 'Foquito';
 /** Tope de largo del nombre del proyecto en el aviso. */
 const MAX_PROJECT = 120;
 
@@ -57,16 +57,16 @@ const APPLESCRIPT = [
   'end run',
 ];
 
-// Script fijo. Lee el texto de $env:CLAUDE_LIGHT_TITLE y $env:CLAUDE_LIGHT_BODY como
-// datos (CreateTextNode / propiedades), y qué hacer de CLAUDE_LIGHT_BANNER y
-// CLAUDE_LIGHT_SOUND (comparados con valores fijos).
+// Script fijo. Lee el texto de $env:FOQUITO_TITLE y $env:FOQUITO_BODY como
+// datos (CreateTextNode / propiedades), y qué hacer de FOQUITO_BANNER y
+// FOQUITO_SOUND (comparados con valores fijos).
 const POWERSHELL = String.raw`
 $ErrorActionPreference = 'Stop'
-$title = $env:CLAUDE_LIGHT_TITLE
-$body = $env:CLAUDE_LIGHT_BODY
-if ($env:CLAUDE_LIGHT_SOUND -eq 'waiting') { [System.Media.SystemSounds]::Exclamation.Play() }
-elseif ($env:CLAUDE_LIGHT_SOUND -eq 'done') { [System.Media.SystemSounds]::Asterisk.Play() }
-if ($env:CLAUDE_LIGHT_BANNER -eq '1') {
+$title = $env:FOQUITO_TITLE
+$body = $env:FOQUITO_BODY
+if ($env:FOQUITO_SOUND -eq 'waiting') { [System.Media.SystemSounds]::Exclamation.Play() }
+elseif ($env:FOQUITO_SOUND -eq 'done') { [System.Media.SystemSounds]::Asterisk.Play() }
+if ($env:FOQUITO_BANNER -eq '1') {
   try {
     $null = [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]
     $null = [Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime]
@@ -91,7 +91,7 @@ if ($env:CLAUDE_LIGHT_BANNER -eq '1') {
     $icon.Dispose()
   }
 }
-if ($env:CLAUDE_LIGHT_SOUND) { Start-Sleep -Milliseconds 700 }
+if ($env:FOQUITO_SOUND) { Start-Sleep -Milliseconds 700 }
 `;
 
 const errText = (err) => (err instanceof Error ? err.message : String(err));
@@ -135,17 +135,17 @@ export function commandsFor(platform, { title, body, state, banner, sound }) {
         cmd: 'powershell.exe',
         args: ['-NoProfile', '-NonInteractive', '-Command', POWERSHELL],
         env: {
-          CLAUDE_LIGHT_TITLE: title,
-          CLAUDE_LIGHT_BODY: body,
-          CLAUDE_LIGHT_BANNER: banner ? '1' : '0',
-          CLAUDE_LIGHT_SOUND: sound ? state : '',
+          FOQUITO_TITLE: title,
+          FOQUITO_BODY: body,
+          FOQUITO_BANNER: banner ? '1' : '0',
+          FOQUITO_SOUND: sound ? state : '',
         },
       },
     ];
   }
   // Linux y el resto: el sonido solo existe como pista del aviso.
   if (!banner) return [];
-  const args = ['--app-name=claude-light'];
+  const args = ['--app-name=foquito'];
   if (sound && LINUX_SOUNDS[state]) args.push(`--hint=string:sound-name:${LINUX_SOUNDS[state]}`);
   args.push('--', title, body);
   return [{ cmd: 'notify-send', args }];

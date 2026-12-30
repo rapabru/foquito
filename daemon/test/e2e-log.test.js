@@ -16,7 +16,7 @@ const IS_WINDOWS = process.platform === 'win32';
 const INDEX = fileURLToPath(new URL('../index.js', import.meta.url));
 
 function tempDir(t) {
-  const dir = mkdtempSync(path.join(tmpdir(), 'claude-light-e2e-log-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'foquito-e2e-log-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   return dir;
 }
@@ -27,7 +27,7 @@ function startDaemon(t, { dir, config, args = [], nodeArgs = [] }) {
   const file = path.join(dir, 'config.json');
   writeFileSync(file, typeof config === 'string' ? config : JSON.stringify(config));
   const child = spawn(process.execPath, [...nodeArgs, INDEX, '--config', file, ...args], {
-    env: { ...process.env, CLAUDE_LIGHT_PORT: '0', CLAUDE_LIGHT_CONFIG: '' },
+    env: { ...process.env, FOQUITO_PORT: '0', FOQUITO_CONFIG: '' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   const d = { child, out: '', exited: null };

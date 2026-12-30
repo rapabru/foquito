@@ -4,7 +4,7 @@ English · [Español](../autostart.md)
 
 `npm run install-autostart` makes the daemon (and, if you ask, the Electron
 widget) start by itself each time you log in. `npm run uninstall-autostart`
-removes it. Both commands write only claude-light's own files and touch nothing
+removes it. Both commands write only Foquito's own files and touch nothing
 else.
 
 ```
@@ -71,8 +71,8 @@ User agents are written to `~/Library/LaunchAgents`:
 
 | File | Program |
 |---------|----------|
-| `local.claude-light.daemon.plist` | `<node> <repo>/daemon/index.js --log-file <repo>/logs/daemon.log`, with the repo as working folder; `StandardOutPath` and `StandardErrorPath` in `logs/daemon-salida.log` |
-| `local.claude-light.widget.plist` | `<repo>/widget-electron/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron <repo>/widget-electron` |
+| `local.foquito.daemon.plist` | `<node> <repo>/daemon/index.js --log-file <repo>/logs/daemon.log`, with the repo as working folder; `StandardOutPath` and `StandardErrorPath` in `logs/daemon-salida.log` |
+| `local.foquito.widget.plist` | `<repo>/widget-electron/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron <repo>/widget-electron` |
 
 How it is set up and why:
 
@@ -111,8 +111,8 @@ off there, launchd does not start it.
 ### Check
 
 ```
-launchctl print gui/$(id -u)/local.claude-light.daemon | grep -E 'state|pid|last exit'
-launchctl list | grep claude-light          # PID y último código de salida
+launchctl print gui/$(id -u)/local.foquito.daemon | grep -E 'state|pid|last exit'
+launchctl list | grep foquito          # PID y último código de salida
 curl http://127.0.0.1:7777/health
 ```
 
@@ -135,9 +135,9 @@ tail -f logs/widget.log
 ### Uninstall by hand (if the command fails)
 
 ```
-launchctl bootout gui/$(id -u)/local.claude-light.daemon
-launchctl bootout gui/$(id -u)/local.claude-light.widget
-rm -f ~/Library/LaunchAgents/local.claude-light.daemon.plist ~/Library/LaunchAgents/local.claude-light.widget.plist
+launchctl bootout gui/$(id -u)/local.foquito.daemon
+launchctl bootout gui/$(id -u)/local.foquito.widget
+rm -f ~/Library/LaunchAgents/local.foquito.daemon.plist ~/Library/LaunchAgents/local.foquito.widget.plist
 ```
 
 ## Windows: scheduled task or Startup folder
@@ -152,7 +152,7 @@ rm -f ~/Library/LaunchAgents/local.claude-light.daemon.plist ~/Library/LaunchAge
 
 ### `task` method (default)
 
-For each component, two files are written to `%LOCALAPPDATA%\claude-light\autostart\`
+For each component, two files are written to `%LOCALAPPDATA%\foquito\autostart\`
 and a task is registered:
 
 | File | What for |
@@ -160,7 +160,7 @@ and a task is registered:
 | `daemon.vbs`, `widget.vbs` | Launcher: runs the program with no window and appends its output to `logs\daemon-salida.log` or `logs\widget.log` |
 | `daemon-task.xml`, `widget-task.xml` | Task definition, registered with `schtasks /Create /TN <name> /XML <file> /F` |
 
-The tasks are called `claude-light-daemon` and `claude-light-widget`, and they sit
+The tasks are called `foquito-daemon` and `foquito-widget`, and they sit
 in the root of the Task Scheduler Library.
 
 Why it works this way:
@@ -205,7 +205,7 @@ Why it works this way:
 - If `/Run` fails, the output marks it with «sin efecto» (no effect), does not say
   it started it, and adds: «No se pudo lanzar ahora el daemon (arriba, «sin
   efecto»): arranca en el próximo inicio de sesión. Para reintentarlo sin cerrar
-  sesión: schtasks /Run /TN claude-light-daemon» (the daemon could not be started
+  sesión: schtasks /Run /TN foquito-daemon» (the daemon could not be started
   now: it starts at the next login; to retry without logging out, run that
   command). If the other component did start, it says so too.
 
@@ -214,8 +214,8 @@ Why it works this way:
 `npm run install-autostart -- --method startup` copies the same `.vbs` launcher to
 the user's Startup folder
 (`%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup`, the one that
-`Win+R → shell:startup` opens), as `claude-light-daemon.vbs` and
-`claude-light-widget.vbs`. Windows runs them with `wscript` at login. It does not
+`Win+R → shell:startup` opens), as `foquito-daemon.vbs` and
+`foquito-widget.vbs`. Windows runs them with `wscript` at login. It does not
 use the Task Scheduler, so it needs no permissions of any kind. If the process
 dies with an error, the same `.vbs` starts it again, just as with the task. On install, the launcher runs right away.
 
@@ -271,7 +271,7 @@ The output says what it closed and that it started the new one. With the
 ```
   cerrado   lanzador del daemon (wscript.exe, PID 3816)
   cerrado   daemon (node.exe, PID 4120)
-  lanzado   wscript.exe //B //Nologo "C:\Users\ana\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup\claude-light-daemon.vbs"
+  lanzado   wscript.exe //B //Nologo "C:\Users\ana\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup\foquito-daemon.vbs"
 Autoarranque instalado (lanzador en la carpeta Inicio): daemon. Se lanzó ahora y arranca solo en cada inicio de sesión.
 Con --restart: se cerró lo que corría (arriba, «cerrado») y se lanzó lo nuevo.
 ```
@@ -279,10 +279,10 @@ Con --restart: se cerró lo que corría (arriba, «cerrado») y se lanzó lo nue
 With the `task` method:
 
 ```
-  ok        schtasks /End /TN claude-light-daemon
+  ok        schtasks /End /TN foquito-daemon
   cerrado   lanzador del daemon (wscript.exe, PID 3816)
   cerrado   daemon (node.exe, PID 4120)
-  ok        schtasks /Run /TN claude-light-daemon
+  ok        schtasks /Run /TN foquito-daemon
 ```
 
 (The output is in Spanish: «cerrado» means closed, «lanzador» launcher,
@@ -349,7 +349,7 @@ launcher is installed, in this order:
    their command line or the `electron.exe` processes with
    `<repo>\widget-electron`. The path is compared whole, ignoring case and the
    kind of slash, so it does not touch the daemon of another copy of the repo
-   (`…\claude-light-otro`) or other node programs.
+   (`…\foquito-otro`) or other node programs.
 3. It deletes the `.vbs` files, and then the tasks.
 
 The order matters with the `startup` method, where `/End` stops nothing. If only
@@ -370,7 +370,7 @@ below.
 ### Check
 
 ```
-schtasks /Query /TN claude-light-daemon /V /FO LIST
+schtasks /Query /TN foquito-daemon /V /FO LIST
 curl http://127.0.0.1:7777/health
 ```
 
@@ -398,11 +398,11 @@ may be running as administrator or as another user, use an administrator console
 or Task Manager.
 
 With start at login installed, the launcher starts the daemon again 30 s after you
-kill it. Stop the launcher first: with the task, `schtasks /End /TN claude-light-daemon`;
-with the `startup` method, the `wscript.exe` that runs `claude-light-daemon.vbs`:
+kill it. Stop the launcher first: with the task, `schtasks /End /TN foquito-daemon`;
+with the `startup` method, the `wscript.exe` that runs `foquito-daemon.vbs`:
 
 ```
-powershell "Get-CimInstance Win32_Process | ? { $_.Name -eq 'wscript.exe' -and $_.CommandLine -like '*claude-light*' } | % { Stop-Process -Id $_.ProcessId }"
+powershell "Get-CimInstance Win32_Process | ? { $_.Name -eq 'wscript.exe' -and $_.CommandLine -like '*foquito*' } | % { Stop-Process -Id $_.ProcessId }"
 ```
 
 Then close the daemon:
@@ -418,10 +418,10 @@ are for `cmd.exe`: in PowerShell or Git Bash, `%LOCALAPPDATA%` and `%APPDATA%` a
 not expanded.
 
 ```
-schtasks /Delete /TN claude-light-daemon /F
-schtasks /Delete /TN claude-light-widget /F
-rmdir /s /q "%LOCALAPPDATA%\claude-light\autostart"
-del "%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\claude-light-*.vbs"
+schtasks /Delete /TN foquito-daemon /F
+schtasks /Delete /TN foquito-widget /F
+rmdir /s /q "%LOCALAPPDATA%\foquito\autostart"
+del "%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\foquito-*.vbs"
 ```
 
 ## Native widgets (Hammerspoon, AutoHotkey)
@@ -448,7 +448,7 @@ What the tests cannot cover because it needs the real system.
    commands.
 3. `npm run install-autostart -- --widget electron`. It should say `ok` on both
    `bootstrap` steps, and the light should appear within a few seconds.
-4. `launchctl list | grep claude-light` shows both with a PID, and
+4. `launchctl list | grep foquito` shows both with a PID, and
    `curl http://127.0.0.1:7777/health` answers.
 5. Run it again: it exits well and leaves everything the same.
 6. Kill the daemon with `kill -9 <pid>`: launchd restarts it (it can take up to
@@ -459,7 +459,7 @@ What the tests cannot cover because it needs the real system.
    changes colour.
 9. Check `logs/daemon.log` and `logs/widget.log`. `logs/daemon-salida.log` is empty.
 10. `npm run uninstall-autostart`: the light goes off, the daemon stops and no
-    claude-light `.plist` files remain in `~/Library/LaunchAgents`. Running it
+    Foquito `.plist` files remain in `~/Library/LaunchAgents`. Running it
     again says "Nada que hacer" (nothing to do).
 
 ### Windows

@@ -1,8 +1,8 @@
 {
-  "name": "claude-light-packaging",
-  "version": "0.6.0",
+  "name": "foquito-packaging",
+  "version": "0.7.0",
   "private": true,
-  "description": "Armado de los ejecutables de claude-light para quien no tiene Node",
+  "description": "Armado de los ejecutables de Foquito para quien no tiene Node",
   "type": "module",
   "scripts": {
     "build-hook": "node build-hook.mjs",

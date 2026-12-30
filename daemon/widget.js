@@ -22,7 +22,7 @@ export function renderWidget({ size = DEFAULT_WIDGET_SIZE, colors, project = nul
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Claude Light</title>
+<title>Foquito</title>
 <style>
   html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
   body { display: flex; align-items: center; justify-content: center; }
@@ -68,12 +68,12 @@ export function renderWidget({ size = DEFAULT_WIDGET_SIZE, colors, project = nul
 </style>
 </head>
 <body>
-<div id="light" class="offline connecting" role="img" aria-label="Claude Light" title="Claude Light: conectando…"></div>
+<div id="light" class="offline connecting" role="img" aria-label="Foquito" title="Foquito: conectando…"></div>
 <script>
 (() => {
   const COLORS = ${colorsJson};
   const PROJECT = ${projectJson};
-  const NAME = PROJECT ? 'Claude Light · ' + PROJECT : 'Claude Light (todas las sesiones)';
+  const NAME = PROJECT ? 'Foquito · ' + PROJECT : 'Foquito (todas las sesiones)';
   const EVENTS_URL = PROJECT ? '/events?project=' + encodeURIComponent(PROJECT) : '/events';
   const LABELS = { idle: 'en reposo', working: 'trabajando', waiting: 'esperando', done: 'terminó' };
   const el = document.getElementById('light');

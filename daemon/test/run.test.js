@@ -27,7 +27,7 @@ async function assertReleased(expected) {
 const silent = { log() {}, warn() {}, error() {} };
 
 function tempDir(t) {
-  const dir = mkdtempSync(path.join(tmpdir(), 'claude-light-run-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'foquito-run-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   return dir;
 }
@@ -99,7 +99,7 @@ test('startDaemon: si falla algo después de escuchar, libera el puerto', async 
 
 test('carpeta de datos: sin config.json ni logs/, el log va a logs/daemon.log', async (t) => {
   const dir = tempDir(t);
-  const env = { CLAUDE_LIGHT_PORT: '0' };
+  const env = { FOQUITO_PORT: '0' };
   const file = path.join(dir, 'logs', 'daemon.log');
   const config = loadConfig({ dataDir: dir, env });
   assert.equal(config.logFile, file);

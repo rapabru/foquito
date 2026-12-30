@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { createDaemon } from '../../daemon/server.js';
 import { normalizeConfig } from '../../daemon/config.js';
 
-const CLI = fileURLToPath(new URL('../../bin/claude-light.js', import.meta.url));
+const CLI = fileURLToPath(new URL('../../bin/foquito.js', import.meta.url));
 const lib = (name) => JSON.stringify(new URL(`../lib/${name}`, import.meta.url).href);
 
 // Desde Node 22.21 y 24.5, con estas variables también sale por el proxy lo que va a 127.0.0.1.
@@ -22,10 +22,10 @@ const PROXY_SETUPS = [
     : []),
 ];
 
-/** El entorno de la máquina sin su configuración de proxy ni de claude-light, más `vars`. */
+/** El entorno de la máquina sin su configuración de proxy ni de Foquito, más `vars`. */
 function envWithProxy(vars) {
   const own = Object.entries(process.env).filter(
-    ([k]) => !/^((http|https|all|no)_proxy|node_use_env_proxy|claude_light_.*)$/i.test(k),
+    ([k]) => !/^((http|https|all|no)_proxy|node_use_env_proxy|foquito_.*)$/i.test(k),
   );
   // Node 22 avisa por stderr que su proxy es experimental.
   return { ...Object.fromEntries(own), NODE_NO_WARNINGS: '1', ...vars };

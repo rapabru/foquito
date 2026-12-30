@@ -43,7 +43,7 @@ export function run(mode, argv, { log = console.log, error = console.error, env 
     const empty = values.filter((o) => env.npm_lifecycle_event && env[`npm_config_${o}`] === '' && !argv.includes(`--${o}`));
     opts = parseArgs([...npm.argv, ...empty.map((o) => `--${o}`)]);
   } catch (err) {
-    error(`claude-light: ${err.message}`);
+    error(`foquito: ${err.message}`);
     return 2;
   }
   if (opts.help) {
@@ -61,7 +61,7 @@ export function run(mode, argv, { log = console.log, error = console.error, env 
       log('Sin el hook Interrupt: no encontré Claude Code 2.1.335 o más nuevo, o hay además una versión anterior. Al cancelar un pedido, la luz puede tardar hasta 10 minutos en apagarse.');
     }
     if (result.changes.length === 0) {
-      log(mode === 'install' ? `Los hooks ya estaban instalados en ${file}. Nada que hacer.` : `No hay hooks de claude-light en ${file}. Nada que hacer.`);
+      log(mode === 'install' ? `Los hooks ya estaban instalados en ${file}. Nada que hacer.` : `No hay hooks de Foquito en ${file}. Nada que hacer.`);
       return 0;
     }
     for (const c of result.changes) log(`  ${c.event}: ${LABEL[c.action]}`);
@@ -74,11 +74,11 @@ export function run(mode, argv, { log = console.log, error = console.error, env 
     log(
       mode === 'install'
         ? `Hooks instalados en ${file} (daemon en 127.0.0.1:${port}). Los demás hooks quedaron como estaban.`
-        : `Hooks de claude-light quitados de ${file}. Los demás hooks quedaron como estaban.`,
+        : `Hooks de Foquito quitados de ${file}. Los demás hooks quedaron como estaban.`,
     );
     return 0;
   } catch (err) {
-    error(`claude-light: ${err.message}`);
+    error(`foquito: ${err.message}`);
     return 1;
   }
 }

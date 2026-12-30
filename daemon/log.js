@@ -69,7 +69,7 @@ export function createLogger({
     const where = target;
     target = null;
     try {
-      stderr(`claude-light: no se pudo ${what} el log ${where}: ${errText(err)}. Sigo por la consola.`);
+      stderr(`foquito: no se pudo ${what} el log ${where}: ${errText(err)}. Sigo por la consola.`);
     } catch {
       // sin consola tampoco hay a quién avisar
     }
